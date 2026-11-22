@@ -24,6 +24,7 @@ import {
   type TimeCapsuleItem,
 } from '../database/repositories/systemsThinkingRepository.ts';
 import { SoloLevelingRepository } from '../database/repositories/soloLevelingRepository.ts';
+import { RegressionCodexRepository } from '../database/repositories/regressionCodexRepository.ts';
 import { PhotoManagerService, type ImportPhotoInput } from '../services/photo-manager/index.ts';
 import { BackupManagerService } from '../services/backup-manager/index.ts';
 import { SystemHaptics } from '../services/haptics/index.ts';
@@ -55,6 +56,17 @@ import type {
   DailyWorkoutQuestRecord,
   HunterTitleOption,
   UpdateQuestParams,
+  PlayerMasterAttributes,
+  RegressionAttempt,
+  FailureAnalysis,
+  RepetitionTrainingSession,
+  CodexEntry,
+  RewardShopItem,
+  RewardRedemption,
+  CompanionRecord,
+  CraftingRecipe,
+  DevelopmentArc,
+  CharacterClass,
 } from '../types/domain.ts';
 
 export interface SystemStateSnapshot {
@@ -80,6 +92,16 @@ export interface SystemStateSnapshot {
   inventoryItems: InventoryItemRecord[];
   dailyWorkout: DailyWorkoutQuestRecord;
   hunterTitles: HunterTitleOption[];
+  masterAttributes: PlayerMasterAttributes;
+  regressionAttempts: RegressionAttempt[];
+  failureAnalyses: FailureAnalysis[];
+  repetitionSessions: RepetitionTrainingSession[];
+  codexEntries: CodexEntry[];
+  rewardShopItems: RewardShopItem[];
+  rewardRedemptions: RewardRedemption[];
+  companions: CompanionRecord[];
+  craftingRecipes: CraftingRecipe[];
+  developmentArcs: DevelopmentArc[];
 }
 
 export interface SystemContextValue {
@@ -94,6 +116,7 @@ export interface SystemContextValue {
   dungeonFocusRepo: DungeonFocusRepository | null;
   systemsRepo: SystemsThinkingRepository | null;
   soloLevelingRepo: SoloLevelingRepository | null;
+  regressionRepo: RegressionCodexRepository | null;
   photoManager: PhotoManagerService | null;
   backupManager: BackupManagerService | null;
   driver: SqlDatabaseDriver | null;
@@ -144,6 +167,28 @@ export interface SystemContextValue {
   customizeWorkoutTargets: (targets: { pushupsTarget?: number; situpsTarget?: number; squatsTarget?: number; runningTargetKm?: number }) => void;
   togglePenaltyZone: (active: boolean) => void;
   equipHunterTitle: (titleCode: string) => void;
+  // Regression Codex & Master RPG Actions
+  recordRegressionAttempt: (input: Parameters<RegressionCodexRepository['recordRegressionAttempt']>[0]) => RegressionAttempt;
+  recordFailureAnalysis: (input: Parameters<RegressionCodexRepository['recordFailureAnalysis']>[0]) => FailureAnalysis;
+  recordRepetitionSession: (input: Parameters<RegressionCodexRepository['recordRepetitionSession']>[0]) => RepetitionTrainingSession;
+  createCodexEntry: (input: Parameters<RegressionCodexRepository['createCodexEntry']>[0]) => CodexEntry;
+  toggleCodexFavorite: (entryId: string) => boolean;
+  toggleCodexBookmark: (entryId: string) => boolean;
+  recordSpacedReview: (entryId: string, qualityRating: 0 | 1 | 2 | 3 | 4 | 5) => { nextReviewDate: string; intervalDays: number };
+  createCustomReward: (input: Parameters<RegressionCodexRepository['createCustomReward']>[0]) => RewardShopItem;
+  redeemReward: (rewardId: string, notes?: string) => { success: boolean; balanceRemaining: number; rewardTitle: string };
+  evolveCompanion: (code: string) => CompanionRecord;
+  setActiveCompanion: (code: 'observer' | 'archivist' | 'vanguard' | 'architect') => void;
+  craftRelic: (recipeId: string) => { success: boolean; relicName: string };
+  createDevelopmentArc: (input: Parameters<RegressionCodexRepository['createDevelopmentArc']>[0]) => DevelopmentArc;
+  completeDevelopmentArc: (arcId: string, reviewNotes?: string) => DevelopmentArc;
+  updateDevelopmentArc: (arcId: string, updates: { goals?: string[]; milestones?: string[]; title?: string }) => DevelopmentArc;
+  switchCharacterClass: (characterClass: CharacterClass) => PlayerMasterAttributes;
+  updateEnergyState: (energyState: 'High' | 'Moderate' | 'Low') => PlayerMasterAttributes;
+  awardCoins: (amount: number) => number;
+  awardTokens: (tokenType: 'focus' | 'learning' | 'endurance', amount?: number) => PlayerMasterAttributes;
+  addCompanionAffinity: (code: string, points: number) => CompanionRecord;
+  createCustomCraftingRecipe: (input: Parameters<RegressionCodexRepository['createCustomCraftingRecipe']>[0]) => CraftingRecipe;
 }
 
 export const SystemStateContext = React.createContext<SystemContextValue>({
@@ -157,6 +202,7 @@ export const SystemStateContext = React.createContext<SystemContextValue>({
   dungeonFocusRepo: null,
   systemsRepo: null,
   soloLevelingRepo: null,
+  regressionRepo: null,
   photoManager: null,
   backupManager: null,
   driver: null,
@@ -183,6 +229,27 @@ export const SystemStateContext = React.createContext<SystemContextValue>({
   customizeWorkoutTargets: () => {},
   togglePenaltyZone: () => {},
   equipHunterTitle: () => {},
+  recordRegressionAttempt: () => ({} as RegressionAttempt),
+  recordFailureAnalysis: () => ({} as FailureAnalysis),
+  recordRepetitionSession: () => ({} as RepetitionTrainingSession),
+  createCodexEntry: () => ({} as CodexEntry),
+  toggleCodexFavorite: () => false,
+  toggleCodexBookmark: () => false,
+  recordSpacedReview: () => ({ nextReviewDate: '', intervalDays: 1 }),
+  createCustomReward: () => ({} as RewardShopItem),
+  redeemReward: () => ({ success: false, balanceRemaining: 0, rewardTitle: '' }),
+  evolveCompanion: () => ({} as CompanionRecord),
+  setActiveCompanion: () => {},
+  craftRelic: () => ({ success: false, relicName: '' }),
+  createDevelopmentArc: () => ({} as DevelopmentArc),
+  completeDevelopmentArc: () => ({} as DevelopmentArc),
+  updateDevelopmentArc: () => ({} as DevelopmentArc),
+  switchCharacterClass: () => ({} as PlayerMasterAttributes),
+  updateEnergyState: () => ({} as PlayerMasterAttributes),
+  awardCoins: () => 0,
+  awardTokens: () => ({} as PlayerMasterAttributes),
+  addCompanionAffinity: () => ({} as CompanionRecord),
+  createCustomCraftingRecipe: () => ({} as CraftingRecipe),
 });
 
 export function useSystemState(): SystemContextValue {
@@ -219,6 +286,7 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
   const [dungeonFocusRepo, setDungeonFocusRepo] = React.useState<DungeonFocusRepository | null>(null);
   const [systemsRepo, setSystemsRepo] = React.useState<SystemsThinkingRepository | null>(null);
   const [soloLevelingRepo, setSoloLevelingRepo] = React.useState<SoloLevelingRepository | null>(null);
+  const [regressionRepo, setRegressionRepo] = React.useState<RegressionCodexRepository | null>(null);
   const [photoManager, setPhotoManager] = React.useState<PhotoManagerService | null>(null);
   const [backupManager, setBackupManager] = React.useState<BackupManagerService | null>(null);
 
@@ -247,6 +315,7 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
       dfRepo: DungeonFocusRepository,
       sysRepo: SystemsThinkingRepository,
       soloRepo: SoloLevelingRepository,
+      regRepo: RegressionCodexRepository,
       pMgr: PhotoManagerService
     ) => {
       try {
@@ -268,6 +337,17 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
         const inventoryItems = soloRepo.listInventoryItems();
         const dailyWorkout = soloRepo.getTodayDailyWorkout();
         const hunterTitles = soloRepo.getAvailableHunterTitles(levelProgress.level);
+
+        const masterAttributes = regRepo.getMasterAttributes();
+        const regressionAttempts = regRepo.listRegressionAttempts();
+        const failureAnalyses = regRepo.listFailureAnalyses();
+        const repetitionSessions = regRepo.listRepetitionSessions();
+        const codexEntries = regRepo.listCodexEntries();
+        const rewardShopItems = regRepo.listRewardShopItems();
+        const rewardRedemptions = regRepo.listRedemptions();
+        const companions = regRepo.listCompanions();
+        const craftingRecipes = regRepo.listCraftingRecipes();
+        const developmentArcs = regRepo.listDevelopmentArcs();
 
         const loadAnalysis = analyzeCyberneticLoad({
           dailyLoadsLast28Days: [45, 50, 60, 45, 70, 55, 65 + Math.round(profile.lifetimeXp * 0.1)],
@@ -306,6 +386,16 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
           inventoryItems,
           dailyWorkout,
           hunterTitles,
+          masterAttributes,
+          regressionAttempts,
+          failureAnalyses,
+          repetitionSessions,
+          codexEntries,
+          rewardShopItems,
+          rewardRedemptions,
+          companions,
+          craftingRecipes,
+          developmentArcs,
         });
       } catch (err: any) {
         console.error('SYSTEM state snapshot error:', err);
@@ -324,6 +414,7 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
       dungeonFocusRepo &&
       systemsRepo &&
       soloLevelingRepo &&
+      regressionRepo &&
       photoManager
     ) {
       loadStateSnapshot(
@@ -334,6 +425,7 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
         dungeonFocusRepo,
         systemsRepo,
         soloLevelingRepo,
+        regressionRepo,
         photoManager
       );
     }
@@ -345,6 +437,7 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
     dungeonFocusRepo,
     systemsRepo,
     soloLevelingRepo,
+    regressionRepo,
     photoManager,
     loadStateSnapshot,
   ]);
@@ -363,6 +456,7 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
       const dfRepo = new DungeonFocusRepository(activeDriver);
       const sysRepo = new SystemsThinkingRepository(activeDriver);
       const soloRepo = new SoloLevelingRepository(activeDriver);
+      const regRepo = new RegressionCodexRepository(activeDriver);
       const pMgr = new PhotoManagerService(activeDriver);
       const bMgr = new BackupManagerService(activeDriver);
 
@@ -373,10 +467,11 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
       setDungeonFocusRepo(dfRepo);
       setSystemsRepo(sysRepo);
       setSoloLevelingRepo(soloRepo);
+      setRegressionRepo(regRepo);
       setPhotoManager(pMgr);
       setBackupManager(bMgr);
 
-      loadStateSnapshot(activeDriver, pRepo, qRepo, sRepo, dfRepo, sysRepo, soloRepo, pMgr);
+      loadStateSnapshot(activeDriver, pRepo, qRepo, sRepo, dfRepo, sysRepo, soloRepo, regRepo, pMgr);
       setIsLoading(false);
     } catch (err: any) {
       console.error('SYSTEM database initialization failed:', err);
@@ -693,6 +788,256 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
     [playerRepo, driver, soloLevelingRepo, state?.levelProgress.level, refreshState]
   );
 
+  // Action: Record Regression Attempt
+  const recordRegressionAttempt = React.useCallback(
+    (input: Parameters<RegressionCodexRepository['recordRegressionAttempt']>[0]) => {
+      if (!regressionRepo) throw new Error('Regression repository not initialized');
+      const res = regressionRepo.recordRegressionAttempt(input);
+      SystemHaptics.tap();
+      refreshState();
+      return res;
+    },
+    [regressionRepo, refreshState]
+  );
+
+  // Action: Record Failure Analysis Questionnaire
+  const recordFailureAnalysis = React.useCallback(
+    (input: Parameters<RegressionCodexRepository['recordFailureAnalysis']>[0]) => {
+      if (!regressionRepo) throw new Error('Regression repository not initialized');
+      const res = regressionRepo.recordFailureAnalysis(input);
+      SystemHaptics.tap();
+      refreshState();
+      return res;
+    },
+    [regressionRepo, refreshState]
+  );
+
+  // Action: Record Repetition Training Session
+  const recordRepetitionSession = React.useCallback(
+    (input: Parameters<RegressionCodexRepository['recordRepetitionSession']>[0]) => {
+      if (!regressionRepo) throw new Error('Regression repository not initialized');
+      const res = regressionRepo.recordRepetitionSession(input);
+      SystemHaptics.focusComplete();
+      refreshState();
+      return res;
+    },
+    [regressionRepo, refreshState]
+  );
+
+  // Action: Create Codex Entry
+  const createCodexEntry = React.useCallback(
+    (input: Parameters<RegressionCodexRepository['createCodexEntry']>[0]) => {
+      if (!regressionRepo) throw new Error('Regression repository not initialized');
+      const res = regressionRepo.createCodexEntry(input);
+      SystemHaptics.tap();
+      refreshState();
+      return res;
+    },
+    [regressionRepo, refreshState]
+  );
+
+  // Action: Toggle Codex Favorite
+  const toggleCodexFavorite = React.useCallback(
+    (entryId: string) => {
+      if (!regressionRepo) throw new Error('Regression repository not initialized');
+      const res = regressionRepo.toggleCodexFavorite(entryId);
+      SystemHaptics.tap();
+      refreshState();
+      return res;
+    },
+    [regressionRepo, refreshState]
+  );
+
+  // Action: Toggle Codex Bookmark
+  const toggleCodexBookmark = React.useCallback(
+    (entryId: string) => {
+      if (!regressionRepo) throw new Error('Regression repository not initialized');
+      const res = regressionRepo.toggleCodexBookmark(entryId);
+      SystemHaptics.tap();
+      refreshState();
+      return res;
+    },
+    [regressionRepo, refreshState]
+  );
+
+  // Action: Record Spaced Review (SM-2)
+  const recordSpacedReview = React.useCallback(
+    (entryId: string, qualityRating: 0 | 1 | 2 | 3 | 4 | 5) => {
+      if (!regressionRepo) throw new Error('Regression repository not initialized');
+      const res = regressionRepo.recordSpacedReview(entryId, qualityRating);
+      SystemHaptics.tap();
+      refreshState();
+      return res;
+    },
+    [regressionRepo, refreshState]
+  );
+
+  // Action: Create Custom Real-Life Reward
+  const createCustomReward = React.useCallback(
+    (input: Parameters<RegressionCodexRepository['createCustomReward']>[0]) => {
+      if (!regressionRepo) throw new Error('Regression repository not initialized');
+      const res = regressionRepo.createCustomReward(input);
+      SystemHaptics.tap();
+      refreshState();
+      return res;
+    },
+    [regressionRepo, refreshState]
+  );
+
+  // Action: Redeem Reward
+  const redeemReward = React.useCallback(
+    (rewardId: string, notes?: string) => {
+      if (!regressionRepo) throw new Error('Regression repository not initialized');
+      const res = regressionRepo.redeemReward(rewardId, notes);
+      SystemHaptics.questComplete();
+      refreshState();
+      return res;
+    },
+    [regressionRepo, refreshState]
+  );
+
+  // Action: Evolve Companion
+  const evolveCompanion = React.useCallback(
+    (code: string) => {
+      if (!regressionRepo) throw new Error('Regression repository not initialized');
+      const res = regressionRepo.evolveCompanion(code);
+      SystemHaptics.levelUp();
+      refreshState();
+      return res;
+    },
+    [regressionRepo, refreshState]
+  );
+
+  // Action: Set Active Companion
+  const setActiveCompanion = React.useCallback(
+    (code: 'observer' | 'archivist' | 'vanguard' | 'architect') => {
+      if (!regressionRepo) throw new Error('Regression repository not initialized');
+      regressionRepo.setActiveCompanion(code);
+      SystemHaptics.tap();
+      refreshState();
+    },
+    [regressionRepo, refreshState]
+  );
+
+  // Action: Craft Relic
+  const craftRelic = React.useCallback(
+    (recipeId: string) => {
+      if (!regressionRepo) throw new Error('Regression repository not initialized');
+      const res = regressionRepo.craftRelic(recipeId);
+      SystemHaptics.levelUp();
+      refreshState();
+      return res;
+    },
+    [regressionRepo, refreshState]
+  );
+
+  // Action: Create Development Arc
+  const createDevelopmentArc = React.useCallback(
+    (input: Parameters<RegressionCodexRepository['createDevelopmentArc']>[0]) => {
+      if (!regressionRepo) throw new Error('Regression repository not initialized');
+      const res = regressionRepo.createDevelopmentArc(input);
+      SystemHaptics.tap();
+      refreshState();
+      return res;
+    },
+    [regressionRepo, refreshState]
+  );
+
+  // Action: Complete Development Arc
+  const completeDevelopmentArc = React.useCallback(
+    (arcId: string, reviewNotes?: string) => {
+      if (!regressionRepo) throw new Error('Regression repository not initialized');
+      const res = regressionRepo.completeDevelopmentArc(arcId, reviewNotes);
+      SystemHaptics.levelUp();
+      refreshState();
+      return res;
+    },
+    [regressionRepo, refreshState]
+  );
+
+  // Action: Update Development Arc Goals / Milestones
+  const updateDevelopmentArc = React.useCallback(
+    (arcId: string, updates: { goals?: string[]; milestones?: string[]; title?: string }) => {
+      if (!regressionRepo) throw new Error('Regression repository not initialized');
+      const res = regressionRepo.updateDevelopmentArc(arcId, updates);
+      SystemHaptics.tap();
+      refreshState();
+      return res;
+    },
+    [regressionRepo, refreshState]
+  );
+
+  // Action: Switch Character Class
+  const switchCharacterClass = React.useCallback(
+    (characterClass: CharacterClass) => {
+      if (!regressionRepo) throw new Error('Regression repository not initialized');
+      const res = regressionRepo.switchCharacterClass(characterClass);
+      SystemHaptics.tap();
+      refreshState();
+      return res;
+    },
+    [regressionRepo, refreshState]
+  );
+
+  // Action: Update Energy State
+  const updateEnergyState = React.useCallback(
+    (energyState: 'High' | 'Moderate' | 'Low') => {
+      if (!regressionRepo) throw new Error('Regression repository not initialized');
+      const res = regressionRepo.updateEnergyState(energyState);
+      SystemHaptics.tap();
+      refreshState();
+      return res;
+    },
+    [regressionRepo, refreshState]
+  );
+
+  // Action: Award Coins
+  const awardCoins = React.useCallback(
+    (amount: number) => {
+      if (!regressionRepo) throw new Error('Regression repository not initialized');
+      const res = regressionRepo.awardCoins(amount);
+      refreshState();
+      return res;
+    },
+    [regressionRepo, refreshState]
+  );
+
+  // Action: Award Achievement Tokens
+  const awardTokens = React.useCallback(
+    (tokenType: 'focus' | 'learning' | 'endurance', amount = 1) => {
+      if (!regressionRepo) throw new Error('Regression repository not initialized');
+      const res = regressionRepo.awardTokens(tokenType, amount);
+      SystemHaptics.levelUp();
+      refreshState();
+      return res;
+    },
+    [regressionRepo, refreshState]
+  );
+
+  // Action: Add Companion Affinity
+  const addCompanionAffinity = React.useCallback(
+    (code: string, points: number) => {
+      if (!regressionRepo) throw new Error('Regression repository not initialized');
+      const res = regressionRepo.addCompanionAffinity(code, points);
+      SystemHaptics.tap();
+      refreshState();
+      return res;
+    },
+    [regressionRepo, refreshState]
+  );
+
+  // Action: Create Custom Crafting Recipe
+  const createCustomCraftingRecipe = React.useCallback(
+    (input: Parameters<RegressionCodexRepository['createCustomCraftingRecipe']>[0]) => {
+      if (!regressionRepo) throw new Error('Regression repository not initialized');
+      const res = regressionRepo.createCustomCraftingRecipe(input);
+      SystemHaptics.tap();
+      refreshState();
+      return res;
+    },
+    [regressionRepo, refreshState]
+  );
+
   const contextValue: SystemContextValue = {
     state,
     isLoading,
@@ -704,6 +1049,7 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
     dungeonFocusRepo,
     systemsRepo,
     soloLevelingRepo,
+    regressionRepo,
     photoManager,
     backupManager,
     driver,
@@ -730,6 +1076,27 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
     customizeWorkoutTargets,
     togglePenaltyZone,
     equipHunterTitle,
+    recordRegressionAttempt,
+    recordFailureAnalysis,
+    recordRepetitionSession,
+    createCodexEntry,
+    toggleCodexFavorite,
+    toggleCodexBookmark,
+    recordSpacedReview,
+    createCustomReward,
+    redeemReward,
+    evolveCompanion,
+    setActiveCompanion,
+    craftRelic,
+    createDevelopmentArc,
+    completeDevelopmentArc,
+    updateDevelopmentArc,
+    switchCharacterClass,
+    updateEnergyState,
+    awardCoins,
+    awardTokens,
+    addCompanionAffinity,
+    createCustomCraftingRecipe,
   };
 
   if (isLoading) {

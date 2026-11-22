@@ -172,6 +172,30 @@ export default function HomeScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity
+              style={[styles.cmdBtn, styles.cmdBtnCyan]}
+              onPress={() => {
+                SystemHaptics.tap();
+                router.push('/regression');
+              }}
+            >
+              <Text style={styles.cmdBtnGlyph}>🔄</Text>
+              <Text style={styles.cmdBtnLabel}>REGRESSION</Text>
+              <Text style={styles.cmdBtnTag}>[RETRIES]</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.cmdBtn, styles.cmdBtnGold]}
+              onPress={() => {
+                SystemHaptics.tap();
+                router.push('/repetition');
+              }}
+            >
+              <Text style={styles.cmdBtnGlyph}>⚡</Text>
+              <Text style={styles.cmdBtnLabel}>REPETITION</Text>
+              <Text style={styles.cmdBtnTag}>[DRILLS]</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
               style={[styles.cmdBtn, styles.cmdBtnGreen]}
               onPress={() => {
                 SystemHaptics.tap();
@@ -181,6 +205,42 @@ export default function HomeScreen() {
               <Text style={styles.cmdBtnGlyph}>📊</Text>
               <Text style={styles.cmdBtnLabel}>HABIT MATRIX</Text>
               <Text style={styles.cmdBtnTag}>[99-DAYS]</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.cmdBtn, styles.cmdBtnGold]}
+              onPress={() => {
+                SystemHaptics.tap();
+                router.push('/reward-shop');
+              }}
+            >
+              <Text style={styles.cmdBtnGlyph}>🪙</Text>
+              <Text style={styles.cmdBtnLabel}>REWARD SHOP</Text>
+              <Text style={styles.cmdBtnTag}>[COMMERCE]</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.cmdBtn, styles.cmdBtnPurple]}
+              onPress={() => {
+                SystemHaptics.tap();
+                router.push('/crafting');
+              }}
+            >
+              <Text style={styles.cmdBtnGlyph}>🔥</Text>
+              <Text style={styles.cmdBtnLabel}>THE FORGE</Text>
+              <Text style={styles.cmdBtnTag}>[RELICS]</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.cmdBtn, styles.cmdBtnBlue]}
+              onPress={() => {
+                SystemHaptics.tap();
+                router.push('/companions');
+              }}
+            >
+              <Text style={styles.cmdBtnGlyph}>🦅</Text>
+              <Text style={styles.cmdBtnLabel}>COMPANIONS</Text>
+              <Text style={styles.cmdBtnTag}>[FAMILIARS]</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -421,6 +481,58 @@ export default function HomeScreen() {
                 >
                   <Text style={styles.vaultTitle}>Penalty Zone [PENALTY]</Text>
                   <Text style={styles.vaultSub}>30m Survival Protocol</Text>
+                </TouchableOpacity>
+              </View>
+            </HologramCard>
+
+            {/* Eternally Regressing Knight Modules */}
+            <HologramCard
+              title="REGRESSION ARCHIVE & REPETITION CHAMBER"
+              subtitle="The Knight Only Lives Today: Repeated attempts archive & deliberate technique drills"
+              accentColor={SYSTEM_COLORS.accentPrimary}
+              badgeText="IMMORTAL REGRESSOR"
+            >
+              <View style={styles.vaultGrid}>
+                <TouchableOpacity
+                  style={[styles.vaultCard, styles.vaultCardBlue]}
+                  onPress={() => router.push('/regression')}
+                >
+                  <Text style={styles.vaultTitle}>Regression Archive [RETRY]</Text>
+                  <Text style={styles.vaultSub}>Side-by-side delta, failure audits & Attempt N+1</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.vaultCard, styles.vaultCardGold]}
+                  onPress={() => router.push('/repetition')}
+                >
+                  <Text style={styles.vaultTitle}>Repetition Chamber [DRILL]</Text>
+                  <Text style={styles.vaultSub}>1,000 Strikes, live cadence gauge & Focus Tokens</Text>
+                </TouchableOpacity>
+              </View>
+            </HologramCard>
+
+            {/* Neural AI & Development Arcs */}
+            <HologramCard
+              title="NEURAL INTELLIGENCE & DEVELOPMENT ARCS"
+              subtitle="Long-term transformation seasons & offline rule-based AI advisor"
+              accentColor={SYSTEM_COLORS.accentPrimary}
+              badgeText="STRATEGIC OPS"
+            >
+              <View style={styles.vaultGrid}>
+                <TouchableOpacity
+                  style={[styles.vaultCard, styles.vaultCardPurple]}
+                  onPress={() => router.push('/development-arcs')}
+                >
+                  <Text style={styles.vaultTitle}>Development Arcs [SEASONS]</Text>
+                  <Text style={styles.vaultSub}>7 to 120-Day Transformation Arcs & Retrospectives</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.vaultCard, styles.vaultCardBlue]}
+                  onPress={() => router.push('/ai-assistant')}
+                >
+                  <Text style={styles.vaultTitle}>Neural AI Core [ASSISTANT]</Text>
+                  <Text style={styles.vaultSub}>Roadmaps, Workload Flow & Failure Diagnostics</Text>
                 </TouchableOpacity>
               </View>
             </HologramCard>

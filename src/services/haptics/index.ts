@@ -68,6 +68,19 @@ export const SystemHaptics = {
   },
 
   /**
+   * Focus chamber initiation chime
+   */
+  focusStart() {
+    try {
+      if (Platform.OS === 'android') {
+        Vibration.vibrate([0, 40, 20, 60]);
+      } else {
+        Vibration.vibrate(20);
+      }
+    } catch {}
+  },
+
+  /**
    * Focus chamber completion bell chime
    */
   focusComplete() {

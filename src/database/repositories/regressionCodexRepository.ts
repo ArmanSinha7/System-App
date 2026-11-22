@@ -101,6 +101,7 @@ export class RegressionCodexRepository {
   // -------------------------------------------------------------
 
   listRegressionAttempts(activityName?: string): RegressionAttempt[] {
+    this.ensureDefaultRegressionSeeded();
     let sql = `SELECT * FROM regression_attempts `;
     const params: any[] = [];
     if (activityName) {
@@ -212,6 +213,7 @@ export class RegressionCodexRepository {
   // -------------------------------------------------------------
 
   listFailureAnalyses(): FailureAnalysis[] {
+    this.ensureDefaultFailureAnalysesSeeded();
     const rows = this.db.getAll<any>(`SELECT * FROM failure_analyses ORDER BY created_at DESC;`);
     return rows.map((r: any) => ({
       id: r.id,
@@ -292,6 +294,7 @@ export class RegressionCodexRepository {
   // -------------------------------------------------------------
 
   listRepetitionSessions(): RepetitionTrainingSession[] {
+    this.ensureDefaultRepetitionSeeded();
     const rows = this.db.getAll<any>(
       `SELECT * FROM repetition_training_sessions ORDER BY created_at DESC;`
     );
@@ -691,10 +694,17 @@ export class RegressionCodexRepository {
   }
 
   setActiveCompanion(code: 'observer' | 'archivist' | 'vanguard' | 'architect'): void {
+    this.ensureMasterAttributesSeeded();
     this.db.run(
       `UPDATE player_master_attributes SET active_companion_code = ?, updated_at = ? WHERE player_id = 'player-1';`,
       [code, new Date().toISOString()]
     );
+  }
+
+  addCompanionAffinity(code: string, points: number): CompanionRecord {
+    this.ensureDefaultCompanionsSeeded();
+    this.db.run(`UPDATE companions SET affinity_points = affinity_points + ? WHERE code = ?;`, [points, code]);
+    return this.listCompanions().find((comp) => comp.code === code)!;
   }
 
   // -------------------------------------------------------------
@@ -755,6 +765,47 @@ export class RegressionCodexRepository {
     ]);
 
     return { success: true, relicName: recipe.relic_name };
+  }
+
+  createCustomCraftingRecipe(input: {
+    relicName: string;
+    relicType: 'relic' | 'emblem' | 'crest' | 'cosmetic';
+    rarity: 'Common' | 'Uncommon' | 'Rare' | 'Epic' | 'Legendary' | 'Mythic';
+    requiredFocusTokens: number;
+    requiredLearningTokens: number;
+    requiredEnduranceTokens: number;
+    perkEffect: string;
+  }): CraftingRecipe {
+    const id = `craft_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    this.db.run(
+      `INSERT INTO crafting_recipes (
+        id, relic_name, relic_type, rarity, required_focus_tokens,
+        required_learning_tokens, required_endurance_tokens, perk_effect, is_crafted
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0);`,
+      [
+        id,
+        input.relicName.trim(),
+        input.relicType,
+        input.rarity,
+        input.requiredFocusTokens,
+        input.requiredLearningTokens,
+        input.requiredEnduranceTokens,
+        input.perkEffect.trim(),
+      ]
+    );
+
+    return {
+      id,
+      relicName: input.relicName.trim(),
+      relicType: input.relicType,
+      rarity: input.rarity,
+      requiredFocusTokens: input.requiredFocusTokens,
+      requiredLearningTokens: input.requiredLearningTokens,
+      requiredEnduranceTokens: input.requiredEnduranceTokens,
+      perkEffect: input.perkEffect.trim(),
+      isCrafted: false,
+      craftedAt: null,
+    };
   }
 
   // -------------------------------------------------------------
@@ -825,11 +876,29 @@ export class RegressionCodexRepository {
     };
   }
 
-  completeDevelopmentArc(arcId: string, reviewText: string): DevelopmentArc {
+  completeDevelopmentArc(arcId: string, reviewText = ''): DevelopmentArc {
     const now = new Date().toISOString();
     this.db.run(
       `UPDATE development_arcs SET status = 'completed', end_of_arc_review = ?, completed_at = ? WHERE id = ?;`,
-      [reviewText.trim(), now, arcId]
+      [reviewText ? reviewText.trim() : 'Development Arc successfully concluded.', now, arcId]
+    );
+    return this.listDevelopmentArcs().find((a) => a.id === arcId)!;
+  }
+
+  updateDevelopmentArc(
+    arcId: string,
+    updates: { goals?: string[]; milestones?: string[]; title?: string }
+  ): DevelopmentArc {
+    const existing = this.listDevelopmentArcs().find((a) => a.id === arcId);
+    if (!existing) throw new Error('Development arc not found.');
+
+    const newGoals = updates.goals !== undefined ? JSON.stringify(updates.goals) : JSON.stringify(existing.goals);
+    const newMilestones = updates.milestones !== undefined ? JSON.stringify(updates.milestones) : JSON.stringify(existing.milestones);
+    const newTitle = updates.title !== undefined ? updates.title.trim() : existing.title;
+
+    this.db.run(
+      `UPDATE development_arcs SET goals_json = ?, milestones_json = ?, title = ? WHERE id = ?;`,
+      [newGoals, newMilestones, newTitle, arcId]
     );
     return this.listDevelopmentArcs().find((a) => a.id === arcId)!;
   }
@@ -847,7 +916,7 @@ export class RegressionCodexRepository {
           endurance_score, craft_score, resilience_score, creativity_score,
           character_class, coin_balance, focus_tokens, learning_tokens,
           endurance_tokens, active_companion_code, energy_state, updated_at
-        ) VALUES ('attrs_player-1', 'player-1', 45, 52, 60, 48, 55, 65, 42, 'Engineer', 250, 4, 3, 2, 'observer', 'High', ?);`,
+        ) VALUES ('attrs_player-1', 'player-1', 45, 52, 60, 48, 55, 65, 42, 'Engineer', 250, 12, 8, 5, 'observer', 'High', ?);`,
         [new Date().toISOString()]
       );
     }
@@ -1135,5 +1204,234 @@ export class RegressionCodexRepository {
         nowIso,
       ]
     );
+  }
+
+  private ensureDefaultRegressionSeeded(): void {
+    const count = this.db.getAll<any>(`SELECT COUNT(*) as count FROM regression_attempts;`);
+    if (count[0]?.count > 0) return;
+
+    const defaultAttempts = [
+      {
+        id: 'reg_dp_1',
+        activityName: 'Dynamic Programming Practice',
+        skillId: 'dsa_dp',
+        attemptNumber: 1,
+        attemptDate: '2026-11-20',
+        timeSpentMinutes: 45,
+        expectedOutcome: 'Solve LeetCode #72 Edit Distance within 30 minutes without looking at editorial.',
+        actualOutcome: 'Failed to formulate 2D recurrence relation. Looked at hints at minute 35.',
+        problemsEncountered: 'State definition confusion between insertion vs deletion operations in matrix.',
+        mistakesIdentified: 'Jumped straight to code without drawing 3x3 DP state matrix on paper first.',
+        lessonsLearned: 'Always visualize base cases dp[0][j] and dp[i][0] before writing nested loops.',
+        suggestedNextAttempt: 'Re-attempt Edit Distance from blank buffer using rolling 1D array optimization.',
+        independentSolvedCount: 0,
+        totalProblemsCount: 1,
+        supportingNotes: 'Initial baseline attempt. Resistance encountered at state transitions.',
+        createdAt: '2026-11-20T14:30:00.000Z',
+      },
+      {
+        id: 'reg_dp_2',
+        activityName: 'Dynamic Programming Practice',
+        skillId: 'dsa_dp',
+        attemptNumber: 2,
+        attemptDate: '2026-11-21',
+        timeSpentMinutes: 28,
+        expectedOutcome: 'Solve Edit Distance completely independently in under 30 minutes.',
+        actualOutcome: 'Accepted on first submission in 28 minutes. 100% memory efficiency achieved.',
+        problemsEncountered: 'Off-by-one index boundary check on initial base string length.',
+        mistakesIdentified: 'Minor string 0-index vs DP 1-index boundary mismatch.',
+        lessonsLearned: '1D rolling buffer requires saving previous diagonal value in a temporary variable.',
+        suggestedNextAttempt: 'Tackle #1143 Longest Common Subsequence to reinforce 2D state transitions.',
+        independentSolvedCount: 1,
+        totalProblemsCount: 1,
+        supportingNotes: 'Second attempt: Technique crystallized. Full independent solve.',
+        createdAt: '2026-11-21T16:00:00.000Z',
+      },
+      {
+        id: 'reg_run_1',
+        activityName: '10km Endurance Run',
+        skillId: 'endurance_running',
+        attemptNumber: 1,
+        attemptDate: '2026-11-19',
+        timeSpentMinutes: 58,
+        expectedOutcome: 'Maintain sub-5:15/km pace for full 10km distance without stopping.',
+        actualOutcome: 'Completed in 58:20 (5:50/km pace). Had to walk 400m at km 7.5.',
+        problemsEncountered: 'Severe quad fatigue and elevated heart rate in zone 5 after km 6.',
+        mistakesIdentified: 'Started first 3km too fast at 4:45/km instead of disciplined negative split pacing.',
+        lessonsLearned: 'Pacing is discipline, not ego. Aerobic threshold must be respected in early kilometers.',
+        suggestedNextAttempt: 'Lock pace at 5:30/km for first 5km, then accelerate gradually if heart rate remains stable.',
+        independentSolvedCount: 0,
+        totalProblemsCount: 1,
+        supportingNotes: 'Distance achieved, but pace discipline failed. Regression analysis mandatory.',
+        createdAt: '2026-11-19T07:15:00.000Z',
+      },
+      {
+        id: 'reg_run_2',
+        activityName: '10km Endurance Run',
+        skillId: 'endurance_running',
+        attemptNumber: 2,
+        attemptDate: '2026-11-22',
+        timeSpentMinutes: 52,
+        expectedOutcome: 'Sub-53:00 completion with strict negative split pacing and zero walking stops.',
+        actualOutcome: 'Completed in 52:10 (5:13/km average). Zero stops, strong finish in final kilometer.',
+        problemsEncountered: 'Headwind during kilometers 4-6 required extra cadence concentration.',
+        mistakesIdentified: 'Slightly high cadence on uphill sections burned excess glycogen.',
+        lessonsLearned: 'Shorten stride length and maintain consistent power output during grade changes.',
+        suggestedNextAttempt: 'Advance to 12km progression run with 5:10/km target tempo.',
+        independentSolvedCount: 1,
+        totalProblemsCount: 1,
+        supportingNotes: 'Attempt 2 success. Lessons from failure analysis directly validated.',
+        createdAt: '2026-11-22T08:00:00.000Z',
+      },
+      {
+        id: 'reg_comp_1',
+        activityName: 'Compiler Construction',
+        skillId: 'compiler_ast',
+        attemptNumber: 1,
+        attemptDate: '2026-11-18',
+        timeSpentMinutes: 75,
+        expectedOutcome: 'Implement Pratt parser for operator precedence without infinite recursion.',
+        actualOutcome: 'Infinite loop on prefix expressions with unary minus binding power.',
+        problemsEncountered: 'Recursion failed to advance token stream when infix operator binding power was equal.',
+        mistakesIdentified: 'Failed to distinguish right-associative vs left-associative binding levels.',
+        lessonsLearned: 'Right-associative operators must decrement binding power on recursive step.',
+        suggestedNextAttempt: 'Implement table-driven precedence test suite before writing parser logic.',
+        independentSolvedCount: 0,
+        totalProblemsCount: 1,
+        supportingNotes: 'Pratt parsing theory verified. Implementation needs cleaner precedence table.',
+        createdAt: '2026-11-18T19:45:00.000Z',
+      },
+    ];
+
+    for (const a of defaultAttempts) {
+      this.db.run(
+        `INSERT INTO regression_attempts (
+          id, activity_name, skill_id, attempt_number, attempt_date, time_spent_minutes,
+          expected_outcome, actual_outcome, problems_encountered, mistakes_identified,
+          lessons_learned, suggested_next_attempt, independent_solved_count,
+          total_problems_count, supporting_notes, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+        [
+          a.id,
+          a.activityName,
+          a.skillId,
+          a.attemptNumber,
+          a.attemptDate,
+          a.timeSpentMinutes,
+          a.expectedOutcome,
+          a.actualOutcome,
+          a.problemsEncountered,
+          a.mistakesIdentified,
+          a.lessonsLearned,
+          a.suggestedNextAttempt,
+          a.independentSolvedCount,
+          a.totalProblemsCount,
+          a.supportingNotes,
+          a.createdAt,
+        ]
+      );
+    }
+  }
+
+  private ensureDefaultFailureAnalysesSeeded(): void {
+    const count = this.db.getAll<any>(`SELECT COUNT(*) as count FROM failure_analyses;`);
+    if (count[0]?.count > 0) return;
+
+    const defaultAnalyses = [
+      {
+        id: 'fail_init_dp',
+        missionTitle: 'Dynamic Programming: Edit Distance Incursion',
+        missionType: 'dungeon' as const,
+        targetObjective: 'Solve LeetCode #72 Edit Distance without editorial assistance',
+        preventingFactors: 'Knowledge gap in 2D state space reduction and lack of paper visualization',
+        difficultyRating: 4,
+        lackingArea: 'knowledge' as const,
+        lessonsLearned: 'Always visualize base cases dp[0][j] and dp[i][0] before writing nested loops.',
+        adjustmentsForNextAttempt: 'Draw full 3x3 DP table on physical paper before writing code.',
+        systemEncouragement: 'ATTEMPT TERMINATED. EXPERIENCE RETAINED. A NEW ATTEMPT AWAITS.',
+        status: 'retried' as const,
+        createdAt: '2026-11-20T15:00:00.000Z',
+      },
+    ];
+
+    for (const fa of defaultAnalyses) {
+      this.db.run(
+        `INSERT INTO failure_analyses (
+          id, mission_title, mission_type, target_objective, preventing_factors,
+          difficulty_rating, lacking_area, lessons_learned, adjustments_for_next_attempt,
+          system_encouragement, status, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+        [
+          fa.id,
+          fa.missionTitle,
+          fa.missionType,
+          fa.targetObjective,
+          fa.preventingFactors,
+          fa.difficultyRating,
+          fa.lackingArea,
+          fa.lessonsLearned,
+          fa.adjustmentsForNextAttempt,
+          fa.systemEncouragement,
+          fa.status,
+          fa.createdAt,
+        ]
+      );
+    }
+  }
+
+  private ensureDefaultRepetitionSeeded(): void {
+    const count = this.db.getAll<any>(`SELECT COUNT(*) as count FROM repetition_training_sessions;`);
+    if (count[0]?.count > 0) return;
+
+    const defaultSessions = [
+      {
+        id: 'rep_vim_1',
+        skillName: 'Vim Text Editing',
+        techniqueName: 'Macro Recording & Register Manipulation',
+        targetRepetitions: 20,
+        completedRepetitions: 20,
+        difficulty: 'medium' as const,
+        timeLimitMinutes: 10,
+        timeSpentSeconds: 380,
+        qualityScore: 94,
+        notes: 'Pacing was smooth and consistent. Zero incorrect register overwrites.',
+        createdAt: '2026-11-21T11:00:00.000Z',
+      },
+      {
+        id: 'rep_bs_1',
+        skillName: 'Binary Search Edge Cases',
+        techniqueName: 'Upper & Lower Bound Invariant Guards',
+        targetRepetitions: 15,
+        completedRepetitions: 15,
+        difficulty: 'hard' as const,
+        timeLimitMinutes: 15,
+        timeSpentSeconds: 620,
+        qualityScore: 88,
+        notes: 'Controlled cadence on while(left < right) invariant transitions.',
+        createdAt: '2026-11-22T09:30:00.000Z',
+      },
+    ];
+
+    for (const rs of defaultSessions) {
+      this.db.run(
+        `INSERT INTO repetition_training_sessions (
+          id, skill_name, technique_name, target_repetitions, completed_repetitions,
+          difficulty, time_limit_minutes, time_spent_seconds, quality_score, notes, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+        [
+          rs.id,
+          rs.skillName,
+          rs.techniqueName,
+          rs.targetRepetitions,
+          rs.completedRepetitions,
+          rs.difficulty,
+          rs.timeLimitMinutes,
+          rs.timeSpentSeconds,
+          rs.qualityScore,
+          rs.notes,
+          rs.createdAt,
+        ]
+      );
+    }
   }
 }

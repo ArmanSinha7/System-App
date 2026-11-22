@@ -30,6 +30,13 @@ export default function RootLayout() {
         <Stack.Screen name="shadow-army/index" options={{ headerShown: false }} />
         <Stack.Screen name="inventory/index" options={{ headerShown: false }} />
         <Stack.Screen name="penalty-zone/index" options={{ headerShown: false }} />
+        <Stack.Screen name="regression/index" options={{ title: 'REGRESSION ARCHIVE // ONE MORE ATTEMPT' }} />
+        <Stack.Screen name="repetition/index" options={{ title: 'REPETITION CHAMBER // DELIBERATE PRACTICE' }} />
+        <Stack.Screen name="reward-shop/index" options={{ headerShown: false }} />
+        <Stack.Screen name="crafting/index" options={{ headerShown: false }} />
+        <Stack.Screen name="companions/index" options={{ headerShown: false }} />
+        <Stack.Screen name="development-arcs/index" options={{ title: 'DEVELOPMENT ARCS // SEASONS' }} />
+        <Stack.Screen name="ai-assistant/index" options={{ title: 'SYSTEM INTELLIGENCE // ADVISOR' }} />
       </Stack>
     </SystemStateProvider>
   );

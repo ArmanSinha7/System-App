@@ -278,6 +278,58 @@ export default function PlayerScreen() {
               </View>
             </HologramCard>
 
+            {/* Sovereign Guild Hub: Reward Shop, Relic Forge, Companions */}
+            <HologramCard
+              title="SOVEREIGN GUILD DOMAINS // ECONOMY & FAMILIARS"
+              subtitle="Access your real-life reward vault, artifact crafting forge, and evolving familiars"
+              accentColor={SYSTEM_COLORS.accentPrimary}
+              badgeText="RPG ECONOMY"
+            >
+              <View style={styles.guildHubRow}>
+                <TouchableOpacity
+                  style={[styles.guildHubTile, { borderColor: 'rgba(245, 198, 106, 0.4)' }]}
+                  onPress={() => {
+                    SystemHaptics.tap();
+                    router.push('/reward-shop');
+                  }}
+                >
+                  <Text style={styles.guildHubIcon}>🪙</Text>
+                  <Text style={[styles.guildHubTitle, { color: SYSTEM_COLORS.achievementGold }]}>REWARD SHOP</Text>
+                  <Text style={styles.guildHubSubtitle}>
+                    {state.masterAttributes?.coinBalance ?? 0} COINS
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.guildHubTile, { borderColor: 'rgba(168, 85, 247, 0.4)' }]}
+                  onPress={() => {
+                    SystemHaptics.tap();
+                    router.push('/crafting');
+                  }}
+                >
+                  <Text style={styles.guildHubIcon}>🔥</Text>
+                  <Text style={[styles.guildHubTitle, { color: '#A855F7' }]}>THE FORGE</Text>
+                  <Text style={styles.guildHubSubtitle}>
+                    {state.craftingRecipes?.filter((r) => r.isCrafted).length ?? 0} FORGED
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.guildHubTile, { borderColor: 'rgba(56, 189, 248, 0.4)' }]}
+                  onPress={() => {
+                    SystemHaptics.tap();
+                    router.push('/companions');
+                  }}
+                >
+                  <Text style={styles.guildHubIcon}>🦅</Text>
+                  <Text style={[styles.guildHubTitle, { color: '#38BDF8' }]}>COMPANIONS</Text>
+                  <Text style={styles.guildHubSubtitle}>
+                    {state.companions?.find((c) => c.code === state.masterAttributes?.activeCompanionCode)?.name || '4 FAMILIARS'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </HologramCard>
+
             {/* Solo Leveling Attribute Points (AP) Distribution */}
             <AttributeDistributionCard
               attributePoints={state.attributePoints}
@@ -770,5 +822,38 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+  },
+  guildHubRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 4,
+  },
+  guildHubTile: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    borderRadius: SYSTEM_RADII.md,
+    backgroundColor: SYSTEM_COLORS.backgroundSecondary,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guildHubIcon: {
+    fontSize: 20,
+    marginBottom: 4,
+  },
+  guildHubTitle: {
+    fontSize: 10,
+    fontWeight: '800',
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    letterSpacing: 0.8,
+    textAlign: 'center',
+  },
+  guildHubSubtitle: {
+    color: SYSTEM_COLORS.textMuted,
+    fontSize: 9,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    marginTop: 2,
+    textAlign: 'center',
   },
 });

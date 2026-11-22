@@ -26,6 +26,7 @@ import {
   PulsingGlowBorder,
   ShimmerBadge,
 } from '../../src/components/effects/index.ts';
+import { ConsistencyCalendar } from '../../src/components/ConsistencyCalendar.tsx';
 import { SystemHaptics } from '../../src/services/haptics/index.ts';
 
 const CATEGORIES: PhotoCategory[] = [
@@ -247,6 +248,9 @@ export default function TrackScreen() {
             </View>
           </PulsingGlowBorder>
         </View>
+
+        {/* 52-Week Temporal Consistency Heatmap Matrix */}
+        <ConsistencyCalendar />
 
         {/* Category Filter Chips */}
         <View style={styles.filterSection}>

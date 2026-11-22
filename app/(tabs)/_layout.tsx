@@ -1,7 +1,9 @@
 import * as React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Tabs } from 'expo-router';
 import { SYSTEM_COLORS, SYSTEM_TYPOGRAPHY } from '../../src/theme/tokens.ts';
+import { DungeonFocusModal } from '../../src/components/DungeonFocusModal.tsx';
+import { SystemHaptics } from '../../src/services/haptics/index.ts';
 
 interface CyberneticTabIconProps {
   focused: boolean;
@@ -44,113 +46,191 @@ function CyberneticTabLabel({
 }
 
 export default function TabsLayout() {
+  const [focusModalVisible, setFocusModalVisible] = React.useState(false);
+
   return (
-    <Tabs
-      screenOptions={{
-        headerStyle: {
-          backgroundColor: SYSTEM_COLORS.backgroundPrimary,
-          borderBottomWidth: 1,
-          borderBottomColor: 'rgba(66, 191, 255, 0.2)',
-          shadowColor: '#42BFFF',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.12,
-          shadowRadius: 6,
-          elevation: 4,
-        },
-        headerTintColor: SYSTEM_COLORS.accentPrimary,
-        headerTitleStyle: {
-          fontWeight: '800',
-          letterSpacing: 1.5,
-          fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
-          fontSize: SYSTEM_TYPOGRAPHY.sizes.sm,
-        },
-        tabBarStyle: {
-          backgroundColor: '#070B14',
-          borderTopColor: 'rgba(66, 191, 255, 0.35)',
-          borderTopWidth: 1.5,
-          height: 68,
-          paddingBottom: 8,
-          paddingTop: 6,
-          shadowColor: '#42BFFF',
-          shadowOffset: { width: 0, height: -3 },
-          shadowOpacity: 0.18,
-          shadowRadius: 8,
-          elevation: 12,
-        },
-        tabBarActiveTintColor: SYSTEM_COLORS.accentPrimary,
-        tabBarInactiveTintColor: SYSTEM_COLORS.textMuted,
-      }}
-    >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'HOME',
-          headerTitle: 'SYSTEM // COMMAND',
-          tabBarIcon: ({ focused, color }: { focused: boolean; color: string }) => (
-            <CyberneticTabIcon focused={focused} color={color} glyph="❖" />
-          ),
-          tabBarLabel: ({ focused, color }: { focused: boolean; color: string }) => (
-            <CyberneticTabLabel focused={focused} color={color} title="HOME" />
-          ),
+    <View style={styles.rootContainer}>
+      <Tabs
+        screenOptions={{
+          headerStyle: {
+            backgroundColor: SYSTEM_COLORS.backgroundPrimary,
+            borderBottomWidth: 1,
+            borderBottomColor: 'rgba(66, 191, 255, 0.2)',
+            shadowColor: '#42BFFF',
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.12,
+            shadowRadius: 6,
+            elevation: 4,
+          },
+          headerTintColor: SYSTEM_COLORS.accentPrimary,
+          headerTitleStyle: {
+            fontWeight: '800',
+            letterSpacing: 1.5,
+            fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+            fontSize: SYSTEM_TYPOGRAPHY.sizes.sm,
+          },
+          tabBarStyle: {
+            backgroundColor: '#070B14',
+            borderTopColor: 'rgba(66, 191, 255, 0.35)',
+            borderTopWidth: 1.5,
+            height: 68,
+            paddingBottom: 8,
+            paddingTop: 6,
+            shadowColor: '#42BFFF',
+            shadowOffset: { width: 0, height: -3 },
+            shadowOpacity: 0.18,
+            shadowRadius: 8,
+            elevation: 12,
+          },
+          tabBarActiveTintColor: SYSTEM_COLORS.accentPrimary,
+          tabBarInactiveTintColor: SYSTEM_COLORS.textMuted,
         }}
-      />
-      <Tabs.Screen
-        name="player"
-        options={{
-          title: 'PLAYER',
-          headerTitle: 'SYSTEM // PLAYER STATUS',
-          tabBarIcon: ({ focused, color }: { focused: boolean; color: string }) => (
-            <CyberneticTabIcon focused={focused} color={color} glyph="◈" />
-          ),
-          tabBarLabel: ({ focused, color }: { focused: boolean; color: string }) => (
-            <CyberneticTabLabel focused={focused} color={color} title="PLAYER" />
-          ),
+      >
+        <Tabs.Screen
+          name="index"
+          options={{
+            title: 'HOME',
+            headerTitle: 'SYSTEM // COMMAND',
+            tabBarIcon: ({ focused, color }: { focused: boolean; color: string }) => (
+              <CyberneticTabIcon focused={focused} color={color} glyph="❖" />
+            ),
+            tabBarLabel: ({ focused, color }: { focused: boolean; color: string }) => (
+              <CyberneticTabLabel focused={focused} color={color} title="HOME" />
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="quests"
+          options={{
+            title: 'QUESTS',
+            headerTitle: 'SYSTEM // DIRECTIVES',
+            tabBarIcon: ({ focused, color }: { focused: boolean; color: string }) => (
+              <CyberneticTabIcon focused={focused} color={color} glyph="✦" />
+            ),
+            tabBarLabel: ({ focused, color }: { focused: boolean; color: string }) => (
+              <CyberneticTabLabel focused={focused} color={color} title="QUESTS" />
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="skills"
+          options={{
+            title: 'SKILLS',
+            headerTitle: 'SYSTEM // SKILL MATRIX',
+            tabBarIcon: ({ focused, color }: { focused: boolean; color: string }) => (
+              <CyberneticTabIcon focused={focused} color={color} glyph="⬡" />
+            ),
+            tabBarLabel: ({ focused, color }: { focused: boolean; color: string }) => (
+              <CyberneticTabLabel focused={focused} color={color} title="SKILLS" />
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="codex"
+          options={{
+            title: 'CODEX',
+            headerTitle: 'SYSTEM // CODEX & KNOWLEDGE',
+            tabBarIcon: ({ focused, color }: { focused: boolean; color: string }) => (
+              <CyberneticTabIcon focused={focused} color={color} glyph="⌘" />
+            ),
+            tabBarLabel: ({ focused, color }: { focused: boolean; color: string }) => (
+              <CyberneticTabLabel focused={focused} color={color} title="CODEX" />
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="player"
+          options={{
+            title: 'PLAYER',
+            headerTitle: 'SYSTEM // PLAYER STATUS',
+            tabBarIcon: ({ focused, color }: { focused: boolean; color: string }) => (
+              <CyberneticTabIcon focused={focused} color={color} glyph="◈" />
+            ),
+            tabBarLabel: ({ focused, color }: { focused: boolean; color: string }) => (
+              <CyberneticTabLabel focused={focused} color={color} title="PLAYER" />
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="track"
+          options={{
+            href: null,
+            title: 'TRACK',
+            headerTitle: 'SYSTEM // CHRONICLE',
+          }}
+        />
+      </Tabs>
+
+      {/* Central Floating Focus Dungeon Action Button */}
+      <TouchableOpacity
+        style={styles.floatingFocusFab}
+        activeOpacity={0.82}
+        onPress={() => {
+          SystemHaptics.focusStart();
+          setFocusModalVisible(true);
         }}
+      >
+        <View style={styles.fabInnerCore}>
+          <Text style={styles.fabGlyph}>⚡</Text>
+          <Text style={styles.fabLabel}>FOCUS</Text>
+        </View>
+      </TouchableOpacity>
+
+      <DungeonFocusModal
+        visible={focusModalVisible}
+        onClose={() => setFocusModalVisible(false)}
       />
-      <Tabs.Screen
-        name="quests"
-        options={{
-          title: 'QUESTS',
-          headerTitle: 'SYSTEM // DIRECTIVES',
-          tabBarIcon: ({ focused, color }: { focused: boolean; color: string }) => (
-            <CyberneticTabIcon focused={focused} color={color} glyph="✦" />
-          ),
-          tabBarLabel: ({ focused, color }: { focused: boolean; color: string }) => (
-            <CyberneticTabLabel focused={focused} color={color} title="QUESTS" />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="skills"
-        options={{
-          title: 'SKILLS',
-          headerTitle: 'SYSTEM // SKILL MATRIX',
-          tabBarIcon: ({ focused, color }: { focused: boolean; color: string }) => (
-            <CyberneticTabIcon focused={focused} color={color} glyph="⬡" />
-          ),
-          tabBarLabel: ({ focused, color }: { focused: boolean; color: string }) => (
-            <CyberneticTabLabel focused={focused} color={color} title="SKILLS" />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="track"
-        options={{
-          title: 'TRACK',
-          headerTitle: 'SYSTEM // CHRONICLE',
-          tabBarIcon: ({ focused, color }: { focused: boolean; color: string }) => (
-            <CyberneticTabIcon focused={focused} color={color} glyph="▲" />
-          ),
-          tabBarLabel: ({ focused, color }: { focused: boolean; color: string }) => (
-            <CyberneticTabLabel focused={focused} color={color} title="TRACK" />
-          ),
-        }}
-      />
-    </Tabs>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  rootContainer: {
+    flex: 1,
+    position: 'relative',
+  },
+  floatingFocusFab: {
+    position: 'absolute',
+    bottom: 22,
+    alignSelf: 'center',
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#050914',
+    borderWidth: 2,
+    borderColor: SYSTEM_COLORS.accentPrimary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: SYSTEM_COLORS.accentPrimary,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.85,
+    shadowRadius: 10,
+    elevation: 16,
+    zIndex: 9999,
+  },
+  fabInnerCore: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: 'rgba(66, 191, 255, 0.15)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  fabGlyph: {
+    fontSize: 20,
+    color: SYSTEM_COLORS.accentPrimary,
+    textShadowColor: 'rgba(66, 191, 255, 0.9)',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 6,
+  },
+  fabLabel: {
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    fontSize: 8,
+    fontWeight: '900',
+    color: '#E0F2FE',
+    letterSpacing: 0.8,
+    marginTop: -2,
+  },
   tabIconContainer: {
     alignItems: 'center',
     justifyContent: 'center',

@@ -46,6 +46,7 @@ import {
 import { SystemsThinkingRepository } from '../src/database/repositories/systemsThinkingRepository.ts';
 import { DungeonFocusRepository } from '../src/database/repositories/dungeonFocusRepository.ts';
 import { SoloLevelingRepository } from '../src/database/repositories/soloLevelingRepository.ts';
+import { RegressionCodexRepository } from '../src/database/repositories/regressionCodexRepository.ts';
 
 function setupTestDatabase() {
   const driver = createNodeSqliteDriver(':memory:');
@@ -56,9 +57,9 @@ function setupTestDatabase() {
 }
 
 describe('SYSTEM — Milestone 0 & 1: Database Schema (v4), Baseline & Assessment Engine', () => {
-  it('applies migrations 001, 002, 003, and 004 and creates all 45 core, systems-thinking and Solo Leveling tables', () => {
+  it('applies migrations 001, 002, 003, 004, and 005 and creates all 55 core, systems-thinking, Solo Leveling, and Regression Codex tables', () => {
     const { driver, sysDb, migrationResult } = setupTestDatabase();
-    assert.equal(migrationResult.currentVersion, 4);
+    assert.equal(migrationResult.currentVersion, 5);
 
     // Verify SQLCipher key pragma check runs safely on non-SQLCipher test binary
     const cipherCheck = sysDb.applyKeyPragma('a'.repeat(64));
@@ -115,6 +116,16 @@ describe('SYSTEM — Milestone 0 & 1: Database Schema (v4), Baseline & Assessmen
       'shadow_army_soldiers',
       'player_inventory_items',
       'daily_workout_quest_logs',
+      'player_master_attributes',
+      'regression_attempts',
+      'failure_analyses',
+      'repetition_training_sessions',
+      'codex_entries',
+      'reward_shop_items',
+      'reward_redemptions',
+      'companions',
+      'crafting_recipes',
+      'development_arcs',
     ];
 
     for (const expected of expectedTables) {
@@ -807,5 +818,244 @@ describe('SYSTEM — Milestone 10: Quest Customization, Day-of-Week Scheduling &
     assert.equal(calibrated.situpsTarget, 150);
     assert.equal(calibrated.squatsTarget, 150);
     assert.equal(calibrated.runningTargetKm, 15.0);
+  });
+
+  it('manages Regression Attempts, Failure Analysis, Repetition Sessions, Codex, and Companions', () => {
+    const { driver } = setupTestDatabase();
+    const regRepo = new RegressionCodexRepository(driver);
+
+    // 1. Verify Player Master Attributes default seeding
+    const masterAttrs = regRepo.getMasterAttributes();
+    assert.equal(masterAttrs.characterClass, 'Engineer');
+    assert.equal(masterAttrs.coinBalance, 250);
+    assert.equal(masterAttrs.focusScore, 45);
+    assert.equal(masterAttrs.disciplineScore, 60);
+    assert.equal(masterAttrs.energyState, 'High');
+
+    // 2. Class Switching
+    const switched = regRepo.switchCharacterClass('Scholar');
+    assert.equal(switched.characterClass, 'Scholar');
+
+    // 3. Record Regression Attempt
+    const attempt = regRepo.recordRegressionAttempt({
+      activityName: 'Dynamic Programming Practice: 0/1 Knapsack',
+      timeSpentMinutes: 40,
+      expectedOutcome: 'Solve problem in 30 minutes with O(N*W) complexity',
+      actualOutcome: 'Got stuck on memoization table indices after 40 mins',
+      problemsEncountered: 'Off-by-one error in 2D array boundary condition',
+      mistakesIdentified: 'Rushed into coding without manually tracing base case',
+      lessonsLearned: 'Always write down the 0th index base case before starting loops',
+      suggestedNextAttempt: 'Trace dry run on paper for 3x3 grid before writing loop',
+      independentSolvedCount: 0,
+      totalProblemsCount: 1,
+    });
+    assert.equal(attempt.activityName, 'Dynamic Programming Practice: 0/1 Knapsack');
+    assert.equal(attempt.attemptNumber, 1);
+    assert.equal(attempt.independentSolvedCount, 0);
+
+    const attemptsList = regRepo.listRegressionAttempts();
+    assert.equal(attemptsList.length >= 1, true);
+
+    // 4. Record Failure Analysis Questionnaire
+    const failure = regRepo.recordFailureAnalysis({
+      missionTitle: 'Full-Stack GraphQL API Deployment',
+      missionType: 'project',
+      targetObjective: 'Deploy Docker container to Cloud Run within 45 mins',
+      preventingFactors: 'Environment variable parsing broke TLS certificate verification',
+      difficultyRating: 4,
+      lackingArea: 'knowledge',
+      lessonsLearned: 'Docker secret mounting requires distinct cert paths in production runtime',
+      adjustmentsForNextAttempt: 'Pre-validate docker-compose locally with mock secrets before pushing',
+    });
+    assert.equal(failure.difficultyRating, 4);
+    assert.equal(failure.lackingArea, 'knowledge');
+
+    const analysesList = regRepo.listFailureAnalyses();
+    assert.equal(analysesList.length, 1);
+
+    // 5. Record Repetition Training Session
+    const repetition = regRepo.recordRepetitionSession({
+      skillName: 'Typing & Vim Keybindings',
+      techniqueName: 'Vim macro repetitive text transformation',
+      targetRepetitions: 50,
+      completedRepetitions: 45,
+      difficulty: 'hard',
+      timeLimitMinutes: 10,
+      timeSpentSeconds: 580,
+      qualityScore: 92,
+      notes: 'Clean execution; hesitation only on reverse search macros',
+    });
+    assert.equal(repetition.completedRepetitions, 45);
+    assert.equal(repetition.qualityScore, 92);
+
+    const sessions = regRepo.listRepetitionSessions();
+    assert.equal(sessions.length, 1);
+
+    // 6. Codex Spaced Review & Favorites
+    const codexEntries = regRepo.listCodexEntries();
+    assert.equal(codexEntries.length >= 3, true);
+
+    const firstEntry = codexEntries[0];
+    const toggledFav = regRepo.toggleCodexFavorite(firstEntry.id);
+    assert.equal(toggledFav, !firstEntry.isFavorite);
+
+    const reviewed = regRepo.recordSpacedReview(firstEntry.id, 5); // perfect rating
+    assert.equal(reviewed.intervalDays > 0, true);
+
+    // 7. Real-Life Rewards & Redemption
+    const rewards = regRepo.listRewardShopItems();
+    assert.equal(rewards.length >= 4, true);
+
+    const cheapReward = rewards.find((r) => r.coinCost <= masterAttrs.coinBalance)!;
+    const initialCoins = regRepo.getMasterAttributes().coinBalance;
+    const redemption = regRepo.redeemReward(cheapReward.id);
+    const updatedCoins = regRepo.getMasterAttributes().coinBalance;
+    assert.equal(updatedCoins, initialCoins - cheapReward.coinCost);
+    assert.equal(redemption.rewardTitle, cheapReward.title);
+
+    // 8. Evolving Companions
+    const companions = regRepo.listCompanions();
+    assert.equal(companions.length, 4); // The Observer, The Archivist, The Vanguard, The Architect
+    const observer = companions.find((c) => c.code === 'observer')!;
+    assert.equal(observer.evolutionStage, 1);
+
+    const evolved = regRepo.evolveCompanion('observer');
+    assert.equal(evolved.evolutionStage, 2);
+
+    // 9. Development Arcs
+    const arcs = regRepo.listDevelopmentArcs();
+    assert.equal(arcs.length >= 1, true);
+    const initialArc = arcs[0];
+    assert.equal(initialArc.status, 'active');
+
+    const completedArc = regRepo.completeDevelopmentArc(
+      initialArc.id,
+      'Exceeded deep work hours by 18%. Mastered distributed consensus.'
+    );
+    assert.equal(completedArc.status, 'completed');
+    assert.equal(completedArc.endOfArcReview, 'Exceeded deep work hours by 18%. Mastered distributed consensus.');
+  });
+});
+
+describe('SYSTEM — Milestone 11: Development Arcs & Neural AI Assistant Engine', () => {
+  it('synthesizes multi-phase learning roadmaps, adaptive difficulty, and failure diagnoses', async () => {
+    const {
+      generateLearningRoadmap,
+      calculateAdaptiveDifficulty,
+      analyzeFailureDiagnosis,
+      generateSystemCoachAdvice,
+    } = await import('../src/services/ai-assistant/index.ts');
+
+    // 1. Learning Roadmap Generator
+    const dsa90 = generateLearningRoadmap('DSA', 90);
+    assert.equal(dsa90.days, 90);
+    assert.equal(dsa90.phases.length, 4);
+    assert.equal(dsa90.totalMilestonesCount, 4);
+    assert.equal(dsa90.phases[0].phaseNumber, 1);
+    assert.equal(dsa90.phases[3].phaseNumber, 4);
+    assert.equal(dsa90.phases[0].bossProjectMilestone.xpReward > 0, true);
+    assert.equal(dsa90.phases[0].recommendedCodex.length >= 2, true);
+
+    const custom60 = generateLearningRoadmap('Quantum Computing', 60);
+    assert.equal(custom60.days, 60);
+    assert.equal(custom60.phases.length, 4);
+    assert.equal(custom60.phases[0].keyConcepts.length >= 4, true);
+
+    // 2. Adaptive Difficulty Engine
+    const highPerformer = calculateAdaptiveDifficulty(95, 1.1);
+    assert.equal(highPerformer.action, 'INCREASE_DIFFICULTY');
+    assert.equal(highPerformer.intensityModifier > 1.0, true);
+    assert.equal(highPerformer.actionSteps.length >= 3, true);
+
+    const exhausted = calculateAdaptiveDifficulty(42, 1.65);
+    assert.equal(exhausted.action, 'DELOAD_RECOVERY');
+    assert.equal(exhausted.intensityModifier < 1.0, true);
+
+    const steadyFlow = calculateAdaptiveDifficulty(80, 1.05);
+    assert.equal(steadyFlow.action, 'MAINTAIN_FLOW');
+    assert.equal(steadyFlow.intensityModifier, 1.0);
+
+    // 3. Failure Diagnosis
+    const knowledgeDiag = analyzeFailureDiagnosis('knowledge', 4);
+    assert.equal(knowledgeDiag.severity, 'CRITICAL');
+    assert.equal(knowledgeDiag.recoveryProtocol.length >= 3, true);
+    assert.equal(knowledgeDiag.nextAttemptTactics.length >= 3, true);
+
+    const fatigueDiag = analyzeFailureDiagnosis('fatigue', 3);
+    assert.equal(fatigueDiag.severity, 'ELEVATED');
+
+    // 4. System Coach Advice
+    const scholarAdvice = generateSystemCoachAdvice('Scholar', 'High', 21);
+    assert.equal(scholarAdvice.statusBadge, 'APEX COMBAT MODE');
+    assert.equal(scholarAdvice.tacticalRecommendations.length >= 4, true);
+
+    const lowEnergyAdvice = generateSystemCoachAdvice('Warrior', 'Low', 5);
+    assert.equal(lowEnergyAdvice.statusBadge, 'RECOVERY PROTOCOL');
+    assert.equal(typeof lowEnergyAdvice.warningNotice, 'string');
+  });
+
+  it('manages Development Arc lifecycle: creation, goal toggle updates, and retrospective conclusion', () => {
+    const { driver } = setupTestDatabase();
+    const regRepo = new RegressionCodexRepository(driver);
+
+    // 1. Create a 90-Day Development Arc
+    const newArc = regRepo.createDevelopmentArc({
+      title: 'Season of the Sovereign Architect',
+      theme: 'Developer',
+      durationDays: 90,
+      goals: [
+        'Deploy offline SQLite database architecture',
+        'Solve 50 hard LeetCode problems',
+        'Build Neural AI Assistant',
+      ],
+      milestones: [
+        'Milestone 1: Foundational Database Migrations',
+        'Milestone 2: Service Layer & AI Inference Engine',
+        'Milestone 3: Sovereign Full-Stack Integration',
+      ],
+    });
+
+    assert.equal(newArc.title, 'Season of the Sovereign Architect');
+    assert.equal(newArc.theme, 'Developer');
+    assert.equal(newArc.durationDays, 90);
+    assert.equal(newArc.status, 'active');
+    assert.equal(newArc.goals.length, 3);
+    assert.equal(newArc.milestones.length, 3);
+
+    // 2. Update Goals (Toggle Checkmark)
+    const updatedGoals = [
+      '[x] Deploy offline SQLite database architecture',
+      'Solve 50 hard LeetCode problems',
+      '[x] Build Neural AI Assistant',
+    ];
+    const updatedMilestones = [
+      '[x] Milestone 1: Foundational Database Migrations',
+      '[x] Milestone 2: Service Layer & AI Inference Engine',
+      'Milestone 3: Sovereign Full-Stack Integration',
+    ];
+
+    const updatedArc = regRepo.updateDevelopmentArc(newArc.id, {
+      goals: updatedGoals,
+      milestones: updatedMilestones,
+    });
+
+    assert.equal(updatedArc.goals[0].startsWith('[x]'), true);
+    assert.equal(updatedArc.goals[1].startsWith('[x]'), false);
+    assert.equal(updatedArc.milestones[0].startsWith('[x]'), true);
+    assert.equal(updatedArc.milestones[2].startsWith('[x]'), false);
+
+    // 3. Conclude Arc & Submit Retrospective Review
+    const finalNotes = 'Satisfaction: 10/10. Offline-first architecture fully validated with zero memory leaks.';
+    const concludedArc = regRepo.completeDevelopmentArc(newArc.id, finalNotes);
+
+    assert.equal(concludedArc.status, 'completed');
+    assert.equal(concludedArc.endOfArcReview, finalNotes);
+    assert.equal(typeof concludedArc.completedAt, 'string');
+
+    // 4. Verify in List
+    const allArcs = regRepo.listDevelopmentArcs();
+    const found = allArcs.find((a) => a.id === newArc.id);
+    assert.equal(found?.status, 'completed');
+    assert.equal(found?.endOfArcReview, finalNotes);
   });
 });
