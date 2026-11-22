@@ -1,0 +1,202 @@
+import * as React from 'react';
+import { View, Text, StyleSheet, ViewStyle, Animated } from 'react-native';
+import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../theme/tokens.ts';
+
+interface HologramCardProps {
+  title?: string;
+  subtitle?: string;
+  badgeText?: string;
+  tagText?: string;
+  accentColor?: string;
+  pulse?: boolean;
+  children: React.ReactNode;
+  style?: ViewStyle;
+}
+
+export function HologramCard({
+  title,
+  subtitle,
+  badgeText,
+  tagText,
+  accentColor = SYSTEM_COLORS.accentPrimary,
+  pulse = false,
+  children,
+  style,
+}: HologramCardProps) {
+  const pulseAnim = React.useRef(new Animated.Value(0.4)).current;
+
+  React.useEffect(() => {
+    if (!pulse) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 0.9,
+          duration: 1800,
+          useNativeDriver: false,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 0.4,
+          duration: 1800,
+          useNativeDriver: false,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+
+  return (
+    <Animated.View
+      style={[
+        styles.card,
+        {
+          borderColor: pulse
+            ? pulseAnim.interpolate({
+                inputRange: [0.4, 0.9],
+                outputRange: [`${accentColor}40`, `${accentColor}B0`],
+              })
+            : `${accentColor}40`,
+        },
+        style,
+      ]}
+    >
+      {/* Precision Holographic Corner HUD Brackets ┌ ┐ └ ┘ */}
+      <View style={[styles.cornerTL, { borderColor: accentColor }]} />
+      <View style={[styles.cornerTR, { borderColor: accentColor }]} />
+      <View style={[styles.cornerBL, { borderColor: accentColor }]} />
+      <View style={[styles.cornerBR, { borderColor: accentColor }]} />
+
+      {tagText && (
+        <View style={styles.tagRow}>
+          <Text style={[styles.tagText, { color: accentColor }]}>⚡ {tagText.toUpperCase()}</Text>
+        </View>
+      )}
+
+      {(title || badgeText) && (
+        <View style={styles.headerRow}>
+          <View style={styles.titleColumn}>
+            {title ? (
+              <Text style={[styles.title, { color: accentColor }]}>{title.toUpperCase()}</Text>
+            ) : null}
+            {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+          </View>
+          {badgeText ? (
+            <View style={[styles.badge, { borderColor: accentColor, backgroundColor: `${accentColor}18` }]}>
+              <Text style={[styles.badgeText, { color: accentColor }]}>{badgeText}</Text>
+            </View>
+          ) : null}
+        </View>
+      )}
+      <View style={styles.body}>{children}</View>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    backgroundColor: SYSTEM_COLORS.card,
+    borderRadius: SYSTEM_RADII.lg,
+    borderWidth: 1,
+    padding: SYSTEM_SPACING.cardPadding,
+    marginBottom: SYSTEM_SPACING.cardGap,
+    position: 'relative',
+    shadowColor: SYSTEM_COLORS.accentPrimary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 14,
+    elevation: 4,
+    overflow: 'hidden',
+  },
+  cornerTL: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: 10,
+    height: 10,
+    borderTopWidth: 2,
+    borderLeftWidth: 2,
+    borderTopLeftRadius: SYSTEM_RADII.lg,
+    zIndex: 2,
+  },
+  cornerTR: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: 10,
+    height: 10,
+    borderTopWidth: 2,
+    borderRightWidth: 2,
+    borderTopRightRadius: SYSTEM_RADII.lg,
+    zIndex: 2,
+  },
+  cornerBL: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    width: 10,
+    height: 10,
+    borderBottomWidth: 2,
+    borderLeftWidth: 2,
+    borderBottomLeftRadius: SYSTEM_RADII.lg,
+    zIndex: 2,
+  },
+  cornerBR: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 10,
+    height: 10,
+    borderBottomWidth: 2,
+    borderRightWidth: 2,
+    borderBottomRightRadius: SYSTEM_RADII.lg,
+    zIndex: 2,
+  },
+  tagRow: {
+    marginBottom: 4,
+  },
+  tagText: {
+    fontSize: 9,
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    letterSpacing: 1.2,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: SYSTEM_SPACING.md,
+    paddingBottom: SYSTEM_SPACING.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(148, 163, 184, 0.1)',
+  },
+  titleColumn: {
+    flex: 1,
+  },
+  title: {
+    fontSize: SYSTEM_TYPOGRAPHY.sizes.sm,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    letterSpacing: SYSTEM_TYPOGRAPHY.letterSpacing.wide,
+    lineHeight: 18,
+  },
+  subtitle: {
+    color: SYSTEM_COLORS.textSecondary,
+    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
+    marginTop: 4,
+    lineHeight: 16,
+  },
+  badge: {
+    borderWidth: 1,
+    borderRadius: SYSTEM_RADII.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    marginLeft: SYSTEM_SPACING.sm,
+  },
+  badgeText: {
+    fontSize: 10,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.bold,
+    letterSpacing: 0.5,
+  },
+  body: {
+    marginTop: 2,
+  },
+});

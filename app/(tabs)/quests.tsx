@@ -1,0 +1,1117 @@
+import * as React from 'react';
+import {
+  ScrollView,
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  Alert,
+  Modal,
+} from 'react-native';
+import { HologramCard } from '../../src/components/HologramCard.tsx';
+import { DailyWorkoutQuestCard } from '../../src/components/DailyWorkoutQuestCard.tsx';
+import { ProjectPhaseStepper } from '../../src/components/ProjectPhaseStepper.tsx';
+import { PhasedFocusChamber } from '../../src/components/PhasedFocusChamber.tsx';
+import { TacticalEisenhowerMatrix } from '../../src/components/TacticalEisenhowerMatrix.tsx';
+import { HardworkingCharacterHeroCard } from '../../src/components/HardworkingCharacterHeroCard.tsx';
+import { EditQuestModal } from '../../src/components/EditQuestModal.tsx';
+import { CustomizeConditioningModal } from '../../src/components/CustomizeConditioningModal.tsx';
+import { QuestCompletionToast } from '../../src/components/QuestCompletionToast.tsx';
+import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../../src/theme/tokens.ts';
+import {
+  CyberneticGridBackground,
+  AnimatedManaParticles,
+  ShimmerBadge,
+  PulsingGlowBorder,
+  GlitchText,
+  SystemRankTier,
+} from '../../src/components/effects/index.ts';
+import { calculateWeightedXp } from '../../src/services/xp-engine/index.ts';
+import { SystemHaptics } from '../../src/services/haptics/index.ts';
+import { useSystemState } from '../../src/hooks/useSystemState.ts';
+import type {
+  AttributeCode,
+  BranchXpAllocation,
+  GoalRelevance,
+  QuestCategory,
+  QuestDifficulty,
+  QuestEffort,
+  QuestPriority,
+  QuestRecord,
+  RecurrencePattern,
+  UpdateQuestParams,
+} from '../../src/types/domain.ts';
+
+const DAYS_SHORT = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+const DAYS_LONG = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
+
+export default function QuestsScreen() {
+  const {
+    state,
+    completeQuest,
+    createQuest,
+    updateQuest,
+    deleteQuest,
+    completeBossStage,
+    recordFocusSession,
+    incrementWorkout,
+    completeDailyWorkout,
+    customizeWorkoutTargets,
+    togglePenaltyZone,
+  } = useSystemState();
+
+  // Create Quest Modal State
+  const [modalVisible, setModalVisible] = React.useState(false);
+  const [questTitle, setQuestTitle] = React.useState('');
+  const [questDesc, setQuestDesc] = React.useState('');
+  const [questCategory, setQuestCategory] = React.useState<QuestCategory>('Academic');
+  const [difficulty, setDifficulty] = React.useState<QuestDifficulty>('Normal');
+  const [effort, setEffort] = React.useState<QuestEffort>('Medium');
+  const [priority, setPriority] = React.useState<QuestPriority>('Normal');
+  const [goalRelevance, setGoalRelevance] = React.useState<GoalRelevance>('Goal-related');
+  const [baseXpStr, setBaseXpStr] = React.useState('40');
+  const [branchCode, setBranchCode] = React.useState<AttributeCode>('INT');
+  const [recurrence, setRecurrence] = React.useState<RecurrencePattern>('daily');
+  const [createScheduledDays, setCreateScheduledDays] = React.useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
+
+  // Edit Quest & Customize Conditioning State
+  const [editingQuest, setEditingQuest] = React.useState<QuestRecord | null>(null);
+  const [customizeConditioningVisible, setCustomizeConditioningVisible] = React.useState(false);
+
+  // Animated HUD Toast State
+  const [toastInfo, setToastInfo] = React.useState<{
+    visible: boolean;
+    title: string;
+    awardedXp: number;
+  }>({
+    visible: false,
+    title: '',
+    awardedXp: 0,
+  });
+
+  // Filter Tabs
+  type FilterTabType = 'ALL' | 'TODAYS' | 'DAILY' | 'DIRECTIVES' | 'DUNGEONS' | 'FOCUS' | 'MATRIX';
+  const [filterTab, setFilterTab] = React.useState<FilterTabType>('ALL');
+
+  const todayIndex = new Date().getDay();
+  const todayName = DAYS_LONG[todayIndex];
+
+  if (!state) {
+    return (
+      <View style={styles.screen}>
+        <Text style={styles.loadingText}>LOADING QUEST DIRECTIVES...</Text>
+      </View>
+    );
+  }
+
+  const { quests, bosses } = state;
+
+  const handleExecute = (questId: string, questTitleText?: string) => {
+    try {
+      const res = completeQuest(questId);
+      SystemHaptics.questComplete();
+      setToastInfo({
+        visible: true,
+        title: questTitleText || 'SYSTEM DIRECTIVE',
+        awardedXp: res.awardedXp,
+      });
+    } catch (err: any) {
+      Alert.alert('SYSTEM NOTICE', err.message);
+    }
+  };
+
+  const handleWorkoutComplete = () => {
+    try {
+      const res = completeDailyWorkout();
+      SystemHaptics.questComplete();
+      setToastInfo({
+        visible: true,
+        title: 'PREPARATION TO BECOME STRONG (DAILY CONDITIONING)',
+        awardedXp: res.awardedXp,
+      });
+    } catch (err: any) {
+      Alert.alert('SYSTEM NOTICE', err.message);
+    }
+  };
+
+  const createPreviewXp = calculateWeightedXp({
+    baseXp: parseInt(baseXpStr, 10) || 40,
+    difficulty,
+    effort,
+    priority,
+    goalRelevance,
+  });
+
+  const handleCreateNewQuest = () => {
+    if (!questTitle.trim()) {
+      Alert.alert('Validation Error', 'Quest title cannot be empty.');
+      return;
+    }
+    const baseXp = parseInt(baseXpStr, 10) || 40;
+    const branchAllocations: BranchXpAllocation[] = [
+      { branchCode, percentage: 100 },
+    ];
+
+    try {
+      createQuest({
+        title: questTitle.trim(),
+        description: questDesc.trim() || undefined,
+        category: questCategory,
+        difficulty,
+        effort,
+        priority,
+        goalRelevance,
+        baseXp,
+        branchAllocations,
+        recurrence,
+        scheduledDaysOfWeek: createScheduledDays,
+        isCustomDaily: recurrence === 'daily' || createScheduledDays.length > 0,
+      });
+      setModalVisible(false);
+      setQuestTitle('');
+      setQuestDesc('');
+      setCreateScheduledDays([0, 1, 2, 3, 4, 5, 6]);
+      SystemHaptics.questComplete();
+      Alert.alert('SUCCESS', 'New quest directive registered in SYSTEM.');
+    } catch (err: any) {
+      Alert.alert('Error', err.message);
+    }
+  };
+
+  const handleDefeatStage = (stageId: string, title: string) => {
+    try {
+      const res = completeBossStage(stageId);
+      Alert.alert(
+        'BOSS STAGE DEFEATED',
+        `Stage "${title}" defeated! +${res.xpAwarded} XP awarded.${
+          res.bossDefeated ? `\n\nDUNGEON CONQUERED! Unlocked Title: [${res.unlockedTitle}]` : ''
+        }`
+      );
+    } catch (err: any) {
+      Alert.alert('Error', err.message);
+    }
+  };
+
+  const handleDeleteQuestPrompt = (q: QuestRecord) => {
+    SystemHaptics.penaltyAlarm();
+    Alert.alert(
+      'DELETE DIRECTIVE',
+      `Permanently delete "${q.title}"? This cannot be undone.`,
+      [
+        { text: 'CANCEL', style: 'cancel' },
+        {
+          text: 'DELETE',
+          style: 'destructive',
+          onPress: () => {
+            deleteQuest(q.id);
+          },
+        },
+      ]
+    );
+  };
+
+  // Day of week matching filter
+  const isScheduledForToday = (q: QuestRecord) => {
+    if (q.scheduledDaysOfWeek && q.scheduledDaysOfWeek.length > 0) {
+      return q.scheduledDaysOfWeek.includes(todayIndex);
+    }
+    return q.recurrence === 'daily' || !q.scheduledDaysOfWeek;
+  };
+
+  const renderDaysBadge = (q: QuestRecord) => {
+    if (!q.scheduledDaysOfWeek || q.scheduledDaysOfWeek.length === 0) {
+      return '📅 DAILY SCHEDULE';
+    }
+    if (q.scheduledDaysOfWeek.length === 7) {
+      return '📅 EVERY DAY';
+    }
+    if (
+      q.scheduledDaysOfWeek.length === 5 &&
+      [1, 2, 3, 4, 5].every((d) => q.scheduledDaysOfWeek!.includes(d))
+    ) {
+      return '📅 WEEKDAYS (MON-FRI)';
+    }
+    if (
+      q.scheduledDaysOfWeek.length === 2 &&
+      q.scheduledDaysOfWeek.includes(0) &&
+      q.scheduledDaysOfWeek.includes(6)
+    ) {
+      return '📅 WEEKENDS (SAT-SUN)';
+    }
+    return `📅 ${q.scheduledDaysOfWeek.map((d) => DAYS_SHORT[d]).join(', ')}`;
+  };
+
+  const displayedQuests = quests.filter((q) => {
+    if (filterTab === 'TODAYS') {
+      return isScheduledForToday(q);
+    }
+    return true;
+  });
+
+  return (
+    <CyberneticGridBackground
+      style={styles.screen}
+      lineColor="rgba(66, 191, 255, 0.08)"
+      animatedGrid={true}
+    >
+      <AnimatedManaParticles
+        count={14}
+        particleColor="#42BFFF"
+        speed="normal"
+      />
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+        {/* Weighted XP Engine Formula Card */}
+        <HologramCard
+          title="WEIGHTED XP ENGINE FORMULA"
+          subtitle="XP = round(BaseXP × (0.35D + 0.25E + 0.25P + 0.15G))"
+          badgeText="IMMUTABLE LEDGER"
+        >
+          <Text style={styles.formulaNote}>
+            Zero-Tampering Mathematical Integrity: Quests award mathematically weighted XP based on true difficulty. Quests can be customized and scheduled for any day of the week.
+          </Text>
+          <TouchableOpacity
+            style={styles.newQuestBtn}
+            onPress={() => setModalVisible(true)}
+          >
+            <Text style={styles.newQuestBtnText}>+ ISSUE NEW DIRECTIVE (CUSTOM QUEST)</Text>
+          </TouchableOpacity>
+        </HologramCard>
+
+        {/* Category & Schedule Filter Pills */}
+        <View style={styles.filterBar}>
+          {(['ALL', 'TODAYS', 'DAILY', 'DIRECTIVES', 'DUNGEONS', 'FOCUS', 'MATRIX'] as const).map((tab) => (
+            <TouchableOpacity
+              key={tab}
+              style={[styles.filterPill, filterTab === tab && styles.filterPillActive]}
+              onPress={() => {
+                SystemHaptics.tap();
+                setFilterTab(tab);
+              }}
+            >
+              <Text style={[styles.filterPillText, filterTab === tab && styles.filterPillTextActive]}>
+                {tab === 'ALL'
+                  ? 'ALL'
+                  : tab === 'TODAYS'
+                  ? `TODAY'S (${DAYS_SHORT[todayIndex]})`
+                  : tab === 'DAILY'
+                  ? 'CONDITIONING'
+                  : tab === 'DIRECTIVES'
+                  ? 'DIRECTIVES'
+                  : tab === 'DUNGEONS'
+                  ? 'DUNGEONS'
+                  : tab === 'FOCUS'
+                  ? 'FOCUS'
+                  : 'THREAT MATRIX'}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* Tactical Eisenhower Threat Matrix (S/A/B/C Quadrants) */}
+        {(filterTab === 'ALL' || filterTab === 'MATRIX') && (
+          <TacticalEisenhowerMatrix
+            quests={quests}
+            onCompleteQuest={handleExecute}
+          />
+        )}
+
+        {/* Daily Conditioning Quest Card: Preparation to Become Strong */}
+        {(filterTab === 'ALL' || filterTab === 'TODAYS' || filterTab === 'DAILY') && (
+          <DailyWorkoutQuestCard
+            workout={state.dailyWorkout}
+            onIncrement={incrementWorkout}
+            onComplete={handleWorkoutComplete}
+            onTogglePenalty={togglePenaltyZone}
+            onCustomizeTargets={() => setCustomizeConditioningVisible(true)}
+          />
+        )}
+
+        {/* Focus Chamber Pomodoro Timer (Multi-Phase + Distraction Interceptor) */}
+        {(filterTab === 'ALL' || filterTab === 'FOCUS') && (
+          <PhasedFocusChamber
+            onLogSession={(durationMinutes, objective) =>
+              recordFocusSession({
+                objectiveTitle: objective,
+                durationMinutes,
+                branchCode: 'DISC',
+                notes: 'Completed from Phased Focus Chamber',
+              })
+            }
+          />
+        )}
+
+        {/* Active Quests List */}
+        {(filterTab === 'ALL' || filterTab === 'TODAYS' || filterTab === 'DIRECTIVES') && (
+          <>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionHeader}>
+                {filterTab === 'TODAYS'
+                  ? `TODAY'S SCHEDULED DIRECTIVES // ${todayName} (${displayedQuests.length})`
+                  : `ACTIVE DIRECTIVES (${displayedQuests.length})`}
+              </Text>
+            </View>
+
+            {displayedQuests.length === 0 ? (
+              <View style={styles.emptyCard}>
+                <Text style={styles.emptyTitle}>NO DIRECTIVES SCHEDULED FOR {todayName}</Text>
+                <Text style={styles.emptySub}>
+                  Issue a new directive or tap "ALL" to inspect the full matrix.
+                </Text>
+              </View>
+            ) : (
+              displayedQuests.map((q) => {
+                const breakdown = calculateWeightedXp({
+                  baseXp: q.baseXp,
+                  difficulty: q.difficulty,
+                  effort: q.effort,
+                  priority: q.priority,
+                  goalRelevance: q.goalRelevance,
+                });
+
+                const isCompleted = q.status === 'completed';
+                const rankTier: SystemRankTier =
+                  q.priority === 'Critical' || q.difficulty === 'Boss'
+                    ? 'S'
+                    : q.difficulty === 'Hard'
+                    ? 'A'
+                    : q.difficulty === 'Normal'
+                    ? 'C'
+                    : 'D';
+
+                return (
+                  <HologramCard
+                    key={q.id}
+                    title={q.title}
+                    subtitle={`${q.category} • Recurrence: ${q.recurrence.toUpperCase()}`}
+                    badgeText={`+${breakdown.finalXp} XP`}
+                    accentColor={isCompleted ? SYSTEM_COLORS.success : SYSTEM_COLORS.accentPrimary}
+                  >
+                    {/* Rank Tier & Priority Badges */}
+                    <View style={styles.questRankRow}>
+                      <ShimmerBadge
+                        label={`${q.difficulty.toUpperCase()} [RANK ${rankTier}]`}
+                        rank={rankTier}
+                        size="sm"
+                        variant="holo"
+                      />
+                      <ShimmerBadge
+                        label={q.priority.toUpperCase()}
+                        size="sm"
+                        variant="solid"
+                        color={
+                          q.priority === 'Critical'
+                            ? '#F43F5E'
+                            : q.priority === 'High'
+                            ? '#F5C66A'
+                            : '#42BFFF'
+                        }
+                        showRankIcon={false}
+                      />
+                    </View>
+                    {/* Schedule Badge */}
+                    <View style={styles.scheduleBadgeRow}>
+                      <View style={styles.scheduleBadge}>
+                        <Text style={styles.scheduleBadgeText}>{renderDaysBadge(q)}</Text>
+                      </View>
+                      {q.scheduledDaysOfWeek && q.scheduledDaysOfWeek.includes(todayIndex) && (
+                        <View style={styles.activeTodayPill}>
+                          <Text style={styles.activeTodayText}>ACTIVE TODAY</Text>
+                        </View>
+                      )}
+                    </View>
+
+                    {q.description ? (
+                      <Text style={styles.questDescText}>{q.description}</Text>
+                    ) : null}
+
+                    <View style={styles.breakdownBox}>
+                      <Text style={styles.breakdownLine}>
+                        Base: {q.baseXp} XP | D ({q.difficulty}): {breakdown.difficultyMultiplier}× | E ({q.effort}): {breakdown.effortMultiplier}× | P ({q.priority}): {breakdown.priorityMultiplier}× | G ({q.goalRelevance}): {breakdown.goalRelevanceMultiplier}×
+                      </Text>
+                      <Text style={styles.formulaCalc}>{breakdown.formulaString}</Text>
+                    </View>
+
+                    {/* Action Buttons Row: Execute + Edit + Delete */}
+                    <View style={styles.actionRow}>
+                      <TouchableOpacity
+                        style={[styles.completeBtn, isCompleted && styles.completedBtnDisabled]}
+                        disabled={isCompleted}
+                        onPress={() => handleExecute(q.id, q.title)}
+                      >
+                        <Text style={styles.completeBtnText}>
+                          {isCompleted
+                            ? `[✓] CLEARED`
+                            : `EXECUTE (+${breakdown.finalXp} XP)`}
+                        </Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        style={styles.editBtn}
+                        onPress={() => {
+                          SystemHaptics.tap();
+                          setEditingQuest(q);
+                        }}
+                      >
+                        <Text style={styles.editBtnText}>✏️ EDIT</Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        style={styles.deleteIconBtn}
+                        onPress={() => handleDeleteQuestPrompt(q)}
+                      >
+                        <Text style={styles.deleteIconText}>🗑️</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </HologramCard>
+                );
+              })
+            )}
+          </>
+        )}
+
+        {/* Project Dungeons & Boss Battles (Phased Project Steppers) */}
+        {(filterTab === 'ALL' || filterTab === 'DUNGEONS') && (
+          <>
+            <HardworkingCharacterHeroCard character="encrid_knight" />
+            <HologramCard
+              title="PROJECT DUNGEONS & PHASED OBJECTIVES"
+              subtitle="Multi-phase milestones with structured deliverables, criteria & title unlocks"
+              accentColor={SYSTEM_COLORS.achievementGold}
+              badgeText={`${bosses.length} ACTIVE PROJECTS`}
+            >
+              {bosses.map((boss) => (
+                <ProjectPhaseStepper
+                  key={boss.id}
+                  projectTitle={boss.title}
+                  archetype={boss.archetype}
+                  rewardTitle={boss.rewardTitle}
+                  description={boss.description}
+                  stages={boss.stages}
+                  onDefeatStage={handleDefeatStage}
+                />
+              ))}
+            </HologramCard>
+          </>
+        )}
+
+        {/* Create Quest Modal */}
+        <Modal
+          visible={modalVisible}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setModalVisible(false)}
+        >
+          <View style={styles.modalBackdrop}>
+            <View style={styles.modalBorderWrapper}>
+              <PulsingGlowBorder
+                color={SYSTEM_COLORS.accentPrimary}
+                statusTag="[ NEW DIRECTIVE // PROTOCOL ]"
+                pulse={false}
+              >
+                <ScrollView contentContainerStyle={styles.modalContent} showsVerticalScrollIndicator={false}>
+                  <View style={styles.modalHeaderRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.modalHeaderTag}>SYSTEM PROTOCOL REGISTER</Text>
+                      <GlitchText
+                        text="ISSUE NEW SYSTEM DIRECTIVE"
+                        style={{
+                          color: SYSTEM_COLORS.accentPrimary,
+                          fontSize: SYSTEM_TYPOGRAPHY.sizes.sm,
+                          fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+                        }}
+                      />
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => setModalVisible(false)}
+                      style={styles.modalCloseBtn}
+                    >
+                      <Text style={styles.modalCloseBtnText}>✕</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <Text style={styles.modalLabel}>Directive Title</Text>
+                  <TextInput
+                    style={styles.modalInput}
+                    value={questTitle}
+                    onChangeText={setQuestTitle}
+                    placeholder="e.g. Complete 5 Graph Proofs & Dynamic Programming Set"
+                    placeholderTextColor={SYSTEM_COLORS.textMuted}
+                  />
+
+                  <Text style={styles.modalLabel}>Description / Notes (Optional)</Text>
+                  <TextInput
+                    style={styles.modalInput}
+                    value={questDesc}
+                    onChangeText={setQuestDesc}
+                    placeholder="Criteria for completion..."
+                    placeholderTextColor={SYSTEM_COLORS.textMuted}
+                  />
+
+                  {/* Day of Week Schedule Selector in Create Modal */}
+                  <Text style={styles.modalLabel}>SCHEDULED DAYS OF WEEK</Text>
+                  <View style={styles.daysPickerRow}>
+                    {DAYS_SHORT.map((dayLabel, idx) => {
+                      const isSelected = createScheduledDays.includes(idx);
+                      return (
+                        <TouchableOpacity
+                          key={dayLabel}
+                          style={[styles.dayPickerBtn, isSelected && styles.dayPickerBtnActive]}
+                          onPress={() => {
+                            SystemHaptics.tap();
+                            setCreateScheduledDays((prev) =>
+                              prev.includes(idx)
+                                ? prev.filter((d) => d !== idx)
+                                : [...prev, idx].sort((a, b) => a - b)
+                            );
+                          }}
+                        >
+                          <Text style={[styles.dayPickerText, isSelected && styles.dayPickerTextActive]}>
+                            {dayLabel}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  {/* Day Quick Presets */}
+                  <View style={styles.dayPresetsRow}>
+                    <TouchableOpacity
+                      style={styles.presetChip}
+                      onPress={() => {
+                        SystemHaptics.tap();
+                        setCreateScheduledDays([0, 1, 2, 3, 4, 5, 6]);
+                      }}
+                    >
+                      <Text style={styles.presetChipText}>EVERY DAY</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.presetChip}
+                      onPress={() => {
+                        SystemHaptics.tap();
+                        setCreateScheduledDays([1, 2, 3, 4, 5]);
+                      }}
+                    >
+                      <Text style={styles.presetChipText}>WEEKDAYS</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.presetChip}
+                      onPress={() => {
+                        SystemHaptics.tap();
+                        setCreateScheduledDays([0, 6]);
+                      }}
+                    >
+                      <Text style={styles.presetChipText}>WEEKENDS</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={styles.inputRow}>
+                    <View style={styles.inputCol}>
+                      <Text style={styles.modalLabel}>Base XP</Text>
+                      <TextInput
+                        style={styles.modalInput}
+                        value={baseXpStr}
+                        onChangeText={setBaseXpStr}
+                        keyboardType="numeric"
+                      />
+                    </View>
+                    <View style={styles.inputCol}>
+                      <Text style={styles.modalLabel}>Branch</Text>
+                      <View style={styles.chipRow}>
+                        {(['INT', 'STR', 'END', 'DISC', 'VIT', 'GROWTH'] as AttributeCode[]).map((b) => (
+                          <TouchableOpacity
+                            key={b}
+                            style={[styles.smallChip, branchCode === b && styles.smallChipActive]}
+                            onPress={() => setBranchCode(b)}
+                          >
+                            <Text style={[styles.smallChipText, branchCode === b && styles.smallChipTextActive]}>{b}</Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+                  </View>
+
+                  <Text style={styles.modalLabel}>Difficulty (35% Weight)</Text>
+                  <View style={styles.chipRow}>
+                    {(['Trivial', 'Easy', 'Normal', 'Hard', 'Extreme'] as QuestDifficulty[]).map((d) => (
+                      <TouchableOpacity
+                        key={d}
+                        style={[styles.chip, difficulty === d && styles.chipActive]}
+                        onPress={() => setDifficulty(d)}
+                      >
+                        <Text style={[styles.chipText, difficulty === d && styles.chipTextActive]}>{d}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+
+                  <Text style={styles.modalLabel}>Effort (25% Weight)</Text>
+                  <View style={styles.chipRow}>
+                    {(['Low', 'Medium', 'High'] as QuestEffort[]).map((e) => (
+                      <TouchableOpacity
+                        key={e}
+                        style={[styles.chip, effort === e && styles.chipActive]}
+                        onPress={() => setEffort(e)}
+                      >
+                        <Text style={[styles.chipText, effort === e && styles.chipTextActive]}>{e}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+
+                  <Text style={styles.modalLabel}>Priority (25% Weight)</Text>
+                  <View style={styles.chipRow}>
+                    {(['Low', 'Normal', 'High', 'Critical'] as QuestPriority[]).map((p) => (
+                      <TouchableOpacity
+                        key={p}
+                        style={[styles.chip, priority === p && styles.chipActive]}
+                        onPress={() => setPriority(p)}
+                      >
+                        <Text style={[styles.chipText, priority === p && styles.chipTextActive]}>{p}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+
+                  <Text style={styles.modalLabel}>Goal Relevance (15% Weight)</Text>
+                  <View style={styles.chipRow}>
+                    {(['Goal-related', 'Unrelated'] as GoalRelevance[]).map((g) => (
+                      <TouchableOpacity
+                        key={g}
+                        style={[styles.chip, goalRelevance === g && styles.chipActive]}
+                        onPress={() => setGoalRelevance(g)}
+                      >
+                        <Text style={[styles.chipText, goalRelevance === g && styles.chipTextActive]}>{g}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+
+                  <Text style={styles.modalLabel}>Recurrence</Text>
+                  <View style={styles.chipRow}>
+                    {(['none', 'daily', 'weekly'] as RecurrencePattern[]).map((r) => (
+                      <TouchableOpacity
+                        key={r}
+                        style={[styles.chip, recurrence === r && styles.chipActive]}
+                        onPress={() => setRecurrence(r)}
+                      >
+                        <Text style={[styles.chipText, recurrence === r && styles.chipTextActive]}>{r.toUpperCase()}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+
+                  {/* Live XP Calculator Preview Badge */}
+                  <View style={styles.createXpPreviewBox}>
+                    <View style={styles.createXpHeader}>
+                      <Text style={styles.createXpTag}>[ CALCULATED DIRECTIVE REWARD ]</Text>
+                      <ShimmerBadge
+                        label={`+${createPreviewXp.finalXp} XP`}
+                        color="#42BFFF"
+                        size="sm"
+                        variant="solid"
+                        showRankIcon={false}
+                      />
+                    </View>
+                    <Text style={styles.createXpSub}>
+                      Base ({parseInt(baseXpStr, 10) || 40}) × Difficulty [0.35] + Effort [0.25] + Priority [0.25] + Goal [0.15]
+                    </Text>
+                  </View>
+
+                  <View style={styles.modalBtnRow}>
+                    <TouchableOpacity
+                      style={styles.modalCancelBtn}
+                      onPress={() => setModalVisible(false)}
+                    >
+                      <Text style={styles.modalCancelText}>CANCEL</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.modalSaveBtn}
+                      onPress={handleCreateNewQuest}
+                    >
+                      <Text style={styles.modalSaveText}>CONFIRM DIRECTIVE</Text>
+                    </TouchableOpacity>
+                  </View>
+                </ScrollView>
+              </PulsingGlowBorder>
+            </View>
+          </View>
+        </Modal>
+      </ScrollView>
+
+      {/* Quest Editor Modal */}
+      <EditQuestModal
+        visible={!!editingQuest}
+        quest={editingQuest}
+        onClose={() => setEditingQuest(null)}
+        onSave={updateQuest}
+        onDelete={deleteQuest}
+      />
+
+      {/* Conditioning Customization Modal */}
+      <CustomizeConditioningModal
+        visible={customizeConditioningVisible}
+        workout={state.dailyWorkout}
+        onClose={() => setCustomizeConditioningVisible(false)}
+        onSave={customizeWorkoutTargets}
+      />
+
+      {/* Floating Animated Quest Completion Toast */}
+      <QuestCompletionToast
+        visible={toastInfo.visible}
+        title={toastInfo.title}
+        awardedXp={toastInfo.awardedXp}
+        onDismiss={() =>
+          setToastInfo({ visible: false, title: '', awardedXp: 0 })
+        }
+      />
+    </CyberneticGridBackground>
+  );
+}
+
+const styles = StyleSheet.create({
+  questRankRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: SYSTEM_SPACING.xs,
+  },
+  screen: { flex: 1, backgroundColor: SYSTEM_COLORS.backgroundPrimary },
+  content: { padding: SYSTEM_SPACING.md, paddingBottom: SYSTEM_SPACING.xxl },
+  loadingText: { color: SYSTEM_COLORS.accentPrimary, textAlign: 'center', marginTop: 40 },
+  formulaNote: { color: SYSTEM_COLORS.textSecondary, fontSize: SYSTEM_TYPOGRAPHY.sizes.xs, lineHeight: 18, marginBottom: SYSTEM_SPACING.sm },
+  newQuestBtn: {
+    backgroundColor: SYSTEM_COLORS.accentPrimary,
+    borderRadius: SYSTEM_RADII.sm,
+    paddingVertical: 10,
+    alignItems: 'center',
+    marginTop: SYSTEM_SPACING.xs,
+  },
+  newQuestBtnText: {
+    color: SYSTEM_COLORS.backgroundPrimary,
+    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginVertical: SYSTEM_SPACING.sm,
+  },
+  sectionHeader: {
+    color: SYSTEM_COLORS.accentPrimary,
+    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    letterSpacing: 1.2,
+  },
+  emptyCard: {
+    backgroundColor: SYSTEM_COLORS.card,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderSubtle,
+    borderRadius: SYSTEM_RADII.md,
+    padding: SYSTEM_SPACING.lg,
+    alignItems: 'center',
+    marginBottom: SYSTEM_SPACING.md,
+  },
+  emptyTitle: {
+    color: SYSTEM_COLORS.textMain,
+    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.bold,
+    marginBottom: 4,
+  },
+  emptySub: {
+    color: SYSTEM_COLORS.textMuted,
+    fontSize: 11,
+    textAlign: 'center',
+  },
+  scheduleBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SYSTEM_SPACING.xs,
+    marginBottom: SYSTEM_SPACING.xs,
+  },
+  scheduleBadge: {
+    backgroundColor: 'rgba(66, 191, 255, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(66, 191, 255, 0.3)',
+    borderRadius: SYSTEM_RADII.sm,
+    paddingHorizontal: SYSTEM_SPACING.xs,
+    paddingVertical: 2,
+  },
+  scheduleBadgeText: {
+    color: SYSTEM_COLORS.accentPrimary,
+    fontSize: 10,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.bold,
+  },
+  activeTodayPill: {
+    backgroundColor: 'rgba(52, 211, 153, 0.15)',
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.success,
+    borderRadius: SYSTEM_RADII.sm,
+    paddingHorizontal: SYSTEM_SPACING.xs,
+    paddingVertical: 2,
+  },
+  activeTodayText: {
+    color: SYSTEM_COLORS.success,
+    fontSize: 9,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+  },
+  questDescText: {
+    color: SYSTEM_COLORS.textMain,
+    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
+    marginBottom: SYSTEM_SPACING.sm,
+  },
+  breakdownBox: {
+    backgroundColor: SYSTEM_COLORS.backgroundSecondary,
+    borderRadius: SYSTEM_RADII.sm,
+    padding: SYSTEM_SPACING.sm,
+    marginBottom: SYSTEM_SPACING.sm,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderSubtle,
+  },
+  breakdownLine: { color: SYSTEM_COLORS.textSecondary, fontSize: 10, marginBottom: 2 },
+  formulaCalc: { color: SYSTEM_COLORS.accentSecondary, fontSize: 10, fontFamily: 'monospace' },
+  actionRow: {
+    flexDirection: 'row',
+    gap: SYSTEM_SPACING.xs,
+    alignItems: 'center',
+  },
+  completeBtn: {
+    flex: 2,
+    backgroundColor: SYSTEM_COLORS.cardElevated,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.accentPrimary,
+    borderRadius: SYSTEM_RADII.sm,
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  completedBtnDisabled: {
+    borderColor: SYSTEM_COLORS.success,
+    backgroundColor: 'rgba(52, 211, 153, 0.1)',
+  },
+  completeBtnText: {
+    color: SYSTEM_COLORS.accentPrimary,
+    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+  },
+  editBtn: {
+    backgroundColor: SYSTEM_COLORS.cardAlt,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderSubtle,
+    borderRadius: SYSTEM_RADII.sm,
+    paddingVertical: 8,
+    paddingHorizontal: SYSTEM_SPACING.sm,
+    alignItems: 'center',
+  },
+  editBtnText: {
+    color: SYSTEM_COLORS.textMain,
+    fontSize: 10,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.bold,
+  },
+  deleteIconBtn: {
+    backgroundColor: 'rgba(248, 113, 113, 0.1)',
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.danger,
+    borderRadius: SYSTEM_RADII.sm,
+    paddingVertical: 8,
+    paddingHorizontal: SYSTEM_SPACING.sm,
+    alignItems: 'center',
+  },
+  deleteIconText: {
+    fontSize: 12,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(7, 11, 20, 0.92)',
+    justifyContent: 'center',
+    padding: SYSTEM_SPACING.md,
+  },
+  modalBorderWrapper: {
+    maxHeight: '88%',
+  },
+  modalContent: {
+    backgroundColor: SYSTEM_COLORS.backgroundSecondary,
+    borderRadius: SYSTEM_RADII.md,
+    padding: SYSTEM_SPACING.md,
+  },
+  modalHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: SYSTEM_SPACING.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: SYSTEM_COLORS.borderSubtle,
+    paddingBottom: SYSTEM_SPACING.xs,
+  },
+  modalHeaderTag: {
+    color: SYSTEM_COLORS.textMuted,
+    fontSize: 9,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    letterSpacing: 1.1,
+    fontWeight: '700',
+    marginBottom: 2,
+  },
+  modalCloseBtn: {
+    padding: 6,
+    borderRadius: SYSTEM_RADII.xs,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+  },
+  modalCloseBtnText: {
+    color: SYSTEM_COLORS.textMuted,
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  createXpPreviewBox: {
+    backgroundColor: 'rgba(66, 191, 255, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(66, 191, 255, 0.3)',
+    borderRadius: SYSTEM_RADII.sm,
+    padding: SYSTEM_SPACING.sm,
+    marginVertical: SYSTEM_SPACING.sm,
+  },
+  createXpHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 3,
+  },
+  createXpTag: {
+    color: SYSTEM_COLORS.accentPrimary,
+    fontSize: 9,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+  },
+  createXpSub: {
+    color: SYSTEM_COLORS.textSecondary,
+    fontSize: 9,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+  },
+  modalTitle: {
+    color: SYSTEM_COLORS.accentPrimary,
+    fontSize: SYSTEM_TYPOGRAPHY.sizes.sm,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    marginBottom: SYSTEM_SPACING.md,
+    textAlign: 'center',
+  },
+  modalLabel: { color: SYSTEM_COLORS.textSecondary, fontSize: SYSTEM_TYPOGRAPHY.sizes.xs, marginBottom: 4, marginTop: 8 },
+  modalInput: {
+    backgroundColor: SYSTEM_COLORS.backgroundSecondary,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderGlow,
+    borderRadius: SYSTEM_RADII.sm,
+    color: SYSTEM_COLORS.textMain,
+    paddingHorizontal: SYSTEM_SPACING.sm,
+    paddingVertical: 8,
+    fontSize: SYSTEM_TYPOGRAPHY.sizes.sm,
+  },
+  daysPickerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginVertical: 4,
+  },
+  dayPickerBtn: {
+    flex: 1,
+    marginHorizontal: 2,
+    backgroundColor: SYSTEM_COLORS.backgroundSecondary,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderSubtle,
+    borderRadius: SYSTEM_RADII.sm,
+    paddingVertical: 6,
+    alignItems: 'center',
+  },
+  dayPickerBtnActive: {
+    backgroundColor: SYSTEM_COLORS.accentPrimary,
+    borderColor: SYSTEM_COLORS.accentPrimary,
+  },
+  dayPickerText: {
+    color: SYSTEM_COLORS.textMuted,
+    fontSize: 10,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.bold,
+  },
+  dayPickerTextActive: {
+    color: SYSTEM_COLORS.backgroundPrimary,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+  },
+  dayPresetsRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: 6,
+  },
+  presetChip: {
+    backgroundColor: SYSTEM_COLORS.cardAlt,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderSubtle,
+    borderRadius: SYSTEM_RADII.sm,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  presetChipText: {
+    color: SYSTEM_COLORS.textMuted,
+    fontSize: 9,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.bold,
+  },
+  inputRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  inputCol: { width: '48%' },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', marginVertical: 4 },
+  chip: {
+    backgroundColor: SYSTEM_COLORS.backgroundSecondary,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderSubtle,
+    borderRadius: SYSTEM_RADII.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginRight: 6,
+    marginBottom: 6,
+  },
+  chipActive: { borderColor: SYSTEM_COLORS.accentPrimary, backgroundColor: SYSTEM_COLORS.cardElevated },
+  chipText: { color: SYSTEM_COLORS.textSecondary, fontSize: 10 },
+  chipTextActive: { color: SYSTEM_COLORS.accentPrimary, fontWeight: SYSTEM_TYPOGRAPHY.weights.bold },
+  smallChip: {
+    backgroundColor: SYSTEM_COLORS.backgroundSecondary,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderSubtle,
+    borderRadius: SYSTEM_RADII.sm,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    marginRight: 4,
+    marginBottom: 4,
+  },
+  smallChipActive: { borderColor: SYSTEM_COLORS.accentPrimary },
+  smallChipText: { color: SYSTEM_COLORS.textSecondary, fontSize: 10 },
+  smallChipTextActive: { color: SYSTEM_COLORS.accentPrimary, fontWeight: SYSTEM_TYPOGRAPHY.weights.bold },
+  modalBtnRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: SYSTEM_SPACING.lg },
+  modalCancelBtn: { flex: 1, paddingVertical: 10, alignItems: 'center', marginRight: 6 },
+  modalCancelText: { color: SYSTEM_COLORS.textMuted, fontSize: SYSTEM_TYPOGRAPHY.sizes.xs },
+  modalSaveBtn: {
+    flex: 1.5,
+    backgroundColor: SYSTEM_COLORS.accentPrimary,
+    borderRadius: SYSTEM_RADII.sm,
+    paddingVertical: 10,
+    alignItems: 'center',
+    marginLeft: 6,
+  },
+  modalSaveText: { color: SYSTEM_COLORS.backgroundPrimary, fontSize: SYSTEM_TYPOGRAPHY.sizes.xs, fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy },
+  filterBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: SYSTEM_SPACING.md,
+  },
+  filterPill: {
+    backgroundColor: SYSTEM_COLORS.backgroundSecondary,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderSubtle,
+    borderRadius: SYSTEM_RADII.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  filterPillActive: {
+    borderColor: SYSTEM_COLORS.accentPrimary,
+    backgroundColor: 'rgba(66, 191, 255, 0.15)',
+  },
+  filterPillText: {
+    color: SYSTEM_COLORS.textSecondary,
+    fontSize: 10,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.medium,
+    letterSpacing: 0.5,
+  },
+  filterPillTextActive: {
+    color: SYSTEM_COLORS.accentPrimary,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.bold,
+  },
+});

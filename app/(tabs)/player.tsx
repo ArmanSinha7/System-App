@@ -1,0 +1,774 @@
+import * as React from 'react';
+import { ScrollView, View, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import { useRouter } from 'expo-router';
+import { HologramCard } from '../../src/components/HologramCard.tsx';
+import { XpProgressBar } from '../../src/components/XpProgressBar.tsx';
+import { LifeBalanceRadarChart } from '../../src/components/LifeBalanceRadarChart.tsx';
+import { AttributeDistributionCard } from '../../src/components/AttributeDistributionCard.tsx';
+import { TitleSelectionModal } from '../../src/components/TitleSelectionModal.tsx';
+import { HardworkingCharacterHeroCard } from '../../src/components/HardworkingCharacterHeroCard.tsx';
+import {
+  CyberneticGridBackground,
+  AnimatedManaParticles,
+  HunterLicenseCard,
+  CyberneticGauge,
+  ShimmerBadge,
+  SystemRankTier,
+} from '../../src/components/effects/index.ts';
+import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../../src/theme/tokens.ts';
+import { calculateBmi } from '../../src/services/assessment-engine/index.ts';
+import { useSystemState } from '../../src/hooks/useSystemState.ts';
+import { SystemHaptics } from '../../src/services/haptics/index.ts';
+
+export default function PlayerScreen() {
+  const router = useRouter();
+  const { state, updateBaseline, playerRepo, allocateStatPoint, equipHunterTitle } = useSystemState();
+
+  const [heightCm, setHeightCm] = React.useState('174');
+  const [weightKg, setWeightKg] = React.useState('69');
+  const [gripKg, setGripKg] = React.useState('80');
+  const [runMinutes, setRunMinutes] = React.useState('10');
+  const [satisfaction, setSatisfaction] = React.useState('4');
+  const [displayName, setDisplayName] = React.useState('PLAYER ONE');
+  const [isGripVerified, setIsGripVerified] = React.useState(false);
+  const [saveFeedback, setSaveFeedback] = React.useState<string | null>(null);
+  const [titleModalVisible, setTitleModalVisible] = React.useState(false);
+
+  // Sync inputs with DB profile on initial load
+  React.useEffect(() => {
+    if (state?.profile) {
+      setHeightCm(String(state.profile.heightCm ?? 174));
+      setWeightKg(String(state.profile.weightKg ?? 69));
+      setGripKg(String(state.profile.gripStrengthKg ?? 80));
+      setRunMinutes(String(state.profile.continuousRunMinutes ?? 10));
+      setSatisfaction(String(state.profile.selfSatisfaction ?? 4));
+      setDisplayName(state.profile.displayName ?? 'PLAYER ONE');
+      setIsGripVerified(state.profile.gripVerificationStatus === 'protocol_verified');
+    }
+  }, [state?.profile]);
+
+  if (!state) {
+    return (
+      <CyberneticGridBackground style={styles.screen}>
+        <Text style={styles.loadingText}>LOADING PLAYER MATRIX...</Text>
+      </CyberneticGridBackground>
+    );
+  }
+
+  const { profile, branches, personalRecords } = state;
+  const numericHeight = parseFloat(heightCm) || 174;
+  const numericWeight = parseFloat(weightKg) || 69;
+  const computedBmi = calculateBmi(numericHeight, numericWeight);
+
+  const hunterRankTier: SystemRankTier =
+    profile.currentLevel >= 25
+      ? 'MONARCH'
+      : profile.currentLevel >= 20
+      ? 'S'
+      : profile.currentLevel >= 15
+      ? 'A'
+      : profile.currentLevel >= 10
+      ? 'B'
+      : profile.currentLevel >= 5
+      ? 'C'
+      : profile.currentLevel >= 2
+      ? 'D'
+      : 'E';
+
+  // Biometric & Mana calculations
+  const intBranch = branches.find((b) => b.code === 'INT');
+  const vitBranch = branches.find((b) => b.code === 'VIT');
+  const currentHp = Math.round(Math.min(1000, (profile.gripStrengthKg || 50) * 12.5));
+  const currentMp = Math.round(profile.currentLevel * 100 + (intBranch?.totalBranchXp || 0) * 0.2);
+  const currentStamina = Math.round(Math.min(500, (profile.continuousRunMinutes || 10) * 30 + (vitBranch?.totalBranchXp || 0) * 0.1));
+  const currentFatigue = Math.round(Math.min(100, Math.max(10, 100 - (profile.selfSatisfaction || 5) * 10)));
+
+  const handleSaveBaseline = () => {
+    try {
+      updateBaseline({
+        displayName,
+        heightCm: numericHeight,
+        weightKg: numericWeight,
+        gripStrengthKg: parseFloat(gripKg) || 80,
+        continuousRunMinutes: parseFloat(runMinutes) || 10,
+        selfSatisfaction: parseInt(satisfaction, 10) || 4,
+        gripProtocolVerified: isGripVerified,
+        confirmBaseline: true,
+      });
+      setSaveFeedback('PLAYER BASELINE LOCKED & COMMITTED TO SQLITE');
+      setTimeout(() => setSaveFeedback(null), 3500);
+    } catch (err: any) {
+      Alert.alert('Error', err.message);
+    }
+  };
+
+  const lifeBalanceScores = playerRepo ? playerRepo.getLifeBalanceScores() : {
+    academics: 7,
+    career: 6,
+    fitness: 5,
+    discipline: 6,
+    socialLife: 5,
+    personalDevelopment: 7,
+    recordedAt: new Date().toISOString(),
+    isSelfAssessment: true as const,
+  };
+
+  const assessmentHistory = playerRepo ? playerRepo.listAssessmentHistory() : [];
+  const [activeTab, setActiveTab] = React.useState<'STATS' | 'BASELINE' | 'RADAR'>('STATS');
+
+  return (
+    <CyberneticGridBackground
+      style={styles.screen}
+      lineColor="rgba(119, 140, 255, 0.08)"
+      animatedGrid={true}
+    >
+      <AnimatedManaParticles
+        count={14}
+        particleColor="#A78BFA"
+        speed="normal"
+      />
+
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Hunter Identification License Hologram Card */}
+        <View style={styles.topCardWrapper}>
+          <HunterLicenseCard
+            hunterName={profile.displayName ? profile.displayName.toUpperCase() : 'KAIRO'}
+            designation={profile.activeTitle.toUpperCase()}
+            rank={hunterRankTier}
+            level={profile.currentLevel}
+            guildName="AHJIN GUILD"
+            licenseId={`HL-7092-LV${profile.currentLevel}`}
+            verificationHash="0x9F42A1...C884"
+            onPress={() => SystemHaptics.tap()}
+          />
+        </View>
+
+        {/* Biometric Energy Matrix (Cybernetic Gauges) */}
+        <HologramCard
+          title="HUNTER BIOMETRIC & MANA RESERVES"
+          subtitle="Real-time telemetry derived from physical baseline & activity branch mastery"
+          accentColor={SYSTEM_COLORS.accentPrimary}
+          badgeText="STATUS MATRIX"
+        >
+          <View style={styles.gaugeCluster}>
+            <CyberneticGauge
+              label="BIOMETRIC VITALITY"
+              value={currentHp}
+              maxValue={1000}
+              variant="hp"
+              sublabel="Physical Structural Integrity"
+              segmentCount={16}
+            />
+
+            <CyberneticGauge
+              label="ARCANE MANA CAPACITY"
+              value={currentMp}
+              maxValue={2500}
+              variant="mp"
+              sublabel="Mental & Intellectual Reservoir"
+              segmentCount={16}
+            />
+
+            <CyberneticGauge
+              label="AEROBIC STAMINA"
+              value={currentStamina}
+              maxValue={500}
+              variant="stamina"
+              sublabel="Cardiovascular Endurance Index"
+              segmentCount={16}
+            />
+
+            <CyberneticGauge
+              label="FATIGUE ACCUMULATION"
+              value={currentFatigue}
+              maxValue={100}
+              variant="fatigue"
+              sublabel="Metabolic Depletion Risk"
+              segmentCount={16}
+            />
+          </View>
+        </HologramCard>
+
+        {/* Category Navigation Pills */}
+        <View style={styles.tabBar}>
+          <TouchableOpacity
+            style={[styles.tabBtn, activeTab === 'STATS' && styles.tabBtnActive]}
+            onPress={() => {
+              SystemHaptics.tap();
+              setActiveTab('STATS');
+            }}
+          >
+            <Text style={[styles.tabBtnText, activeTab === 'STATS' && styles.tabBtnTextActive]}>
+              HUNTER STATS & AP
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.tabBtn, activeTab === 'BASELINE' && styles.tabBtnActive]}
+            onPress={() => {
+              SystemHaptics.tap();
+              setActiveTab('BASELINE');
+            }}
+          >
+            <Text style={[styles.tabBtnText, activeTab === 'BASELINE' && styles.tabBtnTextActive]}>
+              BASELINE BIOMETRICS
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.tabBtn, activeTab === 'RADAR' && styles.tabBtnActive]}
+            onPress={() => {
+              SystemHaptics.tap();
+              setActiveTab('RADAR');
+            }}
+          >
+            <Text style={[styles.tabBtnText, activeTab === 'RADAR' && styles.tabBtnTextActive]}>
+              LIFE RADAR & PRs
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* SECTION 1: HUNTER STATS & AP */}
+        {activeTab === 'STATS' && (
+          <>
+            {/* Hunter Awakening Hero Card */}
+            <HardworkingCharacterHeroCard
+              character="jinwoo_monarch"
+              compact
+              customTitle="HUNTER AWAKENING STATUS"
+              customSubtitle={`Hunter: ${profile.displayName} • Level ${profile.currentLevel} • Rank Clearance`}
+            />
+
+            {/* Active Hunter Title Bar */}
+            <HologramCard
+              title="ACTIVE HUNTER TITLE DESIGNATION"
+              subtitle="Equip unlocked titles for passive multipliers across your personal evolution"
+              accentColor={SYSTEM_COLORS.achievementGold}
+              badgeText="HUNTER CLEARANCE"
+            >
+              <View style={styles.titleSelectBox}>
+                <View style={styles.titleInfoCol}>
+                  <Text style={styles.fieldLabel}>Current Equipped Title [DESIGNATION]</Text>
+                  <View style={styles.titleWithBadgeRow}>
+                    <Text style={styles.activeTitleDisplay}>
+                      {profile.activeTitle.toUpperCase()}
+                    </Text>
+                    <ShimmerBadge
+                      label="ACTIVE TITLE"
+                      rank={hunterRankTier}
+                      size="sm"
+                      variant="solid"
+                      color={SYSTEM_COLORS.achievementGold}
+                    />
+                  </View>
+                </View>
+                <TouchableOpacity
+                  style={styles.changeTitleBtn}
+                  onPress={() => {
+                    SystemHaptics.tap();
+                    setTitleModalVisible(true);
+                  }}
+                >
+                  <Text style={styles.changeTitleText}>CHANGE TITLE ▾</Text>
+                </TouchableOpacity>
+              </View>
+            </HologramCard>
+
+            {/* Solo Leveling Attribute Points (AP) Distribution */}
+            <AttributeDistributionCard
+              attributePoints={state.attributePoints}
+              onAllocate={allocateStatPoint}
+            />
+
+            {/* Six Core Attributes (Live SQLite Branches) */}
+            <HologramCard
+              title="SIX CORE ATTRIBUTES (ACTIVITY BRANCH XP)"
+              subtitle="Earned strictly through verified quests, focus chamber & node mastery — never arbitrary formulas"
+              badgeText="IMMUTABLE LEDGER"
+            >
+              {branches.map((b) => {
+                const reqXpForNextBranchLevel = b.branchLevel * 300;
+                return (
+                  <View key={b.code} style={styles.attrItem}>
+                    <XpProgressBar
+                      label={`${b.code} — ${b.name.toUpperCase()} (LEVEL ${b.branchLevel})`}
+                      currentXp={b.totalBranchXp}
+                      requiredXp={reqXpForNextBranchLevel}
+                      rightSubtext={`${b.totalBranchXp} XP`}
+                    />
+                    <Text style={styles.attrNote}>{b.description || b.subtitle}</Text>
+                  </View>
+                );
+              })}
+            </HologramCard>
+          </>
+        )}
+
+        {/* SECTION 2: BASELINE BIOMETRICS */}
+        {activeTab === 'BASELINE' && (
+          <>
+            {/* Player Identity & Baseline */}
+            <HologramCard
+              title="INITIAL PLAYER BASELINE (EDITABLE)"
+              subtitle="Physical metrics are tracked independently and NEVER determine personal worth or global XP."
+              badgeText={profile.baselineConfirmed ? 'CONFIRMED' : 'AWAITING CONFIRMATION'}
+              accentColor={profile.baselineConfirmed ? SYSTEM_COLORS.success : SYSTEM_COLORS.achievementGold}
+            >
+              <View style={styles.fieldBoxFull}>
+                <Text style={styles.fieldLabel}>Player Designation / Name</Text>
+                <TextInput
+                  style={styles.input}
+                  value={displayName}
+                  onChangeText={setDisplayName}
+                  placeholder="Kairo // Player One"
+                  placeholderTextColor={SYSTEM_COLORS.textMuted}
+                />
+              </View>
+
+              <View style={styles.inputGrid}>
+                <View style={styles.fieldBox}>
+                  <Text style={styles.fieldLabel}>Height (cm)</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={heightCm}
+                    onChangeText={setHeightCm}
+                    keyboardType="numeric"
+                  />
+                </View>
+                <View style={styles.fieldBox}>
+                  <Text style={styles.fieldLabel}>Weight (kg)</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={weightKg}
+                    onChangeText={setWeightKg}
+                    keyboardType="numeric"
+                  />
+                </View>
+                <View style={styles.fieldBox}>
+                  <Text style={styles.fieldLabel}>Auto BMI</Text>
+                  <View style={styles.readOnlyField}>
+                    <Text style={styles.readOnlyText}>{computedBmi}</Text>
+                  </View>
+                </View>
+                <View style={styles.fieldBox}>
+                  <Text style={styles.fieldLabel}>Grip Strength (kg)</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={gripKg}
+                    onChangeText={setGripKg}
+                    keyboardType="numeric"
+                  />
+                </View>
+                <View style={styles.fieldBox}>
+                  <Text style={styles.fieldLabel}>Continuous Run (min)</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={runMinutes}
+                    onChangeText={setRunMinutes}
+                    keyboardType="numeric"
+                  />
+                </View>
+                <View style={styles.fieldBox}>
+                  <Text style={styles.fieldLabel}>Self-Satisfaction (/10)</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={satisfaction}
+                    onChangeText={setSatisfaction}
+                    keyboardType="numeric"
+                  />
+                </View>
+              </View>
+
+              <TouchableOpacity
+                style={styles.protocolToggle}
+                onPress={() => setIsGripVerified((prev) => !prev)}
+              >
+                <Text style={styles.protocolToggleText}>
+                  {isGripVerified
+                    ? '[✓] Standardized Hand Dynamometer Protocol Verified'
+                    : '[ ] Grip Self-Reported (Unverified Hand / Equipment)'}
+                </Text>
+              </TouchableOpacity>
+
+              <View style={styles.protocolNotice}>
+                <Text style={styles.protocolText}>
+                  STATUS: {profile.gripVerificationNotes || 'Grip measurement awaiting standardized protocol verification.'}
+                </Text>
+              </View>
+
+              {saveFeedback ? (
+                <View style={styles.feedbackBanner}>
+                  <Text style={styles.feedbackText}>{saveFeedback}</Text>
+                </View>
+              ) : null}
+
+              <View style={styles.buttonRow}>
+                <TouchableOpacity
+                  style={styles.primaryButton}
+                  onPress={handleSaveBaseline}
+                >
+                  <Text style={styles.primaryButtonText}>
+                    {profile.baselineConfirmed ? 'UPDATE BASELINE RECORD' : 'CONFIRM INITIAL BASELINE'}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.secondaryButton}
+                  onPress={() => router.push('/assessments')}
+                >
+                  <Text style={styles.secondaryButtonText}>LOG WEEKLY REVIEW</Text>
+                </TouchableOpacity>
+              </View>
+            </HologramCard>
+
+            {/* Assessment History View */}
+            {assessmentHistory.length > 0 && (
+              <HologramCard
+                title="ASSESSMENT & REVIEW HISTORY"
+                subtitle="Chronological audit of previous weekly physical sessions & reflections"
+                badgeText={`${assessmentHistory.length} SESSIONS`}
+              >
+                {assessmentHistory.slice(0, 5).map((sess: any) => (
+                  <View key={sess.id} style={styles.historyRow}>
+                    <View style={styles.historyHeader}>
+                      <Text style={styles.historyDate}>{sess.session_date}</Text>
+                      <Text style={styles.historyBadge}>Week #{sess.week_number}</Text>
+                    </View>
+                    <Text style={styles.historyStats}>
+                      Weight: {sess.weight_kg ?? '--'} kg | BMI: {sess.bmi ?? '--'} | Grip: {sess.grip_strength_kg ?? '--'} kg ({sess.grip_verification_status})
+                    </Text>
+                    {sess.weekly_achievements ? (
+                      <Text style={styles.historyAchieve}>Achievements: {sess.weekly_achievements}</Text>
+                    ) : null}
+                  </View>
+                ))}
+              </HologramCard>
+            )}
+          </>
+        )}
+
+        {/* SECTION 3: LIFE BALANCE RADAR & PR HALL */}
+        {activeTab === 'RADAR' && (
+          <>
+            {/* Life Balance Radar Chart */}
+            <HologramCard title="LIFE BALANCE RADAR" subtitle="Self-assessed balance scores from weekly reflections" badgeText="WEEKLY SYNTHESIS">
+              <LifeBalanceRadarChart scores={lifeBalanceScores} />
+            </HologramCard>
+
+            {/* Personal Records Hall */}
+            <HologramCard
+              title="PERSONAL RECORDS HALL"
+              accentColor={SYSTEM_COLORS.achievementGold}
+              badgeText={`${personalRecords.length} RECORDS`}
+            >
+              {personalRecords.map((pr) => (
+                <View key={pr.id} style={styles.prRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.prTitle}>{pr.title}</Text>
+                    <Text style={styles.prSub}>{pr.category} • {pr.metricValue} {pr.metricUnit} • {pr.recordedDate}</Text>
+                  </View>
+                  <Text
+                    style={
+                      pr.verificationStatus === 'protocol_verified' || pr.verificationStatus === 'milestone_verified'
+                        ? styles.prStatusVerified
+                        : styles.prStatus
+                    }
+                  >
+                    {pr.verificationStatus.replace(/_/g, ' ').toUpperCase()}
+                  </Text>
+                </View>
+              ))}
+            </HologramCard>
+          </>
+        )}
+
+        {/* Title Selection Modal */}
+        <TitleSelectionModal
+          visible={titleModalVisible}
+          activeTitle={profile.activeTitle}
+          titles={state.hunterTitles}
+          onSelectTitle={equipHunterTitle}
+          onClose={() => setTitleModalVisible(false)}
+        />
+      </ScrollView>
+    </CyberneticGridBackground>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: SYSTEM_COLORS.backgroundPrimary,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  content: {
+    padding: SYSTEM_SPACING.md,
+    paddingBottom: 110,
+  },
+  loadingText: {
+    color: SYSTEM_COLORS.accentPrimary,
+    textAlign: 'center',
+    marginTop: 60,
+    fontSize: SYSTEM_TYPOGRAPHY.sizes.sm,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    letterSpacing: 1.5,
+  },
+  topCardWrapper: {
+    marginBottom: SYSTEM_SPACING.lg,
+  },
+  gaugeCluster: {
+    gap: 12,
+    marginVertical: 4,
+  },
+  tabBar: {
+    flexDirection: 'row',
+    gap: 8,
+    marginVertical: SYSTEM_SPACING.lg,
+  },
+  tabBtn: {
+    flex: 1,
+    backgroundColor: SYSTEM_COLORS.card,
+    borderRadius: SYSTEM_RADII.sm,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderSubtle,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  tabBtnActive: {
+    borderColor: SYSTEM_COLORS.accentPrimary,
+    backgroundColor: 'rgba(66, 191, 255, 0.15)',
+  },
+  tabBtnText: {
+    color: SYSTEM_COLORS.textSecondary,
+    fontSize: 10,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    letterSpacing: 0.8,
+  },
+  tabBtnTextActive: {
+    color: SYSTEM_COLORS.accentPrimary,
+  },
+  titleSelectBox: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    padding: SYSTEM_SPACING.sm,
+    borderRadius: SYSTEM_RADII.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 198, 106, 0.3)',
+  },
+  titleInfoCol: {
+    flex: 1,
+  },
+  titleWithBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 2,
+  },
+  activeTitleDisplay: {
+    color: SYSTEM_COLORS.achievementGold,
+    fontSize: SYSTEM_TYPOGRAPHY.sizes.md,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    letterSpacing: 1.2,
+  },
+  changeTitleBtn: {
+    backgroundColor: 'rgba(245, 198, 106, 0.15)',
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.achievementGold,
+    borderRadius: SYSTEM_RADII.sm,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+  },
+  changeTitleText: {
+    color: SYSTEM_COLORS.achievementGold,
+    fontSize: 10,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+  },
+  attrItem: {
+    marginBottom: SYSTEM_SPACING.md,
+  },
+  attrNote: {
+    color: SYSTEM_COLORS.textMuted,
+    fontSize: 10,
+    marginTop: 2,
+    fontStyle: 'italic',
+  },
+  fieldBoxFull: {
+    marginBottom: SYSTEM_SPACING.md,
+  },
+  inputGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+  fieldBox: {
+    width: '48%',
+    marginBottom: SYSTEM_SPACING.md,
+  },
+  fieldLabel: {
+    color: SYSTEM_COLORS.textSecondary,
+    fontSize: 10,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.semibold,
+    marginBottom: 4,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  input: {
+    backgroundColor: SYSTEM_COLORS.backgroundSecondary,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderSubtle,
+    borderRadius: SYSTEM_RADII.sm,
+    padding: SYSTEM_SPACING.sm,
+    color: SYSTEM_COLORS.textMain,
+    fontSize: SYSTEM_TYPOGRAPHY.sizes.sm,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+  },
+  readOnlyField: {
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderSubtle,
+    borderRadius: SYSTEM_RADII.sm,
+    padding: SYSTEM_SPACING.sm,
+    justifyContent: 'center',
+  },
+  readOnlyText: {
+    color: SYSTEM_COLORS.accentPrimary,
+    fontSize: SYSTEM_TYPOGRAPHY.sizes.sm,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.bold,
+  },
+  protocolToggle: {
+    marginVertical: SYSTEM_SPACING.sm,
+    padding: SYSTEM_SPACING.sm,
+    backgroundColor: 'rgba(66, 191, 255, 0.08)',
+    borderRadius: SYSTEM_RADII.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(66, 191, 255, 0.3)',
+  },
+  protocolToggleText: {
+    color: SYSTEM_COLORS.accentPrimary,
+    fontSize: 11,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.semibold,
+  },
+  protocolNotice: {
+    marginBottom: SYSTEM_SPACING.md,
+  },
+  protocolText: {
+    color: SYSTEM_COLORS.textMuted,
+    fontSize: 10,
+    lineHeight: 14,
+  },
+  feedbackBanner: {
+    backgroundColor: 'rgba(52, 211, 153, 0.15)',
+    borderColor: SYSTEM_COLORS.success,
+    borderWidth: 1,
+    borderRadius: SYSTEM_RADII.sm,
+    padding: SYSTEM_SPACING.sm,
+    marginBottom: SYSTEM_SPACING.md,
+  },
+  feedbackText: {
+    color: SYSTEM_COLORS.success,
+    fontSize: 11,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    textAlign: 'center',
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: SYSTEM_SPACING.sm,
+  },
+  primaryButton: {
+    flex: 1,
+    backgroundColor: SYSTEM_COLORS.accentPrimary,
+    borderRadius: SYSTEM_RADII.sm,
+    paddingVertical: SYSTEM_SPACING.md,
+    alignItems: 'center',
+  },
+  primaryButtonText: {
+    color: SYSTEM_COLORS.backgroundPrimary,
+    fontSize: 11,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    letterSpacing: 1,
+  },
+  secondaryButton: {
+    flex: 1,
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.accentPrimary,
+    borderRadius: SYSTEM_RADII.sm,
+    paddingVertical: SYSTEM_SPACING.md,
+    alignItems: 'center',
+  },
+  secondaryButtonText: {
+    color: SYSTEM_COLORS.accentPrimary,
+    fontSize: 11,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    letterSpacing: 1,
+  },
+  historyRow: {
+    borderBottomWidth: 1,
+    borderBottomColor: SYSTEM_COLORS.borderSubtle,
+    paddingVertical: SYSTEM_SPACING.sm,
+  },
+  historyHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 2,
+  },
+  historyDate: {
+    color: SYSTEM_COLORS.accentPrimary,
+    fontSize: 11,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+  },
+  historyBadge: {
+    color: SYSTEM_COLORS.textMuted,
+    fontSize: 10,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+  },
+  historyStats: {
+    color: SYSTEM_COLORS.textMain,
+    fontSize: 11,
+  },
+  historyAchieve: {
+    color: SYSTEM_COLORS.textSecondary,
+    fontSize: 10,
+    marginTop: 2,
+    fontStyle: 'italic',
+  },
+  prRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: SYSTEM_COLORS.borderSubtle,
+  },
+  prTitle: {
+    color: SYSTEM_COLORS.textMain,
+    fontSize: SYSTEM_TYPOGRAPHY.sizes.sm,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.bold,
+  },
+  prSub: {
+    color: SYSTEM_COLORS.textSecondary,
+    fontSize: 10,
+    marginTop: 2,
+  },
+  prStatus: {
+    color: SYSTEM_COLORS.textMuted,
+    fontSize: 9,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+  },
+  prStatusVerified: {
+    color: SYSTEM_COLORS.success,
+    fontSize: 9,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+  },
+});

@@ -1,0 +1,26 @@
+.expo/
+node_modules/
+dist/
+npm-debug.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+.DS_Store
+
+# Android
+android/.gradle
+android/app/build
+android/.idea
+android/local.properties
+*.iml
+.idea/
+
+# SQLite local test databases
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+tests/test.db*
