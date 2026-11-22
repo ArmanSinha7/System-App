@@ -60,7 +60,7 @@ export function GlitchText({
         ]),
       ]).start(() => {
         if (!isMounted) return;
-        const nextDelay = 2200 + Math.random() * 2800; // randomized glitch period
+        const nextDelay = 3500 + Math.random() * 4000; // slower, more subtle glitch period
         timeoutId = setTimeout(triggerGlitch, nextDelay);
       });
     };

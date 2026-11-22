@@ -71,6 +71,77 @@ export class SoloLevelingRepository {
     return this.getAttributePoints();
   }
 
+  revertAttributePoint(
+    attribute: 'STR' | 'AGI' | 'PER' | 'VIT' | 'INT',
+    points = 1
+  ): PlayerAttributePoints {
+    const current = this.getAttributePoints();
+    const colMap: Record<string, keyof PlayerAttributePoints> = {
+      STR: 'strAllocated',
+      AGI: 'agiAllocated',
+      PER: 'perAllocated',
+      VIT: 'vitAllocated',
+      INT: 'intAllocated',
+    };
+    const currentVal = current[colMap[attribute]] as number;
+    if (currentVal - points < 10) {
+      throw new Error(`Cannot reduce ${attribute} below baseline (10). Current: ${currentVal}`);
+    }
+
+    const dbColMap: Record<string, string> = {
+      STR: 'str_allocated',
+      AGI: 'agi_allocated',
+      PER: 'per_allocated',
+      VIT: 'vit_allocated',
+      INT: 'int_allocated',
+    };
+    const targetCol = dbColMap[attribute];
+    const now = new Date().toISOString();
+
+    this.db.run(
+      `UPDATE player_attribute_points
+       SET unallocated_ap = unallocated_ap + ?,
+           ${targetCol} = ${targetCol} - ?,
+           total_allocated_ap = total_allocated_ap - ?,
+           updated_at = ?
+       WHERE player_id = 'player_default';`,
+      [points, points, points, now]
+    );
+
+    return this.getAttributePoints();
+  }
+
+  resetAllAttributePoints(): PlayerAttributePoints & { refundedPoints: number } {
+    const current = this.getAttributePoints();
+    const refundStr = Math.max(0, current.strAllocated - 10);
+    const refundAgi = Math.max(0, current.agiAllocated - 10);
+    const refundPer = Math.max(0, current.perAllocated - 10);
+    const refundVit = Math.max(0, current.vitAllocated - 10);
+    const refundInt = Math.max(0, current.intAllocated - 10);
+    const totalRefund = refundStr + refundAgi + refundPer + refundVit + refundInt;
+
+    const now = new Date().toISOString();
+    this.db.run(
+      `UPDATE player_attribute_points
+       SET unallocated_ap = unallocated_ap + ?,
+           str_allocated = 10,
+           agi_allocated = 10,
+           per_allocated = 10,
+           vit_allocated = 10,
+           int_allocated = 10,
+           total_allocated_ap = 50,
+           updated_at = ?
+       WHERE player_id = 'player_default';`,
+      [totalRefund, now]
+    );
+
+    const updated = this.getAttributePoints();
+    return {
+      ...updated,
+      refundedPoints: totalRefund,
+    };
+  }
+
   awardAttributePoints(points: number): PlayerAttributePoints {
     this.ensureAttributePointsSeeded();
     const now = new Date().toISOString();
@@ -337,22 +408,82 @@ export class SoloLevelingRepository {
     };
   }
 
-  useConsumableItem(itemId: string): { success: boolean; effect: string } {
+  useConsumableItem(itemIdOrCode: string): { success: boolean; effect: string } {
     const rows = this.db.getAll<any>(
-      `SELECT * FROM player_inventory_items WHERE id = ? AND item_type = 'consumable' AND quantity > 0;`,
-      [itemId]
+      `SELECT * FROM player_inventory_items WHERE (id = ? OR item_code = ?) AND quantity > 0 LIMIT 1;`,
+      [itemIdOrCode, itemIdOrCode]
     );
     if (rows.length === 0) throw new Error('Consumable item depleted or unavailable.');
 
     const item = rows[0];
     this.db.run(
       `UPDATE player_inventory_items SET quantity = quantity - 1 WHERE id = ?;`,
-      [itemId]
+      [item.id]
     );
+
+    // If penalty immunity card or divine water of life, deactivate active penalty zone
+    if (item.item_code === 'penalty_immunity_card' || item.item_code === 'divine_water_of_life') {
+      const today = new Date().toISOString().split('T')[0];
+      this.db.run(
+        `UPDATE daily_workout_quest_logs SET penalty_active = 0 WHERE log_date = ?;`,
+        [today]
+      );
+    }
 
     return {
       success: true,
       effect: item.perk_effect,
+    };
+  }
+
+  getDailyConditioning(): DailyWorkoutQuestRecord & { penaltyZoneActive: number } {
+    const workout = this.getTodayDailyWorkout();
+    return {
+      ...workout,
+      penaltyZoneActive: workout.penaltyActive ? 1 : 0,
+    };
+  }
+
+  buyPenaltyImmunityCard(coinCost = 50): { success: boolean; balanceRemaining: number } {
+    const coinRow = this.db.getFirst<any>(
+      `SELECT coin_balance FROM player_master_attributes WHERE player_id = 'player-1';`
+    );
+    const balance = coinRow?.coin_balance ?? 100;
+    if (balance < coinCost) {
+      throw new Error(`Insufficient Hunter Coins. Required: ${coinCost}, available: ${balance}`);
+    }
+
+    const newBalance = balance - coinCost;
+    const now = new Date().toISOString();
+    this.db.run(
+      `UPDATE player_master_attributes SET coin_balance = ?, updated_at = ? WHERE player_id = 'player-1';`,
+      [newBalance, now]
+    );
+
+    const existing = this.db.getFirst<any>(
+      `SELECT id, quantity FROM player_inventory_items WHERE item_code = 'penalty_immunity_card';`
+    );
+    if (existing) {
+      this.db.run(
+        `UPDATE player_inventory_items SET quantity = quantity + 1 WHERE id = ?;`,
+        [existing.id]
+      );
+    } else {
+      const id = `item_penalty_${Date.now()}`;
+      this.db.run(
+        `INSERT INTO player_inventory_items (
+          id, item_code, name, korean_name, item_type, tier,
+          description, perk_effect, is_equipped, quantity, unlocked_at
+        ) VALUES (?, 'penalty_immunity_card', 'Penalty Zone Exemption Card', 'Penalty Exemption', 'consumable', 'A',
+          'Official System pardon token granting immediate safe passage out of the Penalty Zone.',
+          'Instantly deactivates active Penalty Zone and certifies daily survival', 0, 1, ?);`,
+        [id, now]
+      );
+    }
+
+    return {
+      success: true,
+      balanceRemaining: newBalance,
     };
   }
 

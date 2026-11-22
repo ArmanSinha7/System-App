@@ -10,6 +10,7 @@ import {
   Easing,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   SYSTEM_COLORS,
   SYSTEM_RADII,
@@ -30,10 +31,53 @@ const ECG_BARS = [0.35, 0.5, 0.4, 0.9, 0.2, 0.7, 1.0, 0.3, 0.6, 0.45, 0.8, 0.4];
 
 export default function PenaltyZoneScreen() {
   const router = useRouter();
-  const { togglePenaltyZone } = useSystemState();
+  const insets = useSafeAreaInsets();
+  const { state, togglePenaltyZone, buyPenaltyImmunityCard, usePenaltyImmunityCard } = useSystemState();
 
   const [secondsRemaining, setSecondsRemaining] = React.useState(30 * 60);
   const [isActive, setIsActive] = React.useState(false);
+
+  const exemptionCards = state?.inventoryItems.filter((i) =>
+    (i.itemType === 'consumable' || i.itemType === 'artifact') &&
+    (i.name.toLowerCase().includes('exemption') || i.name.toLowerCase().includes('immunity'))
+  ) ?? [];
+  const exemptionCount = exemptionCards.reduce((acc, item) => acc + (item.quantity ?? 1), 0);
+  const goldCoins = state?.masterAttributes?.coinBalance ?? 100;
+
+  const handleUseImmunityCard = () => {
+    if (exemptionCount <= 0) {
+      Alert.alert(
+        'NO IMMUNITY CARDS',
+        'You do not have a Penalty Zone Exemption Card in your inventory. You can purchase one from the store below using 50 Gold Coins.'
+      );
+      return;
+    }
+    const res = usePenaltyImmunityCard();
+    if (res.success) {
+      SystemHaptics.levelUp();
+      Alert.alert(
+        'PENALTY CARD CONSUMED',
+        '[EXEMPTION ACTIVATED]\n\nThe Penalty Zone Exemption Card has purged the active penalty zone. Your streak is shielded and all dungeon access has been fully restored!'
+      );
+      router.back();
+    }
+  };
+
+  const handleBuyImmunityCard = () => {
+    const res = buyPenaltyImmunityCard();
+    if (res.success) {
+      SystemHaptics.questComplete();
+      Alert.alert(
+        'EXEMPTION CARD PURCHASED',
+        `Acquired 1x Penalty Zone Exemption Card.\nBalance remaining: ${res.balanceRemaining} Gold Coins.`
+      );
+    } else {
+      Alert.alert(
+        'INSUFFICIENT GOLD COINS',
+        `A Penalty Zone Exemption Card costs 50 Gold Coins.\nYour balance: ${goldCoins} Coins.\n\nComplete daily quests, focus sessions, and repetition drills to earn more coins.`
+      );
+    }
+  };
 
   // Heartbeat pulse animation
   const heartbeatAnim = React.useRef(new Animated.Value(1)).current;
@@ -157,7 +201,13 @@ export default function PenaltyZoneScreen() {
         style={StyleSheet.absoluteFillObject}
       />
 
-      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <ScrollView
+        style={[styles.screen, { paddingTop: Math.max(insets.top, 16) }]}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: Math.max(insets.bottom, 24) + 80 },
+        ]}
+      >
         {/* Top Navigation Row */}
         <View style={styles.navRow}>
           <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
@@ -201,6 +251,65 @@ export default function PenaltyZoneScreen() {
                 ⚠️ DEFEAT CLAUSE: Failure to complete protocol will zero current
                 momentum multiplier and lock dungeon access.
               </Text>
+            </View>
+          </View>
+        </PulsingGlowBorder>
+
+        {/* Penalty Zone Immunity & Exemption Deck (Use or Buy Cards) */}
+        <PulsingGlowBorder
+          color="#F5C66A"
+          statusTag="[ STORE ITEM // PENALTY IMMUNITY ]"
+          pulse={exemptionCount > 0}
+          pulseSpeed={2000}
+          cornerAccents={true}
+          style={styles.immunityDeckWrapper}
+        >
+          <View style={styles.immunityDeckInner}>
+            <View style={styles.immunityHeaderRow}>
+              <Text style={styles.immunityTitle}>// PENALTY EXEMPTION COUNTERMEASURE</Text>
+              <ShimmerBadge
+                rank="S"
+                text={exemptionCount > 0 ? `${exemptionCount} CARDS READY` : '0 CARDS'}
+                color="#F5C66A"
+                size="sm"
+                variant="holo"
+              />
+            </View>
+
+            <Text style={styles.immunitySubtitle}>
+              Consume a Penalty Zone Exemption Card from your inventory to instantly purge the penalty zone and protect your streak, or buy one from the system store using earned Gold Coins.
+            </Text>
+
+            <View style={styles.immunityStatsRow}>
+              <View style={styles.immunityStatPill}>
+                <Text style={styles.immunityStatLabel}>STORE BALANCE</Text>
+                <Text style={[styles.immunityStatVal, { color: '#F5C66A' }]}>🪙 {goldCoins} COINS</Text>
+              </View>
+              <View style={styles.immunityStatPill}>
+                <Text style={styles.immunityStatLabel}>IMMUNITY CARDS</Text>
+                <Text style={[styles.immunityStatVal, { color: exemptionCount > 0 ? '#34D399' : '#EF4444' }]}>
+                  🛡️ {exemptionCount} OWNED
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.immunityActionsRow}>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                style={[styles.useCardBtn, exemptionCount === 0 && { opacity: 0.4 }]}
+                onPress={handleUseImmunityCard}
+                disabled={exemptionCount === 0}
+              >
+                <Text style={styles.useCardBtnText}>🛡️ USE IMMUNITY CARD</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                style={styles.buyCardBtn}
+                onPress={handleBuyImmunityCard}
+              >
+                <Text style={styles.buyCardBtnText}>🛒 BUY CARD (50 COINS)</Text>
+              </TouchableOpacity>
             </View>
           </View>
         </PulsingGlowBorder>
@@ -725,5 +834,98 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.bold,
     letterSpacing: 1.0,
+  },
+  immunityDeckWrapper: {
+    marginBottom: SYSTEM_SPACING.lg,
+  },
+  immunityDeckInner: {
+    backgroundColor: '#0F172A',
+    borderRadius: SYSTEM_RADII.md,
+    padding: SYSTEM_SPACING.md,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 198, 106, 0.4)',
+  },
+  immunityHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  immunityTitle: {
+    color: '#F5C66A',
+    fontSize: 11,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    letterSpacing: 0.8,
+  },
+  immunitySubtitle: {
+    color: SYSTEM_COLORS.textSecondary,
+    fontSize: 11,
+    lineHeight: 16,
+    marginBottom: 12,
+  },
+  immunityStatsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 12,
+  },
+  immunityStatPill: {
+    flex: 1,
+    backgroundColor: 'rgba(7, 11, 20, 0.7)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: SYSTEM_RADII.xs,
+    padding: 8,
+    alignItems: 'center',
+  },
+  immunityStatLabel: {
+    color: SYSTEM_COLORS.textMuted,
+    fontSize: 9,
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    fontWeight: '700',
+  },
+  immunityStatVal: {
+    fontSize: 12,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    marginTop: 2,
+  },
+  immunityActionsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  useCardBtn: {
+    flex: 1,
+    backgroundColor: 'rgba(52, 211, 153, 0.2)',
+    borderWidth: 1,
+    borderColor: '#34D399',
+    borderRadius: SYSTEM_RADII.sm,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  useCardBtnText: {
+    color: '#34D399',
+    fontSize: 10,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    letterSpacing: 0.5,
+  },
+  buyCardBtn: {
+    flex: 1,
+    backgroundColor: 'rgba(245, 198, 106, 0.2)',
+    borderWidth: 1,
+    borderColor: '#F5C66A',
+    borderRadius: SYSTEM_RADII.sm,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buyCardBtnText: {
+    color: '#F5C66A',
+    fontSize: 10,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    letterSpacing: 0.5,
   },
 });

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../theme/tokens.ts';
 
 interface XpProgressBarProps {
@@ -19,6 +19,21 @@ export function XpProgressBar({
 }: XpProgressBarProps) {
   const safeRatio = requiredXp > 0 ? Math.min(1, Math.max(0, currentXp / requiredXp)) : 0;
   const pct = Math.round(safeRatio * 100);
+  const fillAnim = React.useRef(new Animated.Value(0)).current;
+
+  React.useEffect(() => {
+    Animated.timing(fillAnim, {
+      toValue: pct,
+      duration: 600,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  }, [pct, fillAnim]);
+
+  const widthInterpolation = fillAnim.interpolate({
+    inputRange: [0, 100],
+    outputRange: ['0%', '100%'],
+  });
 
   return (
     <View style={styles.container}>
@@ -29,12 +44,13 @@ export function XpProgressBar({
         </Text>
       </View>
       <View style={styles.track}>
-        <View
+        <Animated.View
           style={[
             styles.fill,
             {
-              width: `${pct}%`,
+              width: widthInterpolation,
               backgroundColor: accentColor,
+              shadowColor: accentColor,
             },
           ]}
         />
@@ -73,5 +89,9 @@ const styles = StyleSheet.create({
   fill: {
     height: '100%',
     borderRadius: SYSTEM_RADII.pill,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.5,
+    shadowRadius: 4,
+    elevation: 2,
   },
 });

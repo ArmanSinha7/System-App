@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { View, Text, StyleSheet, ViewStyle, Animated } from 'react-native';
+import { View, Text, StyleSheet, ViewStyle, Animated, Easing } from 'react-native';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../theme/tokens.ts';
 
 interface HologramCardProps {
@@ -23,43 +23,61 @@ export function HologramCard({
   children,
   style,
 }: HologramCardProps) {
-  const pulseAnim = React.useRef(new Animated.Value(0.4)).current;
+  const pulseAnim = React.useRef(new Animated.Value(0)).current;
 
   React.useEffect(() => {
-    if (!pulse) return;
+    if (!pulse) {
+      pulseAnim.setValue(0);
+      return;
+    }
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
-          toValue: 0.9,
-          duration: 1800,
-          useNativeDriver: false,
+          toValue: 1,
+          duration: 2000,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
         }),
         Animated.timing(pulseAnim, {
-          toValue: 0.4,
-          duration: 1800,
-          useNativeDriver: false,
+          toValue: 0,
+          duration: 2000,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
         }),
       ])
     );
     loop.start();
     return () => loop.stop();
-  }, [pulse]);
+  }, [pulse, pulseAnim]);
+
+  const pulseOpacity = pulseAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.25, 0.7],
+  });
 
   return (
-    <Animated.View
+    <View
       style={[
         styles.card,
-        {
-          borderColor: pulse
-            ? pulseAnim.interpolate({
-                inputRange: [0.4, 0.9],
-                outputRange: [`${accentColor}40`, `${accentColor}B0`],
-              })
-            : `${accentColor}40`,
-        },
+        { borderColor: `${accentColor}40` },
         style,
       ]}
     >
+      {/* Smooth native-driver pulsing glow overlay */}
+      {pulse && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFillObject,
+            {
+              borderRadius: SYSTEM_RADII.lg,
+              borderWidth: 1.5,
+              borderColor: accentColor,
+              opacity: pulseOpacity,
+            },
+          ]}
+        />
+      )}
       {/* Precision Holographic Corner HUD Brackets ┌ ┐ └ ┘ */}
       <View style={[styles.cornerTL, { borderColor: accentColor }]} />
       <View style={[styles.cornerTR, { borderColor: accentColor }]} />
@@ -82,13 +100,13 @@ export function HologramCard({
           </View>
           {badgeText ? (
             <View style={[styles.badge, { borderColor: accentColor, backgroundColor: `${accentColor}18` }]}>
-              <Text style={[styles.badgeText, { color: accentColor }]}>{badgeText}</Text>
+              <Text numberOfLines={1} style={[styles.badgeText, { color: accentColor }]}>{badgeText}</Text>
             </View>
           ) : null}
         </View>
       )}
       <View style={styles.body}>{children}</View>
-    </Animated.View>
+    </View>
   );
 }
 
@@ -171,6 +189,7 @@ const styles = StyleSheet.create({
   },
   titleColumn: {
     flex: 1,
+    minWidth: 0,
   },
   title: {
     fontSize: SYSTEM_TYPOGRAPHY.sizes.sm,
@@ -190,6 +209,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 4,
     marginLeft: SYSTEM_SPACING.sm,
+    flexShrink: 0,
   },
   badgeText: {
     fontSize: 10,

@@ -7,6 +7,7 @@ import { LifeBalanceRadarChart } from '../../src/components/LifeBalanceRadarChar
 import { AttributeDistributionCard } from '../../src/components/AttributeDistributionCard.tsx';
 import { TitleSelectionModal } from '../../src/components/TitleSelectionModal.tsx';
 import { HardworkingCharacterHeroCard } from '../../src/components/HardworkingCharacterHeroCard.tsx';
+import { EditHunterProfileModal } from '../../src/components/EditHunterProfileModal.tsx';
 import {
   CyberneticGridBackground,
   AnimatedManaParticles,
@@ -19,10 +20,23 @@ import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '
 import { calculateBmi } from '../../src/services/assessment-engine/index.ts';
 import { useSystemState } from '../../src/hooks/useSystemState.ts';
 import { SystemHaptics } from '../../src/services/haptics/index.ts';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { HunterAwakeningModal } from '../../src/components/HunterAwakeningModal.tsx';
 
 export default function PlayerScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { state, updateBaseline, playerRepo, allocateStatPoint, equipHunterTitle } = useSystemState();
+  const {
+    state,
+    updateBaseline,
+    playerRepo,
+    allocateStatPoint,
+    revertStatPoint,
+    resetStatPoints,
+    calibrateAwakening,
+    equipHunterTitle,
+    updateCustomProfile,
+  } = useSystemState();
 
   const [heightCm, setHeightCm] = React.useState('174');
   const [weightKg, setWeightKg] = React.useState('69');
@@ -33,6 +47,8 @@ export default function PlayerScreen() {
   const [isGripVerified, setIsGripVerified] = React.useState(false);
   const [saveFeedback, setSaveFeedback] = React.useState<string | null>(null);
   const [titleModalVisible, setTitleModalVisible] = React.useState(false);
+  const [profileModalVisible, setProfileModalVisible] = React.useState(false);
+  const [awakeningModalVisible, setAwakeningModalVisible] = React.useState(false);
 
   // Sync inputs with DB profile on initial load
   React.useEffect(() => {
@@ -140,12 +156,74 @@ export default function PlayerScreen() {
             designation={profile.activeTitle.toUpperCase()}
             rank={hunterRankTier}
             level={profile.currentLevel}
-            guildName="AHJIN GUILD"
+            guildName={profile.guildName || 'AHJIN GUILD'}
+            avatarUri={profile.avatarUri || 'sung_jinwoo_hero'}
+            themeAura={profile.themeAura || '#42BFFF'}
             licenseId={`HL-7092-LV${profile.currentLevel}`}
             verificationHash="0x9F42A1...C884"
-            onPress={() => SystemHaptics.tap()}
+            onPress={() => {
+              SystemHaptics.tap();
+              setProfileModalVisible(true);
+            }}
+            onEditPress={() => {
+              SystemHaptics.tap();
+              setProfileModalVisible(true);
+            }}
           />
+
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => {
+              SystemHaptics.tap();
+              setProfileModalVisible(true);
+            }}
+            style={[
+              styles.customizeProfileButton,
+              { borderColor: (profile.themeAura || SYSTEM_COLORS.accentPrimary) + '80' },
+            ]}
+          >
+            <Text style={styles.customizeProfileIcon}>✎</Text>
+            <Text
+              style={[
+                styles.customizeProfileText,
+                { color: profile.themeAura || SYSTEM_COLORS.accentPrimary },
+              ]}
+            >
+              CUSTOMIZE HUNTER IDENTIFICATION, AVATAR & AURA
+            </Text>
+          </TouchableOpacity>
         </View>
+
+        {/* Hunter Awakening Calibration Banner */}
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => {
+            SystemHaptics.levelUp();
+            setAwakeningModalVisible(true);
+          }}
+          style={styles.awakeningBannerBtn}
+        >
+          <View style={styles.awakeningBannerContent}>
+            <View style={styles.awakeningGlyphCircle}>
+              <Text style={styles.awakeningGlyph}>⚡</Text>
+            </View>
+            <View style={styles.awakeningTextCol}>
+              <View style={styles.awakeningHeaderRow}>
+                <Text style={styles.awakeningTitle}>HUNTER AWAKENING CALIBRATION</Text>
+                <ShimmerBadge
+                  label={profile.baselineConfirmed ? 'CALIBRATED' : 'PROBATION'}
+                  size="sm"
+                  variant="solid"
+                  color={profile.baselineConfirmed ? SYSTEM_COLORS.success : SYSTEM_COLORS.achievementGold}
+                  showRankIcon={false}
+                />
+              </View>
+              <Text style={styles.awakeningSub}>
+                Calibrate biometrics, martial arts (boxing/kickboxing), degree, JEE/SAT exams & technical competence.
+              </Text>
+            </View>
+          </View>
+        </TouchableOpacity>
 
         {/* Biometric Energy Matrix (Cybernetic Gauges) */}
         <HologramCard
@@ -334,6 +412,8 @@ export default function PlayerScreen() {
             <AttributeDistributionCard
               attributePoints={state.attributePoints}
               onAllocate={allocateStatPoint}
+              onRevert={revertStatPoint}
+              onResetAll={resetStatPoints}
             />
 
             {/* Six Core Attributes (Live SQLite Branches) */}
@@ -545,6 +625,32 @@ export default function PlayerScreen() {
           onSelectTitle={equipHunterTitle}
           onClose={() => setTitleModalVisible(false)}
         />
+
+        {/* Hunter Identity & Avatar Customization Modal */}
+        <EditHunterProfileModal
+          visible={profileModalVisible}
+          initialName={profile.displayName || 'KAIRO'}
+          initialTitle={profile.activeTitle || 'SYSTEM AWAKENED HUNTER'}
+          initialGuild={profile.guildName || 'AHJIN GUILD'}
+          initialAvatarUri={profile.avatarUri || 'sung_jinwoo_hero'}
+          initialThemeAura={profile.themeAura || '#42BFFF'}
+          currentLevel={profile.currentLevel}
+          currentRank={hunterRankTier}
+          onSave={(updated) => {
+            updateCustomProfile(updated);
+          }}
+          onClose={() => setProfileModalVisible(false)}
+        />
+
+        {/* Hunter Awakening Calibration Modal */}
+        <HunterAwakeningModal
+          visible={awakeningModalVisible}
+          initialName={profile.displayName || 'PLAYER ONE'}
+          onClose={() => setAwakeningModalVisible(false)}
+          onConfirmAwakening={(input) => {
+            calibrateAwakening(input);
+          }}
+        />
       </ScrollView>
     </CyberneticGridBackground>
   );
@@ -572,6 +678,28 @@ const styles = StyleSheet.create({
   },
   topCardWrapper: {
     marginBottom: SYSTEM_SPACING.lg,
+  },
+  customizeProfileButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+    borderWidth: 1,
+    borderRadius: SYSTEM_RADII.sm,
+    paddingVertical: 10,
+    paddingHorizontal: SYSTEM_SPACING.md,
+    marginTop: SYSTEM_SPACING.xs,
+  },
+  customizeProfileIcon: {
+    fontSize: 14,
+    color: SYSTEM_COLORS.textMain,
+  },
+  customizeProfileText: {
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    fontSize: 10.5,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    letterSpacing: 0.8,
   },
   gaugeCluster: {
     gap: 12,
@@ -855,5 +983,52 @@ const styles = StyleSheet.create({
     fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
     marginTop: 2,
     textAlign: 'center',
+  },
+  awakeningBannerBtn: {
+    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    borderRadius: SYSTEM_RADII.md,
+    borderWidth: 1.5,
+    borderColor: SYSTEM_COLORS.achievementGold,
+    padding: SYSTEM_SPACING.sm,
+    marginBottom: SYSTEM_SPACING.md,
+  },
+  awakeningBannerContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  awakeningGlyphCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(245, 198, 106, 0.15)',
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.achievementGold,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  awakeningGlyph: {
+    fontSize: 20,
+  },
+  awakeningTextCol: {
+    flex: 1,
+  },
+  awakeningHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  awakeningTitle: {
+    color: SYSTEM_COLORS.textMain,
+    fontSize: 12,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    letterSpacing: 0.8,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+  },
+  awakeningSub: {
+    color: SYSTEM_COLORS.textSecondary,
+    fontSize: 11,
+    lineHeight: 15,
   },
 });

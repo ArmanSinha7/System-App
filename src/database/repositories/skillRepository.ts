@@ -11,6 +11,11 @@ export class SkillRepository {
 
   constructor(driver: SqlDatabaseDriver) {
     this.driver = driver;
+    try {
+      this.driver.run('ALTER TABLE skill_nodes ADD COLUMN revision_count INTEGER DEFAULT 0;');
+    } catch {
+      // Column already exists
+    }
   }
 
   public listBranches(): SkillBranchRecord[] {
@@ -130,6 +135,101 @@ export class SkillRepository {
   }
 
   /**
+   * Practice Revision for mastered skill nodes:
+   * Recycling/revision gives diminishing returns:
+   * - Revision Cycle 1: 50% XP
+   * - Revision Cycle 2+: 25% XP
+   * Increments revision_count, adds progress, updates global XP, and awards bonus stats on milestones.
+   */
+  public practiceRevision(nodeId: string): {
+    updatedNode: SkillNodeRecord;
+    awardedXp: number;
+    revisionCycle: number;
+  } {
+    return this.driver.transaction(() => {
+      const node = this.getNodeById(nodeId);
+      if (!node) {
+        throw new Error(`Skill node not found: ${nodeId}`);
+      }
+      if (!node.isCompleted) {
+        throw new Error(`Skill node "${node.name}" is not yet completed. Complete baseline XP before practicing revision.`);
+      }
+
+      const currentCycle = (node.revisionCount ?? 0) + 1;
+      const xpMultiplier = currentCycle === 1 ? 0.5 : 0.25;
+      const awardedXp = Math.max(10, Math.round(node.requiredXp * xpMultiplier));
+      const now = new Date().toISOString();
+
+      this.driver.run(
+        `UPDATE skill_nodes
+         SET revision_count = revision_count + 1
+         WHERE id = ?`,
+        [nodeId]
+      );
+
+      this.driver.run(
+        `INSERT INTO skill_progress (id, node_id, xp_delta, source_ledger_id, recorded_at)
+         VALUES (?, ?, ?, ?, ?)`,
+        [`sp-rev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, nodeId, awardedXp, `revision_cycle_${currentCycle}`, now]
+      );
+
+      // Award XP to player profile
+      const playerRow = this.driver.getFirst<any>('SELECT * FROM player_profile WHERE id = ?', ['player-1']);
+      if (playerRow) {
+        const newLifetimeXp = playerRow.lifetime_xp + awardedXp;
+        const newLevel = Math.floor(newLifetimeXp / 500) + 1;
+        this.driver.run(
+          `UPDATE player_profile SET lifetime_xp = ?, current_level = ?, updated_at = ? WHERE id = 'player-1'`,
+          [newLifetimeXp, newLevel, now]
+        );
+      }
+
+      // If every 2nd revision, grant +1 stat point bonus to the branch attribute
+      if (currentCycle % 2 === 0) {
+        const branchStatMap: Record<string, string> = {
+          INT: 'int_allocated',
+          STR: 'str_allocated',
+          VIT: 'vit_allocated',
+          AGI: 'agi_allocated',
+          PER: 'per_allocated',
+          DISC: 'vit_allocated',
+        };
+        const statCol = branchStatMap[node.branchCode] || 'int_allocated';
+        try {
+          const check = this.driver.getFirst<any>(
+            "SELECT id FROM player_attribute_points WHERE player_id = 'player_default' LIMIT 1"
+          );
+          if (!check) {
+            this.driver.run(
+              `INSERT INTO player_attribute_points (
+                id, player_id, unallocated_ap, str_allocated, agi_allocated,
+                per_allocated, vit_allocated, int_allocated, total_allocated_ap, updated_at
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              ['ap_player_default', 'player_default', 5, 10, 10, 10, 10, 10, 50, now]
+            );
+          }
+          this.driver.run(
+            `UPDATE player_attribute_points
+             SET ${statCol} = ${statCol} + 1,
+                 total_allocated_ap = total_allocated_ap + 1,
+                 updated_at = ?
+             WHERE player_id = 'player_default'`,
+            [now]
+          );
+        } catch {
+          // Gracefully continue
+        }
+      }
+
+      return {
+        updatedNode: this.getNodeById(nodeId)!,
+        awardedXp,
+        revisionCycle: currentCycle,
+      };
+    });
+  }
+
+  /**
    * Allows creating custom skill nodes in any of the 6 core branches.
    */
   public createCustomSkillNode(params: {
@@ -206,6 +306,7 @@ export class SkillRepository {
       isCompleted: Boolean(row.is_completed),
       unlockedAt: row.unlocked_at,
       completedAt: row.completed_at,
+      revisionCount: row.revision_count ?? 0,
     };
   }
 }

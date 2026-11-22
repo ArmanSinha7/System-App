@@ -430,7 +430,7 @@ export function EditQuestModal({
                     />
                   </View>
                   <Text style={styles.xpFormulaNote}>
-                    Base ({baseXp}) × [0.35 ({difficulty}) + 0.25 ({effort}) + 0.25 ({priority}) + 0.15 ({goalRelevance})]
+                    [ TACTICAL METRIC: {difficulty} DIFFICULTY • {effort} EFFORT • {priority} PRIORITY ]
                   </Text>
                   <Text style={styles.xpIntegrityNotice}>
                     ✓ Zero-Tampering Policy Enforced: XP is mathematically computed from difficulty parameters to prevent arbitrary cheating.

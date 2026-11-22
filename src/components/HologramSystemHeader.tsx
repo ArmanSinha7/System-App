@@ -1,8 +1,9 @@
 import * as React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, Image, StyleSheet } from 'react-native';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../theme/tokens.ts';
 import { getPlayerHunterRank } from '../services/systems-thinking-engine/index.ts';
 import { GlitchText, ShimmerBadge, SystemRankTier } from './effects/index.ts';
+import { resolveAvatarSource } from '../constants/avatars.ts';
 
 interface HologramSystemHeaderProps {
   playerName: string;
@@ -10,6 +11,8 @@ interface HologramSystemHeaderProps {
   level: number;
   streakDays: number;
   directiveMode: string;
+  avatarUri?: string;
+  themeAura?: string;
 }
 
 export function HologramSystemHeader({
@@ -18,30 +21,46 @@ export function HologramSystemHeader({
   level,
   streakDays,
   directiveMode,
+  avatarUri,
+  themeAura,
 }: HologramSystemHeaderProps) {
   const rankInfo = getPlayerHunterRank(level);
   const rankTier = rankInfo.rankCode.split('-')[0] as SystemRankTier;
+  const accentHex = themeAura || rankInfo.accentHex;
 
   return (
-    <View style={[styles.hudFrame, { borderColor: rankInfo.accentHex }]}>
+    <View style={[styles.hudFrame, { borderColor: accentHex }]}>
       {/* Corner Holographic Brackets */}
-      <View style={[styles.cornerTL, { borderColor: rankInfo.accentHex }]} />
-      <View style={[styles.cornerTR, { borderColor: rankInfo.accentHex }]} />
-      <View style={[styles.cornerBL, { borderColor: rankInfo.accentHex }]} />
-      <View style={[styles.cornerBR, { borderColor: rankInfo.accentHex }]} />
+      <View style={[styles.cornerTL, { borderColor: accentHex }]} />
+      <View style={[styles.cornerTR, { borderColor: accentHex }]} />
+      <View style={[styles.cornerBL, { borderColor: accentHex }]} />
+      <View style={[styles.cornerBR, { borderColor: accentHex }]} />
 
       <View style={styles.topTelemetryRow}>
-        <Text style={styles.systemTag}>[ SYSTEM OS // {rankInfo.clearanceLevel} ]</Text>
+        <View style={styles.telemetryTagCol}>
+          <Text numberOfLines={1} ellipsizeMode="tail" style={styles.systemTag}>
+            [ OS // LVL {level} • {rankInfo.clearanceLevel} ]
+          </Text>
+        </View>
         <ShimmerBadge
-          label={`${rankInfo.rankCode} • LVL ${level}`}
+          label={`${rankTier}-RANK`}
           rank={rankTier}
           size="sm"
           variant="solid"
-          color={rankInfo.accentHex}
+          color={accentHex}
         />
       </View>
 
       <View style={styles.mainIdentityRow}>
+        {avatarUri && (
+          <View style={[styles.avatarThumbnailBorder, { borderColor: accentHex }]}>
+            <Image
+              source={resolveAvatarSource(avatarUri)}
+              style={styles.avatarThumbnail}
+              resizeMode="cover"
+            />
+          </View>
+        )}
         <View style={styles.identityCol}>
           <GlitchText
             text={playerName}
@@ -51,12 +70,12 @@ export function HologramSystemHeader({
               fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
             }}
           />
-          <Text style={styles.playerTitle}>
+          <Text numberOfLines={1} ellipsizeMode="tail" style={styles.playerTitle}>
             TITLE: {activeTitle.toUpperCase()} ({rankInfo.rankTitle})
           </Text>
         </View>
-        <View style={[styles.streakOrb, { borderColor: rankInfo.accentHex }]}>
-          <Text style={[styles.streakVal, { color: rankInfo.accentHex }]}>{streakDays}d</Text>
+        <View style={[styles.streakOrb, { borderColor: accentHex }]}>
+          <Text style={[styles.streakVal, { color: accentHex }]}>{streakDays}d</Text>
           <Text style={styles.streakSub}>CHAIN</Text>
         </View>
       </View>
@@ -65,7 +84,7 @@ export function HologramSystemHeader({
 
       <View style={styles.footerRow}>
         <Text style={styles.modeLabel}>CYBERNETIC MODE:</Text>
-        <Text style={[styles.modeVal, { color: rankInfo.accentHex }]}>
+        <Text style={[styles.modeVal, { color: accentHex }]}>
           {directiveMode.replace(/_/g, ' ')}
         </Text>
       </View>
@@ -124,11 +143,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: SYSTEM_SPACING.sm,
   },
+  telemetryTagCol: {
+    flex: 1,
+    minWidth: 0,
+    marginRight: 8,
+  },
   systemTag: {
     color: SYSTEM_COLORS.accentPrimary,
-    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
-    fontWeight: SYSTEM_TYPOGRAPHY.weights.bold,
-    letterSpacing: 1.2,
+    fontSize: 10,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    letterSpacing: 0.8,
   },
   rankPill: {
     borderWidth: 1,
@@ -146,9 +170,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
+  },
+  avatarThumbnailBorder: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1.5,
+    overflow: 'hidden',
+    backgroundColor: SYSTEM_COLORS.backgroundPrimary,
+  },
+  avatarThumbnail: {
+    width: '100%',
+    height: '100%',
   },
   identityCol: {
     flex: 1,
+    minWidth: 0,
+    marginRight: 6,
   },
   playerName: {
     color: SYSTEM_COLORS.textMain,

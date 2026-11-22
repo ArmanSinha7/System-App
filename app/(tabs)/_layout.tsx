@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Tabs } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SYSTEM_COLORS, SYSTEM_TYPOGRAPHY } from '../../src/theme/tokens.ts';
 import { DungeonFocusModal } from '../../src/components/DungeonFocusModal.tsx';
 import { SystemHaptics } from '../../src/services/haptics/index.ts';
@@ -46,6 +47,7 @@ function CyberneticTabLabel({
 }
 
 export default function TabsLayout() {
+  const insets = useSafeAreaInsets();
   const [focusModalVisible, setFocusModalVisible] = React.useState(false);
 
   return (
@@ -73,8 +75,8 @@ export default function TabsLayout() {
             backgroundColor: '#070B14',
             borderTopColor: 'rgba(66, 191, 255, 0.35)',
             borderTopWidth: 1.5,
-            height: 68,
-            paddingBottom: 8,
+            height: 62 + insets.bottom,
+            paddingBottom: Math.max(8, insets.bottom),
             paddingTop: 6,
             shadowColor: '#42BFFF',
             shadowOffset: { width: 0, height: -3 },
@@ -191,18 +193,18 @@ const styles = StyleSheet.create({
   },
   floatingFocusFab: {
     position: 'absolute',
-    bottom: 22,
-    alignSelf: 'center',
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    bottom: 84,
+    right: 18,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: '#050914',
     borderWidth: 2,
     borderColor: SYSTEM_COLORS.accentPrimary,
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: SYSTEM_COLORS.accentPrimary,
-    shadowOffset: { width: 0, height: 0 },
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.85,
     shadowRadius: 10,
     elevation: 16,

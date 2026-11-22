@@ -8,11 +8,15 @@ import type { PlayerAttributePoints } from '../types/domain.ts';
 interface AttributeDistributionCardProps {
   attributePoints: PlayerAttributePoints;
   onAllocate: (attribute: 'STR' | 'AGI' | 'PER' | 'VIT' | 'INT', points?: number) => void;
+  onRevert?: (attribute: 'STR' | 'AGI' | 'PER' | 'VIT' | 'INT', points?: number) => void;
+  onResetAll?: () => void;
 }
 
 export function AttributeDistributionCard({
   attributePoints,
   onAllocate,
+  onRevert,
+  onResetAll,
 }: AttributeDistributionCardProps) {
   const {
     unallocatedAp,
@@ -38,6 +42,31 @@ export function AttributeDistributionCard({
     setActiveAllocatedStat(attr);
     setTimeout(() => setActiveAllocatedStat(null), 600);
     onAllocate(attr, 1);
+  };
+
+  const handleRevert = (attr: 'STR' | 'AGI' | 'PER' | 'VIT' | 'INT') => {
+    if (!onRevert) return;
+    SystemHaptics.tap();
+    onRevert(attr, 1);
+  };
+
+  const handleResetAll = () => {
+    if (!onResetAll) return;
+    Alert.alert(
+      'STAT RE-SPECIFICATION PROTOCOL',
+      'Refund all allocated stat points above baseline (10) back into unallocated AP?',
+      [
+        { text: 'CANCEL', style: 'cancel' },
+        {
+          text: 'RESET ALL STATS',
+          style: 'destructive',
+          onPress: () => {
+            SystemHaptics.levelUp();
+            onResetAll();
+          },
+        },
+      ]
+    );
   };
 
   const attributes = [
@@ -140,16 +169,30 @@ export function AttributeDistributionCard({
 
                 <View style={styles.attrRight}>
                   <Text style={[styles.attrValue, { color: attr.color }]}>{attr.value}</Text>
-                  <TouchableOpacity
-                    style={[
-                      styles.plusButton,
-                      unallocatedAp > 0 ? styles.plusButtonActive : styles.plusButtonDisabled,
-                    ]}
-                    onPress={() => handleAllocate(attr.code)}
-                    disabled={unallocatedAp <= 0}
-                  >
-                    <Text style={styles.plusButtonText}>+1</Text>
-                  </TouchableOpacity>
+                  <View style={styles.btnGroup}>
+                    {onRevert && (
+                      <TouchableOpacity
+                        style={[
+                          styles.minusButton,
+                          attr.value > 10 ? styles.minusButtonActive : styles.minusButtonDisabled,
+                        ]}
+                        onPress={() => handleRevert(attr.code)}
+                        disabled={attr.value <= 10}
+                      >
+                        <Text style={styles.minusButtonText}>-1</Text>
+                      </TouchableOpacity>
+                    )}
+                    <TouchableOpacity
+                      style={[
+                        styles.plusButton,
+                        unallocatedAp > 0 ? styles.plusButtonActive : styles.plusButtonDisabled,
+                      ]}
+                      onPress={() => handleAllocate(attr.code)}
+                      disabled={unallocatedAp <= 0}
+                    >
+                      <Text style={styles.plusButtonText}>+1</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
               </View>
             );
@@ -160,6 +203,11 @@ export function AttributeDistributionCard({
           <Text style={styles.footerText}>
             TOTAL ALLOCATED STAT POINTS: <Text style={styles.footerVal}>{totalAllocatedAp}</Text>
           </Text>
+          {onResetAll && (
+            <TouchableOpacity style={styles.resetStatsBtn} onPress={handleResetAll}>
+              <Text style={styles.resetStatsBtnText}>[ ↺ RE-SPEC / RESET STATS ]</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
     </PulsingGlowBorder>
@@ -276,9 +324,36 @@ const styles = StyleSheet.create({
     minWidth: 28,
     textAlign: 'right',
   },
+  btnGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  minusButton: {
+    width: 34,
+    height: 34,
+    borderRadius: SYSTEM_RADII.sm,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+  },
+  minusButtonActive: {
+    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+    borderColor: '#EF4444',
+  },
+  minusButtonDisabled: {
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    borderColor: SYSTEM_COLORS.borderSubtle,
+    opacity: 0.3,
+  },
+  minusButtonText: {
+    color: '#EF4444',
+    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+  },
   plusButton: {
-    width: 38,
-    height: 38,
+    width: 34,
+    height: 34,
     borderRadius: SYSTEM_RADII.sm,
     justifyContent: 'center',
     alignItems: 'center',
@@ -304,6 +379,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: SYSTEM_COLORS.borderSubtle,
     paddingTop: SYSTEM_SPACING.sm,
+    gap: 8,
   },
   footerText: {
     color: SYSTEM_COLORS.textMuted,
@@ -314,5 +390,20 @@ const styles = StyleSheet.create({
   footerVal: {
     color: SYSTEM_COLORS.accentPrimary,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+  },
+  resetStatsBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: SYSTEM_RADII.xs,
+    backgroundColor: 'rgba(239, 68, 68, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.4)',
+  },
+  resetStatsBtnText: {
+    color: '#F87171',
+    fontSize: 10,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    letterSpacing: 0.8,
   },
 });

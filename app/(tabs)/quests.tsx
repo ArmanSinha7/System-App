@@ -18,6 +18,8 @@ import { HardworkingCharacterHeroCard } from '../../src/components/HardworkingCh
 import { EditQuestModal } from '../../src/components/EditQuestModal.tsx';
 import { CustomizeConditioningModal } from '../../src/components/CustomizeConditioningModal.tsx';
 import { QuestCompletionToast } from '../../src/components/QuestCompletionToast.tsx';
+import { CreateCustomDungeonModal } from '../../src/components/CreateCustomDungeonModal.tsx';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../../src/theme/tokens.ts';
 import {
   CyberneticGridBackground,
@@ -47,9 +49,11 @@ const DAYS_SHORT = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 const DAYS_LONG = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
 
 export default function QuestsScreen() {
+  const insets = useSafeAreaInsets();
   const {
     state,
     completeQuest,
+    revertQuest,
     createQuest,
     updateQuest,
     deleteQuest,
@@ -59,10 +63,13 @@ export default function QuestsScreen() {
     completeDailyWorkout,
     customizeWorkoutTargets,
     togglePenaltyZone,
+    dungeonFocusRepo,
+    refreshState,
   } = useSystemState();
 
   // Create Quest Modal State
   const [modalVisible, setModalVisible] = React.useState(false);
+  const [customDungeonVisible, setCustomDungeonVisible] = React.useState(false);
   const [questTitle, setQuestTitle] = React.useState('');
   const [questDesc, setQuestDesc] = React.useState('');
   const [questCategory, setQuestCategory] = React.useState<QuestCategory>('Academic');
@@ -116,6 +123,19 @@ export default function QuestsScreen() {
         title: questTitleText || 'SYSTEM DIRECTIVE',
         awardedXp: res.awardedXp,
       });
+    } catch (err: any) {
+      Alert.alert('SYSTEM NOTICE', err.message);
+    }
+  };
+
+  const handleRevert = (questId: string, questTitleText?: string) => {
+    try {
+      revertQuest(questId);
+      SystemHaptics.tap();
+      Alert.alert(
+        'COMPLETION REVERTED',
+        `[↺ REVERSION PROCESSED]\n\nCompletion for "${questTitleText || 'Directive'}" has been reverted. Previously awarded XP has been refunded to your ledger.`
+      );
     } catch (err: any) {
       Alert.alert('SYSTEM NOTICE', err.message);
     }
@@ -260,22 +280,33 @@ export default function QuestsScreen() {
         particleColor="#42BFFF"
         speed="normal"
       />
-      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-        {/* Weighted XP Engine Formula Card */}
+      <ScrollView
+        style={[styles.screen, { paddingTop: Math.max(insets.top, 12) }]}
+        contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 84 }]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* System Directives & Dungeons Command Deck */}
         <HologramCard
-          title="WEIGHTED XP ENGINE FORMULA"
-          subtitle="XP = round(BaseXP × (0.35D + 0.25E + 0.25P + 0.15G))"
-          badgeText="IMMUTABLE LEDGER"
+          title="SYSTEM DIRECTIVE COMMAND DECK"
+          subtitle="Precision weighted XP • Day-of-week recurrence • Project dungeon gates"
+          badgeText="COMMAND ACTIVE"
+          accentColor={SYSTEM_COLORS.accentPrimary}
         >
-          <Text style={styles.formulaNote}>
-            Zero-Tampering Mathematical Integrity: Quests award mathematically weighted XP based on true difficulty. Quests can be customized and scheduled for any day of the week.
-          </Text>
-          <TouchableOpacity
-            style={styles.newQuestBtn}
-            onPress={() => setModalVisible(true)}
-          >
-            <Text style={styles.newQuestBtnText}>+ ISSUE NEW DIRECTIVE (CUSTOM QUEST)</Text>
-          </TouchableOpacity>
+          <View style={styles.deckButtonRow}>
+            <TouchableOpacity
+              style={styles.newQuestBtn}
+              onPress={() => setModalVisible(true)}
+            >
+              <Text style={styles.newQuestBtnText}>+ ISSUE DIRECTIVE</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.newDungeonBtn}
+              onPress={() => setCustomDungeonVisible(true)}
+            >
+              <Text style={styles.newDungeonBtnText}>⚔️ MANIFEST GATE</Text>
+            </TouchableOpacity>
+          </View>
         </HologramCard>
 
         {/* Category & Schedule Filter Pills */}
@@ -425,26 +456,43 @@ export default function QuestsScreen() {
                       <Text style={styles.questDescText}>{q.description}</Text>
                     ) : null}
 
-                    <View style={styles.breakdownBox}>
-                      <Text style={styles.breakdownLine}>
-                        Base: {q.baseXp} XP | D ({q.difficulty}): {breakdown.difficultyMultiplier}× | E ({q.effort}): {breakdown.effortMultiplier}× | P ({q.priority}): {breakdown.priorityMultiplier}× | G ({q.goalRelevance}): {breakdown.goalRelevanceMultiplier}×
-                      </Text>
-                      <Text style={styles.formulaCalc}>{breakdown.formulaString}</Text>
+                    {/* Streamlined Cybernetic Telemetry Row (Zero cluttered raw arithmetic proofs) */}
+                    <View style={styles.telemetryTagRow}>
+                      <View style={styles.telemetryTagPill}>
+                        <Text style={styles.telemetryTagText}>BASE: {q.baseXp} XP</Text>
+                      </View>
+                      <View style={styles.telemetryTagPill}>
+                        <Text style={styles.telemetryTagText}>EFFORT: {q.effort.toUpperCase()}</Text>
+                      </View>
+                      <View style={styles.telemetryTagPill}>
+                        <Text style={styles.telemetryTagText}>NET: +{breakdown.finalXp} XP</Text>
+                      </View>
                     </View>
 
-                    {/* Action Buttons Row: Execute + Edit + Delete */}
+                    {/* Action Buttons Row: Tick / Claim / Revert + Edit + Delete */}
                     <View style={styles.actionRow}>
-                      <TouchableOpacity
-                        style={[styles.completeBtn, isCompleted && styles.completedBtnDisabled]}
-                        disabled={isCompleted}
-                        onPress={() => handleExecute(q.id, q.title)}
-                      >
-                        <Text style={styles.completeBtnText}>
-                          {isCompleted
-                            ? `[✓] CLEARED`
-                            : `EXECUTE (+${breakdown.finalXp} XP)`}
-                        </Text>
-                      </TouchableOpacity>
+                      {!isCompleted ? (
+                        <TouchableOpacity
+                          style={styles.claimTickBtn}
+                          onPress={() => handleExecute(q.id, q.title)}
+                        >
+                          <View style={styles.tickOrb}>
+                            <Text style={styles.tickOrbGlyph}>✓</Text>
+                          </View>
+                          <Text style={styles.claimTickText}>
+                            CLAIM XP (+{breakdown.finalXp} XP)
+                          </Text>
+                        </TouchableOpacity>
+                      ) : (
+                        <TouchableOpacity
+                          style={styles.revertBtn}
+                          onPress={() => handleRevert(q.id, q.title)}
+                        >
+                          <Text style={styles.revertBtnText}>
+                            ↺ REVERT / UNDO (+{breakdown.finalXp} XP)
+                          </Text>
+                        </TouchableOpacity>
+                      )}
 
                       <TouchableOpacity
                         style={styles.editBtn}
@@ -751,6 +799,22 @@ export default function QuestsScreen() {
         onSave={customizeWorkoutTargets}
       />
 
+      {/* Create Custom Dungeon Gate Modal */}
+      <CreateCustomDungeonModal
+        visible={customDungeonVisible}
+        onClose={() => setCustomDungeonVisible(false)}
+        onCreateDungeon={(dungeonParams) => {
+          if (dungeonFocusRepo) {
+            dungeonFocusRepo.createCustomDungeonGate(dungeonParams);
+            refreshState();
+            Alert.alert(
+              'DUNGEON GATE MANIFESTED',
+              `[DIMENSIONAL RIFT OPENED]\n\n${dungeonParams.title}\nBoss: ${dungeonParams.archetype}\nReward Title: ${dungeonParams.rewardTitle}`
+            );
+          }
+        }}
+      />
+
       {/* Floating Animated Quest Completion Toast */}
       <QuestCompletionToast
         visible={toastInfo.visible}
@@ -774,17 +838,109 @@ const styles = StyleSheet.create({
   content: { padding: SYSTEM_SPACING.md, paddingBottom: SYSTEM_SPACING.xxl },
   loadingText: { color: SYSTEM_COLORS.accentPrimary, textAlign: 'center', marginTop: 40 },
   formulaNote: { color: SYSTEM_COLORS.textSecondary, fontSize: SYSTEM_TYPOGRAPHY.sizes.xs, lineHeight: 18, marginBottom: SYSTEM_SPACING.sm },
+  deckButtonRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: SYSTEM_SPACING.xs,
+  },
   newQuestBtn: {
+    flex: 1,
     backgroundColor: SYSTEM_COLORS.accentPrimary,
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 10,
     alignItems: 'center',
-    marginTop: SYSTEM_SPACING.xs,
+    justifyContent: 'center',
   },
   newQuestBtnText: {
     color: SYSTEM_COLORS.backgroundPrimary,
-    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
+    fontSize: 11,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+  },
+  newDungeonBtn: {
+    flex: 1,
+    backgroundColor: 'rgba(245, 198, 106, 0.15)',
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.achievementGold,
+    borderRadius: SYSTEM_RADII.sm,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  newDungeonBtnText: {
+    color: SYSTEM_COLORS.achievementGold,
+    fontSize: 11,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+  },
+  telemetryTagRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginVertical: SYSTEM_SPACING.xs,
+  },
+  telemetryTagPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: SYSTEM_RADII.xs,
+    backgroundColor: 'rgba(15, 23, 42, 0.7)',
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderSubtle,
+  },
+  telemetryTagText: {
+    color: SYSTEM_COLORS.textSecondary,
+    fontSize: 9,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+  },
+  claimTickBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(52, 211, 153, 0.15)',
+    borderWidth: 1.5,
+    borderColor: SYSTEM_COLORS.success,
+    borderRadius: SYSTEM_RADII.sm,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    gap: 8,
+  },
+  tickOrb: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: SYSTEM_COLORS.success,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tickOrbGlyph: {
+    color: '#000000',
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  claimTickText: {
+    color: SYSTEM_COLORS.success,
+    fontSize: 11,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    letterSpacing: 0.6,
+  },
+  revertBtn: {
+    flex: 1,
+    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+    borderWidth: 1.5,
+    borderColor: '#EF4444',
+    borderRadius: SYSTEM_RADII.sm,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  revertBtnText: {
+    color: '#F87171',
+    fontSize: 11,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    letterSpacing: 0.5,
   },
   sectionHeaderRow: {
     flexDirection: 'row',

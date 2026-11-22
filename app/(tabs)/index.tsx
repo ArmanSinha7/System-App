@@ -1,6 +1,16 @@
 import * as React from 'react';
-import { ScrollView, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import {
+  ScrollView,
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  Modal,
+  TextInput,
+  Alert,
+} from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HologramCard } from '../../src/components/HologramCard.tsx';
 import { HologramSystemHeader } from '../../src/components/HologramSystemHeader.tsx';
 import { CyberneticDiagnosticsPanel } from '../../src/components/CyberneticDiagnosticsPanel.tsx';
@@ -8,6 +18,7 @@ import { AnimatedProgressBar } from '../../src/components/AnimatedProgressBar.ts
 import { PhasedFocusChamber } from '../../src/components/PhasedFocusChamber.tsx';
 import { DailyProtocolChecklist } from '../../src/components/DailyProtocolChecklist.tsx';
 import { HardworkingCharacterHeroCard } from '../../src/components/HardworkingCharacterHeroCard.tsx';
+import { EditHunterProfileModal } from '../../src/components/EditHunterProfileModal.tsx';
 import {
   CyberneticGridBackground,
   AnimatedManaParticles,
@@ -22,12 +33,70 @@ import { useSystemState } from '../../src/hooks/useSystemState.ts';
 import { calculateBanisterImpulseResponse } from '../../src/services/systems-thinking-engine/index.ts';
 import { SystemHaptics } from '../../src/services/haptics/index.ts';
 
-type OperationalPhase = 'ALL' | 'MISSION' | 'DEEP_WORK' | 'TELEMETRY' | 'VAULTS';
+type OperationalPhase = string;
+
+interface PhaseItem {
+  id: string;
+  label: string;
+  isDefault?: boolean;
+}
+
+const DEFAULT_PHASES: PhaseItem[] = [
+  { id: 'ALL', label: 'ALL PHASES', isDefault: true },
+  { id: 'MISSION', label: 'PHASE I: MISSION', isDefault: true },
+  { id: 'DEEP_WORK', label: 'PHASE II: DEEP WORK', isDefault: true },
+  { id: 'TELEMETRY', label: 'PHASE III: TELEMETRY', isDefault: true },
+  { id: 'VAULTS', label: 'PHASE IV: VAULTS', isDefault: true },
+];
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { state, recordFocusSession, refreshState } = useSystemState();
+  const insets = useSafeAreaInsets();
+  const { state, recordFocusSession, refreshState, updateCustomProfile, completeQuest, revertQuest } = useSystemState();
   const [selectedPhase, setSelectedPhase] = React.useState<OperationalPhase>('ALL');
+  const [profileModalVisible, setProfileModalVisible] = React.useState(false);
+
+  // Operational Phases Customization State
+  const [phases, setPhases] = React.useState<PhaseItem[]>(DEFAULT_PHASES);
+  const [managePhasesModalVisible, setManagePhasesModalVisible] = React.useState(false);
+  const [newPhaseName, setNewPhaseName] = React.useState('');
+  const [editingPhaseId, setEditingPhaseId] = React.useState<string | null>(null);
+  const [editPhaseName, setEditPhaseName] = React.useState('');
+
+  const handleAddPhase = () => {
+    if (!newPhaseName.trim()) {
+      Alert.alert('NAME REQUIRED', 'Please enter a name for the new operational phase.');
+      return;
+    }
+    SystemHaptics.questComplete();
+    const phaseId = `CUSTOM_PHASE_${Date.now()}`;
+    const newPhase: PhaseItem = {
+      id: phaseId,
+      label: newPhaseName.trim().toUpperCase(),
+      isDefault: false,
+    };
+    setPhases((prev) => [...prev, newPhase]);
+    setNewPhaseName('');
+    Alert.alert('PHASE ESTABLISHED', `Operational phase "${newPhase.label}" added to mission pipeline.`);
+  };
+
+  const handleSaveRenamePhase = (id: string) => {
+    if (!editPhaseName.trim()) return;
+    SystemHaptics.tap();
+    setPhases((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, label: editPhaseName.trim().toUpperCase() } : p))
+    );
+    setEditingPhaseId(null);
+    setEditPhaseName('');
+  };
+
+  const handleDeletePhase = (id: string) => {
+    SystemHaptics.tap();
+    setPhases((prev) => prev.filter((p) => p.id !== id));
+    if (selectedPhase === id) {
+      setSelectedPhase('ALL');
+    }
+  };
 
   if (!state) {
     return (
@@ -83,7 +152,13 @@ export default function HomeScreen() {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: Math.max(insets.top, 8),
+            paddingBottom: Math.max(insets.bottom, 24) + 80,
+          },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {/* Top Holographic HUD Header */}
@@ -93,6 +168,8 @@ export default function HomeScreen() {
           level={levelProgress.level}
           streakDays={profile.currentStreakDays}
           directiveMode={diagnostics.loadAnalysis.directiveMode}
+          avatarUri={profile.avatarUri || 'sung_jinwoo_hero'}
+          themeAura={profile.themeAura || '#42BFFF'}
         />
 
         {/* Hunter License Identity Credential Card */}
@@ -102,12 +179,18 @@ export default function HomeScreen() {
             designation={profile.activeTitle.toUpperCase()}
             rank={hunterRankTier}
             level={levelProgress.level}
-            guildName="AHJIN GUILD"
+            guildName={profile.guildName || 'AHJIN GUILD'}
+            avatarUri={profile.avatarUri || 'sung_jinwoo_hero'}
+            themeAura={profile.themeAura || '#42BFFF'}
             licenseId={`HL-7092-LV${levelProgress.level}`}
             verificationHash="0x9F42A1...C884"
             onPress={() => {
               SystemHaptics.tap();
-              router.push('/player');
+              setProfileModalVisible(true);
+            }}
+            onEditPress={() => {
+              SystemHaptics.tap();
+              setProfileModalVisible(true);
             }}
           />
         </View>
@@ -259,17 +342,18 @@ export default function HomeScreen() {
 
         {/* Phase Navigation Filter Pills */}
         <View style={styles.phaseNavContainer}>
-          <Text style={styles.phaseNavTitle}>OPERATIONAL PHASES // MISSION PIPELINE</Text>
+          <View style={styles.phaseNavHeaderRow}>
+            <Text style={styles.phaseNavTitle}>OPERATIONAL PHASES // MISSION PIPELINE</Text>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              style={styles.managePhasesBtn}
+              onPress={() => setManagePhasesModalVisible(true)}
+            >
+              <Text style={styles.managePhasesBtnText}>[ ✎ MANAGE PHASES ]</Text>
+            </TouchableOpacity>
+          </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.phaseNavRow}>
-            {(
-              [
-                { id: 'ALL', label: 'ALL PHASES' },
-                { id: 'MISSION', label: 'PHASE I: MISSION' },
-                { id: 'DEEP_WORK', label: 'PHASE II: DEEP WORK' },
-                { id: 'TELEMETRY', label: 'PHASE III: TELEMETRY' },
-                { id: 'VAULTS', label: 'PHASE IV: VAULTS' },
-              ] as Array<{ id: OperationalPhase; label: string }>
-            ).map((p) => {
+            {phases.map((p) => {
               const isActive = selectedPhase === p.id;
               return (
                 <TouchableOpacity
@@ -324,19 +408,44 @@ export default function HomeScreen() {
                 {briefing.highPriorityQuests.length > 0 && (
                   <View style={styles.priorityBox}>
                     <Text style={styles.priorityHeader}>CORE PRIORITIES TODAY:</Text>
-                    {briefing.highPriorityQuests.map((q) => (
-                      <View key={q.id} style={styles.priorityItemRow}>
-                        <Text style={styles.priorityBullet}>▶</Text>
-                        <Text style={styles.priorityItemText}>{q.title}</Text>
-                        <ShimmerBadge
-                          label={`+${q.calculatedXp} XP`}
-                          size="sm"
-                          variant="solid"
-                          color={SYSTEM_COLORS.accentPrimary}
-                          showRankIcon={false}
-                        />
-                      </View>
-                    ))}
+                    {briefing.highPriorityQuests.map((q) => {
+                      const isCompleted = Boolean(state.quests.find((item) => item.id === q.id)?.completedAt);
+                      return (
+                        <View key={q.id} style={styles.priorityItemRow}>
+                          <TouchableOpacity
+                            style={[styles.directiveCheckOrb, isCompleted && styles.directiveCheckOrbDone]}
+                            onPress={async () => {
+                              if (isCompleted) {
+                                SystemHaptics.tap();
+                                await revertQuest(q.id);
+                              } else {
+                                SystemHaptics.questComplete();
+                                await completeQuest(q.id);
+                              }
+                            }}
+                            activeOpacity={0.7}
+                          >
+                            <Text style={styles.directiveCheckmark}>{isCompleted ? '✓' : ''}</Text>
+                          </TouchableOpacity>
+                          <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+                            <Text
+                              numberOfLines={1}
+                              ellipsizeMode="tail"
+                              style={[styles.priorityItemText, isCompleted && styles.priorityItemTextDone]}
+                            >
+                              {q.title}
+                            </Text>
+                          </View>
+                          <ShimmerBadge
+                            label={isCompleted ? '✓ CLAIMED' : `+${q.calculatedXp} XP`}
+                            size="sm"
+                            variant="solid"
+                            color={isCompleted ? SYSTEM_COLORS.success : SYSTEM_COLORS.accentPrimary}
+                            showRankIcon={false}
+                          />
+                        </View>
+                      );
+                    })}
                   </View>
                 )}
 
@@ -381,7 +490,7 @@ export default function HomeScreen() {
             {/* Experience & Level Threshold with Animated Progress */}
             <HologramCard
               title="EXPERIENCE & LEVEL THRESHOLD"
-              subtitle="Formula: NextLevelXP = 500 + 100 × (Level - 1)"
+              subtitle="SYSTEM CALIBRATION // CONTINUOUS LINEAR PROGRESSION"
               badgeText={`${levelProgress.lifetimeXp} TOTAL XP`}
             >
               <AnimatedProgressBar
@@ -404,7 +513,7 @@ export default function HomeScreen() {
             {/* Banister Impulse Model with Segmented Cybernetic Gauges */}
             <HologramCard
               title="BANISTER FITNESS–FATIGUE IMPULSE MODEL"
-              subtitle="p(t) = p0 + k1·g(t) - k2·h(t) (τ1=42d Fitness, τ2=7d Fatigue)"
+              subtitle="SYSTEM NET FITNESS & FATIGUE RECOVERY INDEX"
               badgeText={banisterSnapshot.adaptationState.replace(/_/g, ' ')}
               accentColor={SYSTEM_COLORS.accentSecondary}
             >
@@ -607,6 +716,106 @@ export default function HomeScreen() {
           </View>
         )}
       </ScrollView>
+
+      {/* Hunter Identity & Avatar Customization Modal */}
+      <EditHunterProfileModal
+        visible={profileModalVisible}
+        initialName={profile.displayName || 'KAIRO'}
+        initialTitle={profile.activeTitle || 'SYSTEM AWAKENED HUNTER'}
+        initialGuild={profile.guildName || 'AHJIN GUILD'}
+        initialAvatarUri={profile.avatarUri || 'sung_jinwoo_hero'}
+        initialThemeAura={profile.themeAura || '#42BFFF'}
+        currentLevel={levelProgress.level}
+        currentRank={hunterRankTier}
+        onSave={(updated) => {
+          updateCustomProfile(updated);
+        }}
+        onClose={() => setProfileModalVisible(false)}
+      />
+
+      {/* Manage Operational Phases Modal */}
+      <Modal
+        visible={managePhasesModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setManagePhasesModalVisible(false)}
+      >
+        <View style={styles.phaseModalBackdrop}>
+          <View style={styles.phaseModalCard}>
+            <View style={styles.phaseModalHeader}>
+              <Text style={styles.phaseModalTitle}>// MANAGE MISSION PHASES</Text>
+              <TouchableOpacity onPress={() => setManagePhasesModalVisible(false)}>
+                <Text style={styles.phaseModalCloseText}>✕ CLOSE</Text>
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.phaseModalSub}>
+              Customize, rename, or establish new operational phases for your daily mission pipeline.
+            </Text>
+
+            {/* List of existing phases */}
+            <ScrollView style={{ maxHeight: 220, marginBottom: 12 }}>
+              {phases.map((p) => (
+                <View key={p.id} style={styles.phaseItemRow}>
+                  {editingPhaseId === p.id ? (
+                    <View style={styles.phaseRenameRow}>
+                      <TextInput
+                        style={styles.phaseRenameInput}
+                        value={editPhaseName}
+                        onChangeText={setEditPhaseName}
+                        autoFocus
+                      />
+                      <TouchableOpacity
+                        style={styles.phaseSaveRenameBtn}
+                        onPress={() => handleSaveRenamePhase(p.id)}
+                      >
+                        <Text style={styles.phaseSaveRenameText}>SAVE</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    <>
+                      <Text style={styles.phaseItemLabel}>{p.label}</Text>
+                      <View style={styles.phaseItemActions}>
+                        <TouchableOpacity
+                          style={styles.phaseActionBtn}
+                          onPress={() => {
+                            setEditingPhaseId(p.id);
+                            setEditPhaseName(p.label);
+                          }}
+                        >
+                          <Text style={styles.phaseActionText}>✎</Text>
+                        </TouchableOpacity>
+                        {!p.isDefault && (
+                          <TouchableOpacity
+                            style={[styles.phaseActionBtn, { borderColor: '#EF4444' }]}
+                            onPress={() => handleDeletePhase(p.id)}
+                          >
+                            <Text style={[styles.phaseActionText, { color: '#EF4444' }]}>✕</Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    </>
+                  )}
+                </View>
+              ))}
+            </ScrollView>
+
+            {/* Add new phase */}
+            <Text style={styles.newPhaseInputLabel}>CREATE NEW OPERATIONAL PHASE</Text>
+            <View style={styles.newPhaseRow}>
+              <TextInput
+                style={styles.newPhaseInput}
+                value={newPhaseName}
+                onChangeText={setNewPhaseName}
+                placeholder="e.g. PHASE V: NIGHT REVISION"
+                placeholderTextColor="#64748B"
+              />
+              <TouchableOpacity style={styles.addPhaseSubmitBtn} onPress={handleAddPhase}>
+                <Text style={styles.addPhaseSubmitText}>+ ADD</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </CyberneticGridBackground>
   );
 }
@@ -717,12 +926,32 @@ const styles = StyleSheet.create({
   phaseNavContainer: {
     marginBottom: SYSTEM_SPACING.lg,
   },
+  phaseNavHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  managePhasesBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: SYSTEM_RADII.xs,
+    borderWidth: 1,
+    borderColor: 'rgba(66, 191, 255, 0.4)',
+    backgroundColor: 'rgba(66, 191, 255, 0.08)',
+  },
+  managePhasesBtnText: {
+    color: SYSTEM_COLORS.accentPrimary,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    fontSize: 9,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+  },
   phaseNavTitle: {
     color: SYSTEM_COLORS.textSecondary,
     fontSize: 10,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     letterSpacing: 1.2,
-    marginBottom: 6,
   },
   phaseNavRow: {
     flexDirection: 'row',
@@ -833,6 +1062,165 @@ const styles = StyleSheet.create({
     color: SYSTEM_COLORS.textMain,
     fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
     lineHeight: 16,
+  },
+  priorityItemTextDone: {
+    color: SYSTEM_COLORS.textMuted,
+    textDecorationLine: 'line-through',
+  },
+  directiveCheckOrb: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    borderColor: SYSTEM_COLORS.accentPrimary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(66, 191, 255, 0.1)',
+  },
+  directiveCheckOrbDone: {
+    borderColor: SYSTEM_COLORS.success,
+    backgroundColor: SYSTEM_COLORS.success,
+  },
+  directiveCheckmark: {
+    color: '#070B14',
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  phaseModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(7, 11, 20, 0.85)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: SYSTEM_SPACING.lg,
+  },
+  phaseModalCard: {
+    width: '100%',
+    backgroundColor: SYSTEM_COLORS.backgroundSecondary,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.accentPrimary,
+    borderRadius: SYSTEM_RADII.md,
+    padding: SYSTEM_SPACING.lg,
+  },
+  phaseModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  phaseModalTitle: {
+    color: SYSTEM_COLORS.accentPrimary,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    fontSize: 13,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    letterSpacing: 1,
+  },
+  phaseModalCloseText: {
+    color: SYSTEM_COLORS.textMuted,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    fontSize: 11,
+  },
+  phaseModalSub: {
+    color: SYSTEM_COLORS.textSecondary,
+    fontSize: 11,
+    lineHeight: 16,
+    marginBottom: SYSTEM_SPACING.md,
+  },
+  phaseItemRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  phaseItemLabel: {
+    color: SYSTEM_COLORS.textMain,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    fontSize: 11,
+    fontWeight: '700',
+    flex: 1,
+  },
+  phaseItemActions: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  phaseActionBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(66, 191, 255, 0.4)',
+    backgroundColor: 'rgba(66, 191, 255, 0.1)',
+  },
+  phaseActionText: {
+    color: SYSTEM_COLORS.accentPrimary,
+    fontSize: 10,
+    fontWeight: 'bold',
+  },
+  phaseRenameRow: {
+    flexDirection: 'row',
+    flex: 1,
+    gap: 6,
+  },
+  phaseRenameInput: {
+    flex: 1,
+    backgroundColor: SYSTEM_COLORS.backgroundPrimary,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.accentPrimary,
+    borderRadius: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    color: SYSTEM_COLORS.textMain,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    fontSize: 11,
+  },
+  phaseSaveRenameBtn: {
+    backgroundColor: SYSTEM_COLORS.accentPrimary,
+    borderRadius: 4,
+    paddingHorizontal: 10,
+    justifyContent: 'center',
+  },
+  phaseSaveRenameText: {
+    color: SYSTEM_COLORS.backgroundPrimary,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    fontSize: 10,
+    fontWeight: 'bold',
+  },
+  newPhaseInputLabel: {
+    color: SYSTEM_COLORS.textMuted,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    fontSize: 10,
+    fontWeight: '700',
+    marginBottom: 6,
+    marginTop: 8,
+  },
+  newPhaseRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  newPhaseInput: {
+    flex: 1,
+    backgroundColor: SYSTEM_COLORS.backgroundPrimary,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderSubtle,
+    borderRadius: SYSTEM_RADII.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    color: SYSTEM_COLORS.textMain,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    fontSize: 11,
+  },
+  addPhaseSubmitBtn: {
+    backgroundColor: SYSTEM_COLORS.accentPrimary,
+    borderRadius: SYSTEM_RADII.sm,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+  },
+  addPhaseSubmitText: {
+    color: SYSTEM_COLORS.backgroundPrimary,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    fontSize: 11,
+    fontWeight: 'bold',
   },
   bossAlertBox: {
     marginTop: SYSTEM_SPACING.sm,

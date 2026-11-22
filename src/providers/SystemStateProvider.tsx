@@ -38,6 +38,10 @@ import {
   type SkillEntropyReport,
 } from '../services/systems-thinking-engine/index.ts';
 import { generateDailySystemBriefing, type DailyBriefingReport } from '../services/notification-manager/index.ts';
+import {
+  type HunterAwakeningInput,
+  type HunterAwakeningResult,
+} from '../services/assessment-engine/awakeningCalibration.ts';
 import { AnimatedLevelUpOverlay } from '../components/AnimatedLevelUpOverlay.tsx';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../theme/tokens.ts';
 import type {
@@ -136,10 +140,12 @@ export interface SystemContextValue {
     newLevel: number;
     leveledUp: boolean;
   };
+  revertQuest: (questId: string) => void;
   createQuest: (params: CreateQuestParams) => void;
   updateQuest: (params: UpdateQuestParams) => void;
   deleteQuest: (questId: string) => void;
   updateBaseline: (params: Parameters<PlayerRepository['updateBaseline']>[0]) => void;
+  calibrateAwakening: (input: HunterAwakeningInput) => { profile: PlayerProfile; awakeningResult: HunterAwakeningResult };
   recordWeeklyAssessment: (input: Parameters<PlayerRepository['recordWeeklyAssessment']>[0]) => void;
   recordFocusSession: (params: Parameters<DungeonFocusRepository['recordFocusSession']>[0]) => {
     sessionId: string;
@@ -151,6 +157,7 @@ export interface SystemContextValue {
     unlockedTitle: string | null;
   };
   allocateSkillXp: (nodeId: string, deltaXp: number) => { newlyUnlockedNodeIds: string[] };
+  practiceSkillRevision: (nodeId: string) => { updatedNode: SkillNodeRecord; awardedXp: number; revisionCycle: number };
   logPlannedRestDay: (notes?: string, sleepHours?: number, energyRating?: number) => {
     streakPreserved: number;
     vitalityXpBonus: number;
@@ -158,10 +165,14 @@ export interface SystemContextValue {
   importPhoto: (input: ImportPhotoInput) => PhotoAssetRecord;
   // Solo Leveling Expansion Actions
   allocateStatPoint: (attribute: 'STR' | 'AGI' | 'PER' | 'VIT' | 'INT', points?: number) => void;
+  revertStatPoint: (attribute: 'STR' | 'AGI' | 'PER' | 'VIT' | 'INT', points?: number) => void;
+  resetStatPoints: () => void;
   extractShadow: (params: Parameters<SoloLevelingRepository['extractShadowSoldier']>[0]) => ShadowSoldierRecord;
   toggleShadowFavorite: (shadowId: string) => void;
   toggleEquipItem: (itemId: string) => void;
   useConsumableItem: (itemId: string) => { success: boolean; effect: string };
+  buyPenaltyImmunityCard: () => { success: boolean; balanceRemaining: number };
+  usePenaltyImmunityCard: () => { success: boolean; penaltyDeactivated: boolean };
   incrementWorkout: (metric: 'pushups' | 'situps' | 'squats' | 'running', amount: number) => void;
   completeDailyWorkout: () => { awardedXp: number };
   customizeWorkoutTargets: (targets: { pushupsTarget?: number; situpsTarget?: number; squatsTarget?: number; runningTargetKm?: number }) => void;
@@ -189,6 +200,13 @@ export interface SystemContextValue {
   awardTokens: (tokenType: 'focus' | 'learning' | 'endurance', amount?: number) => PlayerMasterAttributes;
   addCompanionAffinity: (code: string, points: number) => CompanionRecord;
   createCustomCraftingRecipe: (input: Parameters<RegressionCodexRepository['createCustomCraftingRecipe']>[0]) => CraftingRecipe;
+  updateCustomProfile: (params: {
+    displayName?: string;
+    activeTitle?: string;
+    guildName?: string;
+    avatarUri?: string;
+    themeAura?: string;
+  }) => PlayerProfile;
 }
 
 export const SystemStateContext = React.createContext<SystemContextValue>({
@@ -209,21 +227,28 @@ export const SystemStateContext = React.createContext<SystemContextValue>({
   levelUpInfo: { visible: false, prevLevel: 1, nextLevel: 2 },
   dismissLevelUp: () => {},
   completeQuest: () => ({ awardedXp: 0, newLifetimeXp: 0, previousLevel: 1, newLevel: 1, leveledUp: false }),
+  revertQuest: () => {},
   createQuest: () => {},
   updateQuest: () => {},
   deleteQuest: () => {},
   updateBaseline: () => {},
+  calibrateAwakening: () => ({ profile: {} as PlayerProfile, awakeningResult: {} as HunterAwakeningResult }),
   recordWeeklyAssessment: () => {},
   recordFocusSession: () => ({ sessionId: '', xpAwarded: 0 }),
   completeBossStage: () => ({ xpAwarded: 0, bossDefeated: false, unlockedTitle: null }),
   allocateSkillXp: () => ({ newlyUnlockedNodeIds: [] }),
+  practiceSkillRevision: () => ({ updatedNode: {} as SkillNodeRecord, awardedXp: 0, revisionCycle: 1 }),
   logPlannedRestDay: () => ({ streakPreserved: 0, vitalityXpBonus: 0 }),
   importPhoto: () => ({} as PhotoAssetRecord),
   allocateStatPoint: () => {},
+  revertStatPoint: () => {},
+  resetStatPoints: () => {},
   extractShadow: () => ({} as ShadowSoldierRecord),
   toggleShadowFavorite: () => {},
   toggleEquipItem: () => {},
   useConsumableItem: () => ({ success: false, effect: '' }),
+  buyPenaltyImmunityCard: () => ({ success: false, balanceRemaining: 0 }),
+  usePenaltyImmunityCard: () => ({ success: false, penaltyDeactivated: false }),
   incrementWorkout: () => {},
   completeDailyWorkout: () => ({ awardedXp: 0 }),
   customizeWorkoutTargets: () => {},
@@ -250,6 +275,7 @@ export const SystemStateContext = React.createContext<SystemContextValue>({
   awardTokens: () => ({} as PlayerMasterAttributes),
   addCompanionAffinity: () => ({} as CompanionRecord),
   createCustomCraftingRecipe: () => ({} as CraftingRecipe),
+  updateCustomProfile: () => ({} as PlayerProfile),
 });
 
 export function useSystemState(): SystemContextValue {
@@ -515,6 +541,17 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
     [questRepo, soloLevelingRepo, refreshState]
   );
 
+  // Action: Revert Accidental Quest Completion
+  const revertQuest = React.useCallback(
+    (questId: string) => {
+      if (!questRepo) throw new Error('QuestRepository not initialized');
+      questRepo.revertQuestCompletion(questId);
+      SystemHaptics.tap();
+      refreshState();
+    },
+    [questRepo, refreshState]
+  );
+
   // Action: Create Quest
   const createQuest = React.useCallback(
     (params: CreateQuestParams) => {
@@ -555,6 +592,18 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
       playerRepo.updateBaseline(params);
       SystemHaptics.tap();
       refreshState();
+    },
+    [playerRepo, refreshState]
+  );
+
+  // Action: Calibrate Hunter Awakening
+  const calibrateAwakening = React.useCallback(
+    (input: HunterAwakeningInput) => {
+      if (!playerRepo) throw new Error('PlayerRepository not initialized');
+      const res = playerRepo.calibrateAwakening(input);
+      SystemHaptics.levelUp();
+      refreshState();
+      return res;
     },
     [playerRepo, refreshState]
   );
@@ -647,6 +696,18 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
     [skillRepo, refreshState]
   );
 
+  // Action: Practice Mastered Skill Revision (Diminishing Returns)
+  const practiceSkillRevision = React.useCallback(
+    (nodeId: string) => {
+      if (!skillRepo) throw new Error('SkillRepository not initialized');
+      const res = skillRepo.practiceRevision(nodeId);
+      SystemHaptics.questComplete();
+      refreshState();
+      return res;
+    },
+    [skillRepo, refreshState]
+  );
+
   // Action: Log Planned Rest Day
   const logPlannedRestDay = React.useCallback(
     (notes: string = 'Planned Recovery & Regeneration Protocol', sleepHours: number = 8, energyRating: number = 8) => {
@@ -681,6 +742,25 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
     },
     [soloLevelingRepo, refreshState]
   );
+
+  // Action: Revert Stat Point (Down to Baseline 10)
+  const revertStatPoint = React.useCallback(
+    (attribute: 'STR' | 'AGI' | 'PER' | 'VIT' | 'INT', points: number = 1) => {
+      if (!soloLevelingRepo) throw new Error('SoloLevelingRepository not initialized');
+      soloLevelingRepo.revertAttributePoint(attribute, points);
+      SystemHaptics.tap();
+      refreshState();
+    },
+    [soloLevelingRepo, refreshState]
+  );
+
+  // Action: Reset All Stat Points (Stat Re-Spec)
+  const resetStatPoints = React.useCallback(() => {
+    if (!soloLevelingRepo) throw new Error('SoloLevelingRepository not initialized');
+    soloLevelingRepo.resetAllAttributePoints();
+    SystemHaptics.levelUp();
+    refreshState();
+  }, [soloLevelingRepo, refreshState]);
 
   // Action: Extract Shadow
   const extractShadow = React.useCallback(
@@ -771,6 +851,29 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
     },
     [soloLevelingRepo, refreshState]
   );
+
+  // Action: Buy Penalty Immunity Card from Store
+  const buyPenaltyImmunityCard = React.useCallback(() => {
+    if (!soloLevelingRepo) throw new Error('SoloLevelingRepository not initialized');
+    const res = soloLevelingRepo.buyPenaltyImmunityCard(50);
+    SystemHaptics.levelUp();
+    refreshState();
+    return res;
+  }, [soloLevelingRepo, refreshState]);
+
+  // Action: Use Penalty Immunity Card to lift Penalty Zone
+  const usePenaltyImmunityCard = React.useCallback(() => {
+    if (!soloLevelingRepo) throw new Error('SoloLevelingRepository not initialized');
+    const items = soloLevelingRepo.listInventoryItems();
+    const penaltyCard = items.find((i) => i.itemCode === 'penalty_immunity_card' && i.quantity > 0);
+    if (!penaltyCard) {
+      throw new Error('No Penalty Zone Exemption Card available in inventory.');
+    }
+    soloLevelingRepo.useConsumableItem(penaltyCard.id);
+    SystemHaptics.questComplete();
+    refreshState();
+    return { success: true, penaltyDeactivated: true };
+  }, [soloLevelingRepo, refreshState]);
 
   // Action: Equip Hunter Title
   const equipHunterTitle = React.useCallback(
@@ -1038,6 +1141,24 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
     [regressionRepo, refreshState]
   );
 
+  // Action: Update Custom Profile (Name, Title, Guild, Avatar, Aura)
+  const updateCustomProfile = React.useCallback(
+    (params: {
+      displayName?: string;
+      activeTitle?: string;
+      guildName?: string;
+      avatarUri?: string;
+      themeAura?: string;
+    }) => {
+      if (!playerRepo) throw new Error('Player repository not initialized');
+      const updated = playerRepo.updateCustomProfile(params);
+      SystemHaptics.levelUp();
+      refreshState();
+      return updated;
+    },
+    [playerRepo, refreshState]
+  );
+
   const contextValue: SystemContextValue = {
     state,
     isLoading,
@@ -1056,21 +1177,28 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
     levelUpInfo,
     dismissLevelUp,
     completeQuest,
+    revertQuest,
     createQuest,
     updateQuest,
     deleteQuest,
     updateBaseline,
+    calibrateAwakening,
     recordWeeklyAssessment,
     recordFocusSession,
     completeBossStage,
     allocateSkillXp,
+    practiceSkillRevision,
     logPlannedRestDay,
     importPhoto,
     allocateStatPoint,
+    revertStatPoint,
+    resetStatPoints,
     extractShadow,
     toggleShadowFavorite,
     toggleEquipItem,
     useConsumableItem,
+    buyPenaltyImmunityCard,
+    usePenaltyImmunityCard,
     incrementWorkout,
     completeDailyWorkout,
     customizeWorkoutTargets,
@@ -1097,6 +1225,7 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
     awardTokens,
     addCompanionAffinity,
     createCustomCraftingRecipe,
+    updateCustomProfile,
   };
 
   if (isLoading) {

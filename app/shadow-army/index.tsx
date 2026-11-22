@@ -11,6 +11,7 @@ import {
   Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../../src/theme/tokens.ts';
 import {
   CyberneticGridBackground,
@@ -97,6 +98,7 @@ const EXPEDITIONS: ShadowExpedition[] = [
 
 export default function ShadowArmyScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { state, extractShadow, toggleShadowFavorite, recordFocusSession } = useSystemState();
 
   const [extractMode, setExtractMode] = React.useState(false);
@@ -282,11 +284,14 @@ export default function ShadowArmyScreen() {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: Math.max(insets.bottom, 24) + 80 },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {/* Top Navigation */}
-        <View style={styles.navRow}>
+        <View style={[styles.navRow, { paddingTop: Math.max(insets.top, 16) }]}>
           <TouchableOpacity
             style={styles.backBtn}
             onPress={() => {
@@ -460,8 +465,8 @@ export default function ShadowArmyScreen() {
                         />
                       </View>
                       <View style={styles.soldierIdentity}>
-                        <Text style={styles.soldierName}>{s.name}</Text>
-                        <Text style={styles.soldierAlias}>[{s.koreanName}]</Text>
+                        <Text numberOfLines={1} ellipsizeMode="tail" style={styles.soldierName}>{s.name}</Text>
+                        <Text numberOfLines={1} ellipsizeMode="tail" style={styles.soldierAlias}>[{s.koreanName}]</Text>
                       </View>
                     </View>
                     <TouchableOpacity
@@ -500,9 +505,9 @@ export default function ShadowArmyScreen() {
         {/* Autonomous Shadow Expeditions Matrix */}
         <View style={styles.expeditionsContainer}>
           <View style={styles.expeditionsHeaderRow}>
-            <View>
+            <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
               <Text style={styles.systemTagSmall}>[ AUTONOMOUS CORPS // PASSIVE INTEL ]</Text>
-              <Text style={styles.expeditionsTitle}>AUTONOMOUS SHADOW EXPEDITIONS</Text>
+              <Text numberOfLines={1} ellipsizeMode="tail" style={styles.expeditionsTitle}>AUTONOMOUS SHADOW EXPEDITIONS</Text>
             </View>
             <ShimmerBadge rank="MONARCH" text="MONARCH PATROL" color="#A78BFA" size="sm" variant="holo" />
           </View>
@@ -887,6 +892,8 @@ const styles = StyleSheet.create({
   },
   soldierIdentity: {
     flex: 1,
+    minWidth: 0,
+    marginRight: 8,
   },
   soldierName: {
     color: SYSTEM_COLORS.textMain,

@@ -14,6 +14,10 @@ export class DungeonFocusRepository {
     this.driver = driver;
   }
 
+  public listBossBattles(): Array<BossBattleRecord & { battleType: string; stages: BossStageRecord[] }> {
+    return this.listBossesAndDungeons();
+  }
+
   public listBossesAndDungeons(): Array<BossBattleRecord & { battleType: string; stages: BossStageRecord[] }> {
     const bosses = this.driver.getAll<any>('SELECT * FROM boss_battles ORDER BY created_at ASC');
     return bosses.map((b) => {
@@ -241,5 +245,52 @@ export class DungeonFocusRepository {
         vitalityXpBonus: 0,
       };
     });
+  }
+
+  /**
+   * Spawns a custom project dungeon gate with user-defined rank, boss, and stages.
+   */
+  public createCustomDungeonGate(params: {
+    title: string;
+    archetype: string;
+    description: string;
+    rewardTitle: string;
+    stages: Array<{ title: string; completionCriteria: string; xpReward: number }>;
+  }): string {
+    const bossId = `boss-custom-${Date.now()}`;
+    const now = new Date().toISOString();
+    const totalXp = params.stages.reduce((acc, s) => acc + s.xpReward, 0);
+
+    this.driver.transaction(() => {
+      this.driver.run(
+        `INSERT INTO boss_battles (
+          id, title, archetype, description, battle_type, difficulty,
+          total_stages, completed_stages, status, reward_title, base_xp, created_at
+        ) VALUES (?, ?, ?, ?, 'dungeon', 'Boss', ?, 0, 'active', ?, ?, ?)`,
+        [
+          bossId,
+          params.title,
+          params.archetype,
+          params.description,
+          params.stages.length,
+          params.rewardTitle,
+          totalXp,
+          now,
+        ]
+      );
+
+      params.stages.forEach((st, idx) => {
+        const stageId = `stage-${bossId}-${idx + 1}`;
+        this.driver.run(
+          `INSERT INTO boss_stages (
+            id, boss_id, stage_order, title, completion_criteria, xp_reward,
+            progress, target_progress, is_completed
+          ) VALUES (?, ?, ?, ?, ?, ?, 0, 1, 0)`,
+          [stageId, bossId, idx + 1, st.title, st.completionCriteria, st.xpReward]
+        );
+      });
+    });
+
+    return bossId;
   }
 }

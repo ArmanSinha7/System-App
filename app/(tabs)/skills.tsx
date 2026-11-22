@@ -18,6 +18,7 @@ import {
   SYSTEM_TYPOGRAPHY,
 } from '../../src/theme/tokens.ts';
 import { useSystemState } from '../../src/hooks/useSystemState.ts';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AttributeCode } from '../../src/types/domain.ts';
 import {
   CyberneticGridBackground,
@@ -46,7 +47,8 @@ const BRANCH_CONFIG: Record<AttributeCode, BranchMeta> = {
 };
 
 export default function SkillsScreen() {
-  const { state, allocateSkillXp, skillRepo, refreshState } = useSystemState();
+  const insets = useSafeAreaInsets();
+  const { state, allocateSkillXp, practiceSkillRevision, skillRepo, refreshState } = useSystemState();
   const [selectedBranch, setSelectedBranch] = React.useState<AttributeCode>('INT');
 
   // Custom node modal state
@@ -88,6 +90,19 @@ export default function SkillsScreen() {
           `Allocated +50 XP to "${nodeName}". Downstream skill nodes unlocked!`
         );
       }
+    } catch (err: any) {
+      Alert.alert('SYSTEM NOTICE', err.message);
+    }
+  };
+
+  const handlePracticeRevision = (nodeId: string, nodeName: string) => {
+    try {
+      SystemHaptics.questComplete();
+      const res = practiceSkillRevision(nodeId);
+      Alert.alert(
+        'REVISION CYCLE COMPLETED',
+        `[✓] Completed Revision Cycle #${res.revisionCycle} for "${nodeName}".\nAwarded: +${res.awardedXp} XP.\nDeliberate revision reinforces neural plasticity and stat retention.`
+      );
     } catch (err: any) {
       Alert.alert('SYSTEM NOTICE', err.message);
     }
@@ -136,8 +151,8 @@ export default function SkillsScreen() {
       />
 
       <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.content}
+        style={[styles.scrollView, { paddingTop: Math.max(insets.top, 12) }]}
+        contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 84 }]}
         showsVerticalScrollIndicator={false}
       >
         {/* Mentor Motivation Quote Banner */}
@@ -398,10 +413,25 @@ export default function SkillsScreen() {
                         </View>
                       </TouchableOpacity>
                     ) : isMastered ? (
-                      <View style={styles.masteredStatusBox}>
-                        <Text style={styles.masteredStatusText}>
-                          ✓ NEURAL CIRCUIT COMPLETED // 100% MASTERY
-                        </Text>
+                      <View style={styles.masteredRevisionContainer}>
+                        <View style={styles.masteredStatusBox}>
+                          <Text style={styles.masteredStatusText}>
+                            ✓ MASTERED (CYCLE #{(node.revisionCount ?? 0)})
+                          </Text>
+                          <Text style={styles.statBonusTag}>
+                            +1 {selectedBranch} ATTRIBUTE BOOST PERMANENTLY UNLOCKED
+                          </Text>
+                        </View>
+                        <TouchableOpacity
+                          activeOpacity={0.75}
+                          style={styles.revisionPracticeBtn}
+                          onPress={() => handlePracticeRevision(node.id, node.name)}
+                        >
+                          <Text style={styles.revisionBtnIcon}>↺</Text>
+                          <Text style={styles.revisionBtnText}>
+                            PRACTICE REVISION #{ (node.revisionCount ?? 0) + 1 } ({(node.revisionCount ?? 0) === 0 ? '50%' : '25%'} XP RETURN)
+                          </Text>
+                        </TouchableOpacity>
                       </View>
                     ) : null}
                   </View>
@@ -640,9 +670,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     borderRadius: SYSTEM_RADII.sm,
-    paddingVertical: 7,
-    marginHorizontal: 2,
+    paddingVertical: 9,
+    minHeight: 46,
+    marginHorizontal: 3,
     alignItems: 'center',
+    justifyContent: 'center',
     position: 'relative',
     overflow: 'hidden',
   },
@@ -1013,5 +1045,38 @@ const styles = StyleSheet.create({
     fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     letterSpacing: 1,
+  },
+  masteredRevisionContainer: {
+    marginTop: 10,
+    gap: 8,
+  },
+  statBonusTag: {
+    color: SYSTEM_COLORS.success,
+    fontSize: 10,
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    marginTop: 2,
+    fontWeight: '700',
+  },
+  revisionPracticeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(52, 211, 153, 0.15)',
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.success,
+    borderRadius: SYSTEM_RADII.sm,
+    paddingVertical: 10,
+    gap: 8,
+  },
+  revisionBtnIcon: {
+    color: SYSTEM_COLORS.success,
+    fontSize: 14,
+    fontWeight: '900',
+  },
+  revisionBtnText: {
+    color: SYSTEM_COLORS.success,
+    fontSize: 11,
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    fontWeight: '700',
   },
 });

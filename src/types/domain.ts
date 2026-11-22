@@ -54,6 +54,9 @@ export interface PlayerProfile {
   continuousRunMinutes: number;
   selfSatisfaction: number; // 1-10
   baselineConfirmed: boolean;
+  avatarUri?: string;
+  guildName?: string;
+  themeAura?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -193,6 +196,7 @@ export interface SkillNodeRecord {
   isCompleted: boolean;
   unlockedAt: string | null;
   completedAt: string | null;
+  revisionCount?: number;
 }
 
 export interface WeeklyAssessmentInput {

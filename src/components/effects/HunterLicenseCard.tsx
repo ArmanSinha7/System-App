@@ -7,6 +7,7 @@ import {
   Animated,
   Easing,
   Pressable,
+  TouchableOpacity,
   Vibration,
   StyleProp,
   ViewStyle,
@@ -19,6 +20,7 @@ import {
   SYSTEM_TYPOGRAPHY,
 } from '../../theme/tokens.ts';
 import { ShimmerBadge, SystemRankTier, RANK_THEMES } from './ShimmerBadge.tsx';
+import { resolveAvatarSource } from '../../constants/avatars.ts';
 
 export interface HunterLicenseCardProps {
   hunterName: string;
@@ -27,9 +29,11 @@ export interface HunterLicenseCardProps {
   level?: number;
   guildName?: string;
   avatarUri?: string;
+  themeAura?: string;
   licenseId?: string;
   verificationHash?: string;
   onPress?: () => void;
+  onEditPress?: () => void;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -46,14 +50,16 @@ export function HunterLicenseCard({
   level = 1,
   guildName = 'AHJIN GUILD',
   avatarUri,
+  themeAura,
   licenseId = 'HL-7092-KR',
   verificationHash = '0x9F42A1...C884',
   onPress,
+  onEditPress,
   style,
 }: HunterLicenseCardProps) {
   const [cardWidth, setCardWidth] = React.useState<number>(340);
   const rankSpec = RANK_THEMES[rank] ?? RANK_THEMES.S;
-  const accentColor = rankSpec.color;
+  const accentColor = themeAura || rankSpec.color;
 
   // Animation refs
   const sheenAnim = React.useRef(new Animated.Value(0)).current;
@@ -222,10 +228,33 @@ export function HunterLicenseCard({
               HUNTERS ASSOCIATION // OFFICIAL LICENSE
             </Text>
           </View>
-          <View style={[styles.clearancePill, { borderColor: accentColor + '60' }]}>
-            <Text style={[styles.clearanceText, { color: accentColor }]}>
-              {rankSpec.title}
-            </Text>
+          <View style={styles.headerRightActions}>
+            {(onEditPress || onPress) && (
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => {
+                  try {
+                    Vibration.vibrate(10);
+                  } catch {}
+                  if (onEditPress) {
+                    onEditPress();
+                  } else {
+                    onPress?.();
+                  }
+                }}
+                style={[
+                  styles.editPill,
+                  { borderColor: accentColor + '90', backgroundColor: accentColor + '20' },
+                ]}
+              >
+                <Text style={[styles.editText, { color: accentColor }]}>[ ✎ EDIT ]</Text>
+              </TouchableOpacity>
+            )}
+            <View style={[styles.clearancePill, { borderColor: accentColor + '60' }]}>
+              <Text style={[styles.clearanceText, { color: accentColor }]}>
+                {rankSpec.title}
+              </Text>
+            </View>
           </View>
         </View>
 
@@ -247,27 +276,18 @@ export function HunterLicenseCard({
 
             {/* Static Halo Border */}
             <View style={[styles.avatarBorder, { borderColor: accentColor }]}>
-              {avatarUri ? (
-                <Image source={{ uri: avatarUri }} style={styles.avatarImage} />
-              ) : (
-                <View
-                  style={[
-                    styles.avatarFallback,
-                    { backgroundColor: accentColor + '20' },
-                  ]}
-                >
-                  <Text style={[styles.avatarInitials, { color: accentColor }]}>
-                    {hunterName ? hunterName.charAt(0).toUpperCase() : 'H'}
-                  </Text>
-                </View>
-              )}
+              <Image
+                source={resolveAvatarSource(avatarUri)}
+                style={styles.avatarImage}
+                resizeMode="cover"
+              />
             </View>
           </View>
 
           {/* Hunter Details Column */}
           <View style={styles.detailsColumn}>
             <View style={styles.nameHeaderRow}>
-              <Text numberOfLines={1} style={styles.hunterName}>
+              <Text numberOfLines={1} ellipsizeMode="tail" style={styles.hunterName}>
                 {hunterName}
               </Text>
               <ShimmerBadge
@@ -463,6 +483,23 @@ const styles = StyleSheet.create({
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     letterSpacing: 0.9,
   },
+  headerRightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  editPill: {
+    borderWidth: 1,
+    borderRadius: SYSTEM_RADII.xs,
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+  },
+  editText: {
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    fontSize: 8.5,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    letterSpacing: 0.6,
+  },
   clearancePill: {
     borderWidth: 1,
     borderRadius: SYSTEM_RADII.xs,
@@ -521,6 +558,7 @@ const styles = StyleSheet.create({
   },
   detailsColumn: {
     flex: 1,
+    minWidth: 0,
     justifyContent: 'center',
   },
   nameHeaderRow: {
@@ -535,10 +573,12 @@ const styles = StyleSheet.create({
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     letterSpacing: 0.5,
     flex: 1,
+    minWidth: 0,
     marginRight: 8,
   },
   shimmerBadge: {
     marginLeft: 'auto',
+    flexShrink: 0,
   },
   designationText: {
     color: SYSTEM_COLORS.textSecondary,

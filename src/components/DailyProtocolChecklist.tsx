@@ -1,5 +1,15 @@
 import * as React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Alert, ImageBackground, Image } from 'react-native';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  Alert,
+  ImageBackground,
+  Image,
+  Modal,
+  TextInput,
+} from 'react-native';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../theme/tokens.ts';
 import { PulsingGlowBorder, ShimmerBadge } from './effects/index.ts';
 import { SystemHaptics } from '../services/haptics/index.ts';
@@ -28,10 +38,20 @@ const EVENING_ITEMS: ProtocolItem[] = [
 export function DailyProtocolChecklist() {
   const [completedIds, setCompletedIds] = React.useState<Set<string>>(new Set());
   const [activeTab, setActiveTab] = React.useState<'AM' | 'PM'>('AM');
+  const [customItems, setCustomItems] = React.useState<ProtocolItem[]>([]);
 
-  const items = activeTab === 'AM' ? MORNING_ITEMS : EVENING_ITEMS;
+  // Add Item Modal State
+  const [modalVisible, setModalVisible] = React.useState(false);
+  const [newTitle, setNewTitle] = React.useState('');
+  const [newHint, setNewHint] = React.useState('');
+  const [newCategory, setNewCategory] = React.useState<'AM' | 'PM'>('AM');
+
+  const defaultItems = activeTab === 'AM' ? MORNING_ITEMS : EVENING_ITEMS;
+  const tabCustomItems = customItems.filter((i) => i.category === activeTab);
+  const items = [...defaultItems, ...tabCustomItems];
+
   const currentCompletedCount = items.filter((i) => completedIds.has(i.id)).length;
-  const isAllComplete = currentCompletedCount === items.length;
+  const isAllComplete = items.length > 0 && currentCompletedCount === items.length;
 
   const toggleItem = (id: string) => {
     SystemHaptics.tap();
@@ -44,6 +64,28 @@ export function DailyProtocolChecklist() {
       }
       return next;
     });
+  };
+
+  const handleAddCustomItem = () => {
+    if (!newTitle.trim()) {
+      Alert.alert('TITLE REQUIRED', 'Please enter a title for this protocol directive.');
+      return;
+    }
+    SystemHaptics.questComplete();
+    const newItem: ProtocolItem = {
+      id: `custom_protocol_${Date.now()}`,
+      label: newTitle.trim(),
+      hint: newHint.trim() || 'Custom user directive',
+      category: newCategory,
+    };
+    setCustomItems((prev) => [...prev, newItem]);
+    setNewTitle('');
+    setNewHint('');
+    setModalVisible(false);
+    Alert.alert(
+      'DIRECTIVE ENROLLED',
+      `[✓] Added "${newItem.label}" to the ${newCategory === 'AM' ? 'Morning Awakening' : 'Evening Shutdown'} Protocol.`
+    );
   };
 
   const handleClaimProtocolXp = () => {
@@ -156,7 +198,76 @@ export function DailyProtocolChecklist() {
           </Text>
         </TouchableOpacity>
       )}
+
+      {/* Add Custom Protocol Directive Button */}
+      <TouchableOpacity
+        activeOpacity={0.8}
+        style={styles.addProtocolBtn}
+        onPress={() => {
+          setNewCategory(activeTab);
+          setModalVisible(true);
+        }}
+      >
+        <Text style={styles.addProtocolBtnText}>+ ADD {activeTab} PROTOCOL DIRECTIVE</Text>
+      </TouchableOpacity>
       </View>
+
+      {/* Modal for adding custom directive */}
+      <Modal visible={modalVisible} transparent animationType="slide" onRequestClose={() => setModalVisible(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>// NEW PROTOCOL DIRECTIVE</Text>
+            <Text style={styles.modalSub}>Inscribe a custom daily standard operating procedure.</Text>
+
+            <Text style={styles.modalInputLabel}>DIRECTIVE TITLE</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={newTitle}
+              onChangeText={setNewTitle}
+              placeholder="e.g. 10m Focused Reading / Mobility"
+              placeholderTextColor="#64748B"
+            />
+
+            <Text style={styles.modalInputLabel}>OPERATIONAL HINT</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={newHint}
+              onChangeText={setNewHint}
+              placeholder="e.g. Pre-work neural alignment"
+              placeholderTextColor="#64748B"
+            />
+
+            <Text style={styles.modalInputLabel}>SCHEDULE PHASE</Text>
+            <View style={styles.categoryPickerRow}>
+              <TouchableOpacity
+                style={[styles.categoryPickerBtn, newCategory === 'AM' && styles.categoryPickerBtnActive]}
+                onPress={() => setNewCategory('AM')}
+              >
+                <Text style={[styles.categoryPickerText, newCategory === 'AM' && styles.categoryPickerTextActive]}>
+                  ☀️ AM (MORNING)
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.categoryPickerBtn, newCategory === 'PM' && styles.categoryPickerBtnActive]}
+                onPress={() => setNewCategory('PM')}
+              >
+                <Text style={[styles.categoryPickerText, newCategory === 'PM' && styles.categoryPickerTextActive]}>
+                  🌙 PM (EVENING)
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.modalActionsRow}>
+              <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setModalVisible(false)}>
+                <Text style={styles.modalCancelText}>CANCEL</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.modalConfirmBtn} onPress={handleAddCustomItem}>
+                <Text style={styles.modalConfirmText}>ENROLL DIRECTIVE</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </PulsingGlowBorder>
   );
 }
@@ -353,5 +464,129 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     letterSpacing: 0.5,
+  },
+  addProtocolBtn: {
+    marginTop: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(66, 191, 255, 0.4)',
+    borderStyle: 'dashed',
+    borderRadius: SYSTEM_RADII.sm,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(66, 191, 255, 0.05)',
+  },
+  addProtocolBtnText: {
+    color: SYSTEM_COLORS.accentPrimary,
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(7, 11, 20, 0.85)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: SYSTEM_SPACING.lg,
+  },
+  modalCard: {
+    width: '100%',
+    backgroundColor: SYSTEM_COLORS.backgroundSecondary,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.accentPrimary,
+    borderRadius: SYSTEM_RADII.md,
+    padding: SYSTEM_SPACING.lg,
+  },
+  modalTitle: {
+    color: SYSTEM_COLORS.accentPrimary,
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    fontSize: 13,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    letterSpacing: 1,
+  },
+  modalSub: {
+    color: SYSTEM_COLORS.textSecondary,
+    fontSize: 11,
+    marginTop: 4,
+    marginBottom: SYSTEM_SPACING.md,
+  },
+  modalInputLabel: {
+    color: SYSTEM_COLORS.textMuted,
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    fontSize: 10,
+    fontWeight: '700',
+    marginBottom: 4,
+    marginTop: 6,
+  },
+  modalInput: {
+    backgroundColor: SYSTEM_COLORS.backgroundPrimary,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderSubtle,
+    borderRadius: SYSTEM_RADII.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    color: SYSTEM_COLORS.textMain,
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    fontSize: 12,
+    marginBottom: 8,
+  },
+  categoryPickerRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: SYSTEM_SPACING.lg,
+  },
+  categoryPickerBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderSubtle,
+    borderRadius: SYSTEM_RADII.xs,
+    backgroundColor: 'rgba(10, 16, 30, 0.6)',
+  },
+  categoryPickerBtnActive: {
+    borderColor: SYSTEM_COLORS.accentPrimary,
+    backgroundColor: 'rgba(66, 191, 255, 0.15)',
+  },
+  categoryPickerText: {
+    color: SYSTEM_COLORS.textMuted,
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  categoryPickerTextActive: {
+    color: SYSTEM_COLORS.accentPrimary,
+  },
+  modalActionsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  modalCancelBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderSubtle,
+    borderRadius: SYSTEM_RADII.sm,
+  },
+  modalCancelText: {
+    color: SYSTEM_COLORS.textMuted,
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  modalConfirmBtn: {
+    flex: 1.5,
+    backgroundColor: SYSTEM_COLORS.accentPrimary,
+    paddingVertical: 10,
+    alignItems: 'center',
+    borderRadius: SYSTEM_RADII.sm,
+  },
+  modalConfirmText: {
+    color: SYSTEM_COLORS.backgroundPrimary,
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    fontSize: 11,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
   },
 });

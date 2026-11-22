@@ -31,14 +31,14 @@ interface ParticleConfig {
 }
 
 const SPEED_CONFIG: Record<ManaParticleSpeed, { baseDuration: number; variance: number; stagger: number }> = {
-  slow: { baseDuration: 7200, variance: 1800, stagger: 350 },
-  normal: { baseDuration: 4400, variance: 1200, stagger: 240 },
-  fast: { baseDuration: 2400, variance: 800, stagger: 140 },
+  slow: { baseDuration: 8500, variance: 2000, stagger: 400 },
+  normal: { baseDuration: 5500, variance: 1500, stagger: 300 },
+  fast: { baseDuration: 3200, variance: 1000, stagger: 180 },
 };
 
 export function AnimatedManaParticles({
   particleColor = SYSTEM_COLORS.accentPrimary,
-  count = 16,
+  count = 12,
   speed = 'normal',
   style,
 }: AnimatedManaParticlesProps) {

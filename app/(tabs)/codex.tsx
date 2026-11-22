@@ -9,7 +9,10 @@ import {
   Modal,
   Animated,
   Alert,
+  ImageBackground,
+  Image,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   SYSTEM_COLORS,
   SYSTEM_RADII,
@@ -56,6 +59,7 @@ function isCardDue(card: CodexEntry): boolean {
 }
 
 export default function CodexScreen() {
+  const insets = useSafeAreaInsets();
   const {
     state,
     createCodexEntry,
@@ -267,9 +271,43 @@ export default function CodexScreen() {
     >
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingTop: Math.max(insets.top, 8),
+            paddingBottom: Math.max(insets.bottom, 24) + 80,
+          },
+        ]}
         showsVerticalScrollIndicator={false}
       >
+        {/* Atmospheric Vagabond Mastery Hero Banner */}
+        <View style={styles.codexHeroWrapper}>
+          <ImageBackground
+            source={require('../../assets/images/musashi_vagabond.png')}
+            style={styles.codexHeroBg}
+            imageStyle={{ opacity: 0.35, borderRadius: SYSTEM_RADII.md }}
+            blurRadius={2}
+            resizeMode="cover"
+          >
+            <View style={styles.codexHeroOverlay}>
+              <View style={styles.codexTagRow}>
+                <ShimmerBadge
+                  rank="S"
+                  text="WAY OF MASTERY"
+                  color="#F5C66A"
+                  size="sm"
+                  variant="solid"
+                />
+                <Text style={styles.codexPhilosopherTag}>MIYAMOTO MUSASHI // FIRST PRINCIPLES</Text>
+              </View>
+              <Text style={styles.codexHeroTitle}>DECONSTRUCT ALL PHENOMENA TO TRUTH</Text>
+              <Text style={styles.codexHeroQuote}>
+                "There is nothing outside of yourself that can ever enable you to get better, stronger, quicker, or smarter. Everything is within. Seek nothing outside yourself."
+              </Text>
+            </View>
+          </ImageBackground>
+        </View>
+
         {/* Cybernetic HUD Header */}
         <View style={styles.headerBox}>
           <PulsingGlowBorder
@@ -279,9 +317,11 @@ export default function CodexScreen() {
           >
             <View style={styles.headerInner}>
               <View style={styles.headerTitleRow}>
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
                   <Text style={styles.hudSubTitle}>VAULT OF FIRST PRINCIPLES</Text>
-                  <Text style={styles.hudMainTitle}>KNOWLEDGE CODEX // VAULT OF MASTERY</Text>
+                  <Text numberOfLines={1} ellipsizeMode="tail" style={styles.hudMainTitle}>
+                    KNOWLEDGE CODEX // VAULT OF MASTERY
+                  </Text>
                 </View>
                 <TouchableOpacity
                   activeOpacity={0.8}
@@ -1442,6 +1482,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     flexWrap: 'wrap',
+    flex: 1,
+    minWidth: 0,
+    marginRight: 8,
   },
   catBadge: {
     borderWidth: 1,
@@ -1987,5 +2030,47 @@ const styles = StyleSheet.create({
     width: 1,
     height: 20,
     backgroundColor: SYSTEM_COLORS.borderSubtle,
+  },
+  codexHeroWrapper: {
+    marginBottom: SYSTEM_SPACING.md,
+    borderRadius: SYSTEM_RADII.md,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 198, 106, 0.35)',
+    backgroundColor: '#0F172A',
+  },
+  codexHeroBg: {
+    width: '100%',
+  },
+  codexHeroOverlay: {
+    padding: SYSTEM_SPACING.md,
+    backgroundColor: 'rgba(7, 11, 20, 0.72)',
+  },
+  codexTagRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 6,
+  },
+  codexPhilosopherTag: {
+    color: '#F5C66A',
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+  },
+  codexHeroTitle: {
+    color: SYSTEM_COLORS.textMain,
+    fontSize: 12,
+    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    letterSpacing: 0.6,
+    marginBottom: 4,
+  },
+  codexHeroQuote: {
+    color: SYSTEM_COLORS.textSecondary,
+    fontSize: 10.5,
+    lineHeight: 15,
+    fontStyle: 'italic',
   },
 });

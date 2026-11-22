@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { View, Text, StyleSheet, Animated } from 'react-native';
+import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../theme/tokens.ts';
 
 interface AnimatedProgressBarProps {
@@ -20,14 +20,14 @@ export function AnimatedProgressBar({
   accentColor = SYSTEM_COLORS.accentPrimary,
 }: AnimatedProgressBarProps) {
   const percentage = Math.min(100, Math.max(0, Math.round((currentValue / (maxValue || 1)) * 100)));
-  const animatedWidth = React.useRef(new Animated.Value(percentage)).current;
+  const animatedWidth = React.useRef(new Animated.Value(0)).current;
 
   React.useEffect(() => {
-    Animated.spring(animatedWidth, {
+    Animated.timing(animatedWidth, {
       toValue: percentage,
+      duration: 700,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
-      friction: 8,
-      tension: 40,
     }).start();
   }, [percentage, animatedWidth]);
 

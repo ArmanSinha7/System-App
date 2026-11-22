@@ -17,12 +17,32 @@ import {
   evaluateGripVerification,
   validateWeeklyAssessmentInput,
 } from '../../services/assessment-engine/index.ts';
+import {
+  calibrateHunterAwakening,
+  type HunterAwakeningInput,
+  type HunterAwakeningResult,
+} from '../../services/assessment-engine/awakeningCalibration.ts';
 
 export class PlayerRepository {
   private driver: SqlDatabaseDriver;
 
   constructor(driver: SqlDatabaseDriver) {
     this.driver = driver;
+    try {
+      this.driver.run('ALTER TABLE player_profile ADD COLUMN avatar_uri TEXT DEFAULT "sung_jinwoo_hero";');
+    } catch {
+      // Column already exists
+    }
+    try {
+      this.driver.run('ALTER TABLE player_profile ADD COLUMN guild_name TEXT DEFAULT "AHJIN GUILD";');
+    } catch {
+      // Column already exists
+    }
+    try {
+      this.driver.run('ALTER TABLE player_profile ADD COLUMN theme_aura TEXT DEFAULT "#42BFFF";');
+    } catch {
+      // Column already exists
+    }
   }
 
   public getProfile(): PlayerProfile {
@@ -48,9 +68,42 @@ export class PlayerRepository {
       continuousRunMinutes: row.continuous_run_minutes,
       selfSatisfaction: row.self_satisfaction,
       baselineConfirmed: Boolean(row.baseline_confirmed),
+      avatarUri: row.avatar_uri ?? 'sung_jinwoo_hero',
+      guildName: row.guild_name ?? 'AHJIN GUILD',
+      themeAura: row.theme_aura ?? '#42BFFF',
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
+  }
+
+  public updateCustomProfile(params: {
+    displayName?: string;
+    activeTitle?: string;
+    guildName?: string;
+    avatarUri?: string;
+    themeAura?: string;
+  }): PlayerProfile {
+    const now = new Date().toISOString();
+    const current = this.getProfile();
+    const displayName = params.displayName?.trim() || current.displayName;
+    const activeTitle = params.activeTitle?.trim() || current.activeTitle;
+    const guildName = params.guildName?.trim() || current.guildName || 'AHJIN GUILD';
+    const avatarUri = params.avatarUri !== undefined ? params.avatarUri : (current.avatarUri || 'sung_jinwoo_hero');
+    const themeAura = params.themeAura || current.themeAura || '#42BFFF';
+
+    this.driver.run(
+      `UPDATE player_profile
+       SET display_name = ?,
+           active_title = ?,
+           guild_name = ?,
+           avatar_uri = ?,
+           theme_aura = ?,
+           updated_at = ?
+       WHERE id = 'player-1'`,
+      [displayName, activeTitle, guildName, avatarUri, themeAura, now]
+    );
+
+    return this.getProfile();
   }
 
   public updateActiveTitle(title: string): void {
@@ -145,6 +198,102 @@ export class PlayerRepository {
     });
 
     return this.getProfile();
+  }
+
+  /**
+   * Applies Hunter Awakening Calibration:
+   * Dynamically calculates baseline attributes (STR, AGI, PER, VIT, INT), Max HP, Max MP,
+   * starting Hunter Rank, and locks confirmed baseline in SQLite.
+   */
+  public calibrateAwakening(input: HunterAwakeningInput): {
+    profile: PlayerProfile;
+    awakeningResult: HunterAwakeningResult;
+  } {
+    const result = calibrateHunterAwakening(input);
+    const now = new Date().toISOString();
+
+    this.driver.transaction(() => {
+      const current = this.getProfile();
+      const displayName = result.displayName || current.displayName;
+      const gripEquivalent = Math.round(Math.max(40, input.pushupMax * 1.5 + result.calibratedStats.STR * 2.2));
+
+      this.driver.run(
+        `UPDATE player_profile
+         SET display_name = ?,
+             height_cm = ?,
+             weight_kg = ?,
+             bmi = ?,
+             grip_strength_kg = ?,
+             grip_verification_status = 'protocol_verified',
+             continuous_run_minutes = ?,
+             self_satisfaction = 5,
+             baseline_confirmed = 1,
+             updated_at = ?
+         WHERE id = 'player-1'`,
+        [
+          displayName,
+          input.heightCm,
+          input.weightKg,
+          result.bmi,
+          gripEquivalent,
+          Math.max(15, Math.round(result.calibratedStats.VIT * 1.2)),
+          now,
+        ]
+      );
+
+      const totalAllocated =
+        result.calibratedStats.STR +
+        result.calibratedStats.AGI +
+        result.calibratedStats.PER +
+        result.calibratedStats.VIT +
+        result.calibratedStats.INT;
+
+      this.driver.run(
+        `UPDATE player_attribute_points
+         SET str_allocated = ?,
+             agi_allocated = ?,
+             per_allocated = ?,
+             vit_allocated = ?,
+             int_allocated = ?,
+             total_allocated_ap = ?,
+             unallocated_ap = 5,
+             updated_at = ?
+         WHERE player_id = 'player_default'`,
+        [
+          result.calibratedStats.STR,
+          result.calibratedStats.AGI,
+          result.calibratedStats.PER,
+          result.calibratedStats.VIT,
+          result.calibratedStats.INT,
+          totalAllocated,
+          now,
+        ]
+      );
+
+      this.driver.run(
+        `INSERT INTO assessment_sessions (
+          id, session_date, session_type, height_cm, weight_kg, bmi,
+          grip_strength_kg, grip_verification_status, grip_hand, grip_equipment,
+          continuous_run_minutes, self_satisfaction, notes, created_at
+        ) VALUES (?, ?, 'baseline', ?, ?, ?, ?, 'protocol_verified', 'both', 'calibrated_awakening', ?, 5, ?, ?)`,
+        [
+          `awakening-${Date.now()}`,
+          now.slice(0, 10),
+          input.heightCm,
+          input.weightKg,
+          result.bmi,
+          gripEquivalent,
+          Math.max(15, Math.round(result.calibratedStats.VIT * 1.2)),
+          `Hunter Awakening Calibrated: ${result.startingRank}-Rank. ${result.calibrationNotes.join('; ')}`,
+          now,
+        ]
+      );
+    });
+
+    return {
+      profile: this.getProfile(),
+      awakeningResult: result,
+    };
   }
 
   /**

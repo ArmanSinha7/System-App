@@ -64,7 +64,7 @@ export function CyberneticGridBackground({
     const scanlineLoop = Animated.loop(
       Animated.timing(scanlineAnim, {
         toValue: 1,
-        duration: 5500,
+        duration: 7000,
         easing: Easing.linear,
         useNativeDriver: true,
       })
@@ -75,13 +75,13 @@ export function CyberneticGridBackground({
       Animated.sequence([
         Animated.timing(gridBreathAnim, {
           toValue: 1,
-          duration: 3200,
+          duration: 4000,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
         Animated.timing(gridBreathAnim, {
           toValue: 0,
-          duration: 3200,
+          duration: 4000,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),

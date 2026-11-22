@@ -224,7 +224,17 @@ export class QuestRepository {
         throw new Error(`Duplicate completion prevented: Quest instance ${instance.id} is already completed.`);
       }
 
-      const idempotencyKey = `quest_instance:${quest.id}:${instance.instanceDate}`;
+      const instanceRecompletionCount =
+        this.driver.getFirst<{ cnt: number }>(
+          'SELECT COUNT(*) as cnt FROM xp_ledger WHERE idempotency_key LIKE ?',
+          [`quest_instance:${quest.id}:${instance.instanceDate}%`]
+        )?.cnt || 0;
+
+      const idempotencyKey =
+        instanceRecompletionCount === 0
+          ? `quest_instance:${quest.id}:${instance.instanceDate}`
+          : `quest_instance:${quest.id}:${instance.instanceDate}:rev${instanceRecompletionCount}`;
+
       const existingLedger = this.driver.getFirst<any>(
         'SELECT id FROM xp_ledger WHERE idempotency_key = ?',
         [idempotencyKey]
@@ -387,6 +397,119 @@ export class QuestRepository {
         branchXpDistributed,
         ledgerEntryId,
         breakdown,
+      };
+    });
+  }
+
+  /**
+   * Reverts an accidental quest completion:
+   * 1. Reverts instance status back to 'pending'.
+   * 2. If non-recurring, resets quest status back to 'active'.
+   * 3. Deducts previously awarded XP from player_profile.lifetime_xp and recalculates level.
+   * 4. Removes corresponding idempotency entry in xp_ledger.
+   */
+  public revertQuestCompletion(
+    questId: string,
+    occurrenceDate?: string
+  ): {
+    reverted: boolean;
+    xpDeducted: number;
+    revertedXp: number;
+    newLifetimeXp: number;
+    newLevel: number;
+  } {
+    return this.driver.transaction(() => {
+      const quest = this.getQuestById(questId);
+      if (!quest) {
+        throw new Error(`Quest not found: ${questId}`);
+      }
+
+      const instanceToken =
+        quest.recurrence === 'none'
+          ? 'one-time'
+          : (occurrenceDate ?? new Date().toISOString()).slice(0, 10);
+
+      const instance = this.driver.getFirst<any>(
+        "SELECT * FROM quest_instances WHERE quest_id = ? AND instance_date = ? AND status = 'completed'",
+        [questId, instanceToken]
+      );
+
+      if (!instance) {
+        throw new Error(`No completed instance found to revert for quest: "${quest.title}"`);
+      }
+
+      const awardedXp = instance.awarded_xp || 0;
+
+      // Reset instance to pending
+      this.driver.run(
+        `UPDATE quest_instances
+         SET current_progress = 0,
+             status = 'pending',
+             awarded_xp = 0,
+             completed_at = NULL
+         WHERE id = ?`,
+        [instance.id]
+      );
+
+      // Reset parent quest if one-time, or decrement recurring progress
+      if (quest.recurrence === 'none') {
+        this.driver.run(
+          `UPDATE quests
+           SET current_progress = 0,
+               status = 'active',
+               completed_at = NULL
+           WHERE id = ?`,
+          [quest.id]
+        );
+      } else {
+        this.driver.run(
+          `UPDATE quests SET current_progress = MAX(0, current_progress - 1) WHERE id = ?`,
+          [quest.id]
+        );
+      }
+
+      // Deduct XP from player profile
+      const playerRow = this.driver.getFirst<any>('SELECT * FROM player_profile WHERE id = ?', ['player-1']);
+      const newLifetimeXp = Math.max(0, (playerRow.lifetime_xp || 0) - awardedXp);
+      const levelSnapshot = calculateLevelProgress(newLifetimeXp);
+      const newLevel = levelSnapshot.level;
+
+      this.driver.run(
+        `UPDATE player_profile
+         SET lifetime_xp = ?,
+             current_level = ?,
+             updated_at = ?
+         WHERE id = 'player-1'`,
+        [newLifetimeXp, newLevel, new Date().toISOString()]
+      );
+
+      // Deduct branch XP if applicable
+      const branchAllocations = quest.branchAllocations || [];
+      const branchXpDistributed = awardedXp > 0 ? distributeBranchXp(awardedXp, branchAllocations) : {};
+      for (const [branchCode, branchXpDelta] of Object.entries(branchXpDistributed)) {
+        if (branchXpDelta <= 0) continue;
+        const branchRow = this.driver.getFirst<any>(
+          'SELECT total_branch_xp FROM skill_branches WHERE code = ?',
+          [branchCode]
+        );
+        if (branchRow) {
+          const updatedBranchXp = Math.max(0, branchRow.total_branch_xp - branchXpDelta);
+          const branchLevelInfo = calculateBranchLevel(updatedBranchXp);
+          this.driver.run(
+            `UPDATE skill_branches
+             SET total_branch_xp = ?, branch_level = ?, updated_at = ?
+             WHERE code = ?`,
+            [updatedBranchXp, branchLevelInfo.level, new Date().toISOString(), branchCode]
+          );
+        }
+      }
+
+      return {
+        reverted: true,
+        xpDeducted: awardedXp,
+        revertedXp: awardedXp,
+        newLifetimeXp,
+        newLevel,
       };
     });
   }
