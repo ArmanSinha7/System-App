@@ -25,6 +25,30 @@ import {
 } from '../database/repositories/systemsThinkingRepository.ts';
 import { SoloLevelingRepository } from '../database/repositories/soloLevelingRepository.ts';
 import { RegressionCodexRepository } from '../database/repositories/regressionCodexRepository.ts';
+import {
+  RoadmapRepository,
+  type ContinuousRoadmapItemRecord,
+  type RoadmapProgressMetrics,
+} from '../database/repositories/roadmapRepository.ts';
+import {
+  AdvancedHabitRepository,
+  type AdvancedHabitRecord,
+  type HabitCheckInRecord,
+} from '../database/repositories/advancedHabitRepository.ts';
+import {
+  FitnessLooksmaxingRepository,
+  type FitnessProfileRecord,
+  type SkincareProfileRecord,
+} from '../database/repositories/fitnessLooksmaxingRepository.ts';
+import { DevelopmentRoadmapRepository } from '../database/repositories/developmentRoadmapRepository.ts';
+import type {
+  RoadmapStageRecord,
+  RoadmapTopicRecord,
+  PortfolioProjectRecord,
+  CareerRoleRecord,
+  OpenSkillRecord,
+  RoadmapAnalyticsMetrics,
+} from '../types/roadmap10Stages.ts';
 import { PhotoManagerService, type ImportPhotoInput } from '../services/photo-manager/index.ts';
 import { BackupManagerService } from '../services/backup-manager/index.ts';
 import { SystemHaptics } from '../services/haptics/index.ts';
@@ -106,6 +130,17 @@ export interface SystemStateSnapshot {
   companions: CompanionRecord[];
   craftingRecipes: CraftingRecipe[];
   developmentArcs: DevelopmentArc[];
+  roadmapItems: ContinuousRoadmapItemRecord[];
+  roadmapMetrics: RoadmapProgressMetrics;
+  roadmap10Stages: RoadmapStageRecord[];
+  portfolioProjects: PortfolioProjectRecord[];
+  careerRoles: CareerRoleRecord[];
+  openSkills: OpenSkillRecord[];
+  roadmap10Analytics: RoadmapAnalyticsMetrics | null;
+  advancedHabits: AdvancedHabitRecord[];
+  todayHabitCheckIns: HabitCheckInRecord[];
+  fitnessProfile: FitnessProfileRecord | null;
+  skincareProfile: SkincareProfileRecord | null;
 }
 
 export interface SystemContextValue {
@@ -121,6 +156,10 @@ export interface SystemContextValue {
   systemsRepo: SystemsThinkingRepository | null;
   soloLevelingRepo: SoloLevelingRepository | null;
   regressionRepo: RegressionCodexRepository | null;
+  roadmapRepo: RoadmapRepository | null;
+  devRoadmapRepo: DevelopmentRoadmapRepository | null;
+  habitRepo: AdvancedHabitRepository | null;
+  fitnessRepo: FitnessLooksmaxingRepository | null;
   photoManager: PhotoManagerService | null;
   backupManager: BackupManagerService | null;
   driver: SqlDatabaseDriver | null;
@@ -207,6 +246,49 @@ export interface SystemContextValue {
     avatarUri?: string;
     themeAura?: string;
   }) => PlayerProfile;
+  // Continuous Roadmap Actions
+  toggleRoadmapItem: (id: string, notes?: string, evidence?: string) => void;
+  toggleRoadmapSubtask: (itemId: string, subtaskId: string) => void;
+  // Explicit 10-Stage AI/ML Roadmap Actions
+  toggleRoadmapTopicCompletion: (
+    topicId: string,
+    notes?: string,
+    evidenceUrl?: string
+  ) => {
+    topic: RoadmapTopicRecord;
+    action: 'completed' | 'reverted';
+    xpDelta: number;
+    newLifetimeXp: number;
+    newLevel: number;
+  };
+  updateRoadmapTopicNotes: (topicId: string, notes?: string, evidenceUrl?: string) => void;
+  togglePortfolioProject: (
+    projectId: string,
+    githubUrl?: string,
+    liveDemoUrl?: string,
+    evidenceNotes?: string
+  ) => {
+    project: PortfolioProjectRecord;
+    action: 'completed' | 'reverted';
+    xpDelta: number;
+  };
+  toggleTargetRole: (roleId: string) => CareerRoleRecord;
+  toggleOpenSkillActive: (skillId: string) => OpenSkillRecord;
+  toggleOpenSkillFavorite: (skillId: string) => OpenSkillRecord;
+  recordSkillPractice: (skillId: string, minutes: number, notes?: string) => OpenSkillRecord;
+  // Advanced Habit Actions
+  recordHabitCheckIn: (habitId: string, value?: number, selectValue?: string, notes?: string) => void;
+  revertHabitCheckIn: (habitId: string) => void;
+  updateHabitRotation: (habitId: string, selection: string) => void;
+  createCustomHabit: (input: Parameters<AdvancedHabitRepository['createCustomHabit']>[0]) => AdvancedHabitRecord;
+  // Fitness & Looksmaxing Actions
+  saveTrainingProfile: (profile: Partial<FitnessProfileRecord>) => void;
+  completeWorkoutSession: (params: Parameters<FitnessLooksmaxingRepository['completeWorkoutSession']>[0]) => void;
+  logRunningSession: (params: Parameters<FitnessLooksmaxingRepository['logRunningSession']>[0]) => void;
+  saveNutritionLog: (params: Parameters<FitnessLooksmaxingRepository['saveNutritionLog']>[0]) => void;
+  logSupplement: (params: Parameters<FitnessLooksmaxingRepository['logSupplement']>[0]) => void;
+  checkInSkincareRoutine: (routineType: 'am' | 'pm' | 'sunscreen') => void;
+  saveRecoveryLog: (params: Parameters<FitnessLooksmaxingRepository['saveRecoveryLog']>[0]) => void;
 }
 
 export const SystemStateContext = React.createContext<SystemContextValue>({
@@ -221,6 +303,10 @@ export const SystemStateContext = React.createContext<SystemContextValue>({
   systemsRepo: null,
   soloLevelingRepo: null,
   regressionRepo: null,
+  roadmapRepo: null,
+  devRoadmapRepo: null,
+  habitRepo: null,
+  fitnessRepo: null,
   photoManager: null,
   backupManager: null,
   driver: null,
@@ -276,6 +362,26 @@ export const SystemStateContext = React.createContext<SystemContextValue>({
   addCompanionAffinity: () => ({} as CompanionRecord),
   createCustomCraftingRecipe: () => ({} as CraftingRecipe),
   updateCustomProfile: () => ({} as PlayerProfile),
+  toggleRoadmapItem: () => {},
+  toggleRoadmapSubtask: () => {},
+  toggleRoadmapTopicCompletion: () => ({ topic: {} as RoadmapTopicRecord, action: 'completed', xpDelta: 0, newLifetimeXp: 0, newLevel: 1 }),
+  updateRoadmapTopicNotes: () => {},
+  togglePortfolioProject: () => ({ project: {} as PortfolioProjectRecord, action: 'completed', xpDelta: 0 }),
+  toggleTargetRole: () => ({} as CareerRoleRecord),
+  toggleOpenSkillActive: () => ({} as OpenSkillRecord),
+  toggleOpenSkillFavorite: () => ({} as OpenSkillRecord),
+  recordSkillPractice: () => ({} as OpenSkillRecord),
+  recordHabitCheckIn: () => {},
+  revertHabitCheckIn: () => {},
+  updateHabitRotation: () => {},
+  createCustomHabit: () => ({} as AdvancedHabitRecord),
+  saveTrainingProfile: () => {},
+  completeWorkoutSession: () => {},
+  logRunningSession: () => {},
+  saveNutritionLog: () => {},
+  logSupplement: () => {},
+  checkInSkincareRoutine: () => {},
+  saveRecoveryLog: () => {},
 });
 
 export function useSystemState(): SystemContextValue {
@@ -313,6 +419,10 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
   const [systemsRepo, setSystemsRepo] = React.useState<SystemsThinkingRepository | null>(null);
   const [soloLevelingRepo, setSoloLevelingRepo] = React.useState<SoloLevelingRepository | null>(null);
   const [regressionRepo, setRegressionRepo] = React.useState<RegressionCodexRepository | null>(null);
+  const [roadmapRepo, setRoadmapRepo] = React.useState<RoadmapRepository | null>(null);
+  const [devRoadmapRepo, setDevRoadmapRepo] = React.useState<DevelopmentRoadmapRepository | null>(null);
+  const [habitRepo, setHabitRepo] = React.useState<AdvancedHabitRepository | null>(null);
+  const [fitnessRepo, setFitnessRepo] = React.useState<FitnessLooksmaxingRepository | null>(null);
   const [photoManager, setPhotoManager] = React.useState<PhotoManagerService | null>(null);
   const [backupManager, setBackupManager] = React.useState<BackupManagerService | null>(null);
 
@@ -342,6 +452,10 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
       sysRepo: SystemsThinkingRepository,
       soloRepo: SoloLevelingRepository,
       regRepo: RegressionCodexRepository,
+      roadRepo: RoadmapRepository,
+      devRoadRepo: DevelopmentRoadmapRepository,
+      hRepo: AdvancedHabitRepository,
+      fitRepo: FitnessLooksmaxingRepository,
       pMgr: PhotoManagerService
     ) => {
       try {
@@ -374,6 +488,18 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
         const companions = regRepo.listCompanions();
         const craftingRecipes = regRepo.listCraftingRecipes();
         const developmentArcs = regRepo.listDevelopmentArcs();
+
+        const roadmapItems = roadRepo.listItems();
+        const roadmapMetrics = roadRepo.getProgressMetrics();
+        const roadmap10Stages = devRoadRepo.listStages();
+        const portfolioProjects = devRoadRepo.listProjects();
+        const careerRoles = devRoadRepo.listCareerRoles();
+        const openSkills = devRoadRepo.listOpenSkills();
+        const roadmap10Analytics = devRoadRepo.getRoadmapAnalytics();
+        const advancedHabits = hRepo.listHabits();
+        const todayHabitCheckIns = hRepo.getCheckInsForDate(new Date().toISOString().slice(0, 10));
+        const fitnessProfile = fitRepo.getTrainingProfile();
+        const skincareProfile = fitRepo.getSkincareProfile();
 
         const loadAnalysis = analyzeCyberneticLoad({
           dailyLoadsLast28Days: [45, 50, 60, 45, 70, 55, 65 + Math.round(profile.lifetimeXp * 0.1)],
@@ -422,6 +548,17 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
           companions,
           craftingRecipes,
           developmentArcs,
+          roadmapItems,
+          roadmapMetrics,
+          roadmap10Stages,
+          portfolioProjects,
+          careerRoles,
+          openSkills,
+          roadmap10Analytics,
+          advancedHabits,
+          todayHabitCheckIns,
+          fitnessProfile,
+          skincareProfile,
         });
       } catch (err: any) {
         console.error('SYSTEM state snapshot error:', err);
@@ -441,6 +578,10 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
       systemsRepo &&
       soloLevelingRepo &&
       regressionRepo &&
+      roadmapRepo &&
+      devRoadmapRepo &&
+      habitRepo &&
+      fitnessRepo &&
       photoManager
     ) {
       loadStateSnapshot(
@@ -452,6 +593,10 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
         systemsRepo,
         soloLevelingRepo,
         regressionRepo,
+        roadmapRepo,
+        devRoadmapRepo,
+        habitRepo,
+        fitnessRepo,
         photoManager
       );
     }
@@ -464,6 +609,10 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
     systemsRepo,
     soloLevelingRepo,
     regressionRepo,
+    roadmapRepo,
+    devRoadmapRepo,
+    habitRepo,
+    fitnessRepo,
     photoManager,
     loadStateSnapshot,
   ]);
@@ -483,6 +632,10 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
       const sysRepo = new SystemsThinkingRepository(activeDriver);
       const soloRepo = new SoloLevelingRepository(activeDriver);
       const regRepo = new RegressionCodexRepository(activeDriver);
+      const roadRepo = new RoadmapRepository(activeDriver);
+      const devRoadRepo = new DevelopmentRoadmapRepository(activeDriver);
+      const hRepo = new AdvancedHabitRepository(activeDriver);
+      const fitRepo = new FitnessLooksmaxingRepository(activeDriver);
       const pMgr = new PhotoManagerService(activeDriver);
       const bMgr = new BackupManagerService(activeDriver);
 
@@ -494,10 +647,28 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
       setSystemsRepo(sysRepo);
       setSoloLevelingRepo(soloRepo);
       setRegressionRepo(regRepo);
+      setRoadmapRepo(roadRepo);
+      setDevRoadmapRepo(devRoadRepo);
+      setHabitRepo(hRepo);
+      setFitnessRepo(fitRepo);
       setPhotoManager(pMgr);
       setBackupManager(bMgr);
 
-      loadStateSnapshot(activeDriver, pRepo, qRepo, sRepo, dfRepo, sysRepo, soloRepo, regRepo, pMgr);
+      loadStateSnapshot(
+        activeDriver,
+        pRepo,
+        qRepo,
+        sRepo,
+        dfRepo,
+        sysRepo,
+        soloRepo,
+        regRepo,
+        roadRepo,
+        devRoadRepo,
+        hRepo,
+        fitRepo,
+        pMgr
+      );
       setIsLoading(false);
     } catch (err: any) {
       console.error('SYSTEM database initialization failed:', err);
@@ -1159,6 +1330,254 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
     [playerRepo, refreshState]
   );
 
+  // Action: Toggle Continuous Roadmap Item
+  const toggleRoadmapItem = React.useCallback(
+    (id: string, notes?: string, evidence?: string) => {
+      if (!roadmapRepo) throw new Error('Roadmap repository not initialized');
+      const res = roadmapRepo.toggleItemCompletion(id, notes, evidence);
+      if (res.action === 'completed') {
+        SystemHaptics.levelUp();
+      } else {
+        SystemHaptics.tap();
+      }
+      refreshState();
+    },
+    [roadmapRepo, refreshState]
+  );
+
+  // Action: Toggle Roadmap Subtask
+  const toggleRoadmapSubtask = React.useCallback(
+    (itemId: string, subtaskId: string) => {
+      if (!roadmapRepo) throw new Error('Roadmap repository not initialized');
+      roadmapRepo.toggleSubtask(itemId, subtaskId);
+      SystemHaptics.tap();
+      refreshState();
+    },
+    [roadmapRepo, refreshState]
+  );
+
+  // Action: Toggle Explicit 10-Stage Roadmap Topic Completion
+  const toggleRoadmapTopicCompletion = React.useCallback(
+    (topicId: string, notes?: string, evidenceUrl?: string) => {
+      if (!devRoadmapRepo) throw new Error('Development Roadmap repository not initialized');
+      const res = devRoadmapRepo.toggleTopicCompletion(topicId, notes, evidenceUrl);
+      if (res.action === 'completed') {
+        SystemHaptics.levelUp();
+      } else {
+        SystemHaptics.tap();
+      }
+      refreshState();
+      return res;
+    },
+    [devRoadmapRepo, refreshState]
+  );
+
+  // Action: Update Roadmap Topic Notes
+  const updateRoadmapTopicNotes = React.useCallback(
+    (topicId: string, notes?: string, evidenceUrl?: string) => {
+      if (!devRoadmapRepo) throw new Error('Development Roadmap repository not initialized');
+      devRoadmapRepo.updateTopicNotesAndEvidence(topicId, notes, evidenceUrl);
+      refreshState();
+    },
+    [devRoadmapRepo, refreshState]
+  );
+
+  // Action: Toggle Portfolio Project
+  const togglePortfolioProject = React.useCallback(
+    (projectId: string, githubUrl?: string, liveDemoUrl?: string, evidenceNotes?: string) => {
+      if (!devRoadmapRepo) throw new Error('Development Roadmap repository not initialized');
+      const res = devRoadmapRepo.toggleProjectCompletion(projectId, githubUrl, liveDemoUrl, evidenceNotes);
+      if (res.action === 'completed') {
+        SystemHaptics.levelUp();
+      } else {
+        SystemHaptics.tap();
+      }
+      refreshState();
+      return res;
+    },
+    [devRoadmapRepo, refreshState]
+  );
+
+  // Action: Toggle Target Career Role
+  const toggleTargetRole = React.useCallback(
+    (roleId: string) => {
+      if (!devRoadmapRepo) throw new Error('Development Roadmap repository not initialized');
+      const res = devRoadmapRepo.toggleTargetRole(roleId);
+      SystemHaptics.tap();
+      refreshState();
+      return res;
+    },
+    [devRoadmapRepo, refreshState]
+  );
+
+  // Action: Toggle Open Skill Active
+  const toggleOpenSkillActive = React.useCallback(
+    (skillId: string) => {
+      if (!devRoadmapRepo) throw new Error('Development Roadmap repository not initialized');
+      const res = devRoadmapRepo.toggleSkillActive(skillId);
+      SystemHaptics.tap();
+      refreshState();
+      return res;
+    },
+    [devRoadmapRepo, refreshState]
+  );
+
+  // Action: Toggle Open Skill Favorite
+  const toggleOpenSkillFavorite = React.useCallback(
+    (skillId: string) => {
+      if (!devRoadmapRepo) throw new Error('Development Roadmap repository not initialized');
+      const res = devRoadmapRepo.toggleSkillFavorite(skillId);
+      SystemHaptics.tap();
+      refreshState();
+      return res;
+    },
+    [devRoadmapRepo, refreshState]
+  );
+
+  // Action: Record Open Skill Practice
+  const recordSkillPractice = React.useCallback(
+    (skillId: string, minutes: number, notes?: string) => {
+      if (!devRoadmapRepo) throw new Error('Development Roadmap repository not initialized');
+      const res = devRoadmapRepo.recordSkillPractice(skillId, minutes, notes);
+      SystemHaptics.questComplete();
+      refreshState();
+      return res;
+    },
+    [devRoadmapRepo, refreshState]
+  );
+
+  // Action: Record Advanced Habit Check-In
+  const recordHabitCheckIn = React.useCallback(
+    (habitId: string, value?: number, selectValue?: string, notes?: string) => {
+      if (!habitRepo) throw new Error('Habit repository not initialized');
+      const res = habitRepo.recordCheckIn({
+        habitId,
+        dateStr: new Date().toISOString().slice(0, 10),
+        value,
+        selectValue,
+        notes,
+      });
+      if (res.awardedXp > 0) {
+        SystemHaptics.levelUp();
+      } else {
+        SystemHaptics.tap();
+      }
+      refreshState();
+    },
+    [habitRepo, refreshState]
+  );
+
+  // Action: Revert Habit Check-In
+  const revertHabitCheckIn = React.useCallback(
+    (habitId: string) => {
+      if (!habitRepo) throw new Error('Habit repository not initialized');
+      habitRepo.revertCheckIn(habitId, new Date().toISOString().slice(0, 10));
+      SystemHaptics.tap();
+      refreshState();
+    },
+    [habitRepo, refreshState]
+  );
+
+  // Action: Update Habit Rotation Selection
+  const updateHabitRotation = React.useCallback(
+    (habitId: string, selection: string) => {
+      if (!habitRepo) throw new Error('Habit repository not initialized');
+      habitRepo.updateRotationSelection(habitId, selection);
+      SystemHaptics.tap();
+      refreshState();
+    },
+    [habitRepo, refreshState]
+  );
+
+  // Action: Create Custom Habit
+  const createCustomHabit = React.useCallback(
+    (input: Parameters<AdvancedHabitRepository['createCustomHabit']>[0]) => {
+      if (!habitRepo) throw new Error('Habit repository not initialized');
+      const res = habitRepo.createCustomHabit(input);
+      SystemHaptics.tap();
+      refreshState();
+      return res;
+    },
+    [habitRepo, refreshState]
+  );
+
+  // Action: Save Fitness Training Profile
+  const saveTrainingProfile = React.useCallback(
+    (profile: Partial<FitnessProfileRecord>) => {
+      if (!fitnessRepo) throw new Error('Fitness repository not initialized');
+      fitnessRepo.saveTrainingProfile(profile);
+      SystemHaptics.tap();
+      refreshState();
+    },
+    [fitnessRepo, refreshState]
+  );
+
+  // Action: Complete Live Workout Session
+  const completeWorkoutSession = React.useCallback(
+    (params: Parameters<FitnessLooksmaxingRepository['completeWorkoutSession']>[0]) => {
+      if (!fitnessRepo) throw new Error('Fitness repository not initialized');
+      fitnessRepo.completeWorkoutSession(params);
+      SystemHaptics.levelUp();
+      refreshState();
+    },
+    [fitnessRepo, refreshState]
+  );
+
+  // Action: Log Running Session
+  const logRunningSession = React.useCallback(
+    (params: Parameters<FitnessLooksmaxingRepository['logRunningSession']>[0]) => {
+      if (!fitnessRepo) throw new Error('Fitness repository not initialized');
+      fitnessRepo.logRunningSession(params);
+      SystemHaptics.levelUp();
+      refreshState();
+    },
+    [fitnessRepo, refreshState]
+  );
+
+  // Action: Save Daily Nutrition Log
+  const saveNutritionLog = React.useCallback(
+    (params: Parameters<FitnessLooksmaxingRepository['saveNutritionLog']>[0]) => {
+      if (!fitnessRepo) throw new Error('Fitness repository not initialized');
+      fitnessRepo.saveNutritionLog(params);
+      SystemHaptics.tap();
+      refreshState();
+    },
+    [fitnessRepo, refreshState]
+  );
+
+  // Action: Log Supplement Dose
+  const logSupplement = React.useCallback(
+    (params: Parameters<FitnessLooksmaxingRepository['logSupplement']>[0]) => {
+      if (!fitnessRepo) throw new Error('Fitness repository not initialized');
+      fitnessRepo.logSupplement(params);
+      SystemHaptics.tap();
+      refreshState();
+    },
+    [fitnessRepo, refreshState]
+  );
+
+  // Action: Check-in Skincare Routine
+  const checkInSkincareRoutine = React.useCallback(
+    (routineType: 'am' | 'pm' | 'sunscreen') => {
+      if (!fitnessRepo) throw new Error('Fitness repository not initialized');
+      fitnessRepo.checkInSkincareRoutine(routineType);
+      SystemHaptics.tap();
+      refreshState();
+    },
+    [fitnessRepo, refreshState]
+  );
+
+  // Action: Save Recovery Log
+  const saveRecoveryLog = React.useCallback(
+    (params: Parameters<FitnessLooksmaxingRepository['saveRecoveryLog']>[0]) => {
+      if (!fitnessRepo) throw new Error('Fitness repository not initialized');
+      fitnessRepo.saveRecoveryLog(params);
+      SystemHaptics.tap();
+      refreshState();
+    },
+    [fitnessRepo, refreshState]
+  );
+
   const contextValue: SystemContextValue = {
     state,
     isLoading,
@@ -1171,6 +1590,10 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
     systemsRepo,
     soloLevelingRepo,
     regressionRepo,
+    roadmapRepo,
+    devRoadmapRepo,
+    habitRepo,
+    fitnessRepo,
     photoManager,
     backupManager,
     driver,
@@ -1226,6 +1649,26 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
     addCompanionAffinity,
     createCustomCraftingRecipe,
     updateCustomProfile,
+    toggleRoadmapItem,
+    toggleRoadmapSubtask,
+    toggleRoadmapTopicCompletion,
+    updateRoadmapTopicNotes,
+    togglePortfolioProject,
+    toggleTargetRole,
+    toggleOpenSkillActive,
+    toggleOpenSkillFavorite,
+    recordSkillPractice,
+    recordHabitCheckIn,
+    revertHabitCheckIn,
+    updateHabitRotation,
+    createCustomHabit,
+    saveTrainingProfile,
+    completeWorkoutSession,
+    logRunningSession,
+    saveNutritionLog,
+    logSupplement,
+    checkInSkincareRoutine,
+    saveRecoveryLog,
   };
 
   if (isLoading) {

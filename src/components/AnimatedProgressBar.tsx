@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
+import { View, Text, StyleSheet, Animated, Easing, LayoutChangeEvent } from 'react-native';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../theme/tokens.ts';
 
 interface AnimatedProgressBarProps {
@@ -11,7 +11,7 @@ interface AnimatedProgressBarProps {
   accentColor?: string;
 }
 
-export function AnimatedProgressBar({
+export const AnimatedProgressBar = React.memo(function AnimatedProgressBar({
   label,
   currentValue,
   maxValue,
@@ -20,20 +20,29 @@ export function AnimatedProgressBar({
   accentColor = SYSTEM_COLORS.accentPrimary,
 }: AnimatedProgressBarProps) {
   const percentage = Math.min(100, Math.max(0, Math.round((currentValue / (maxValue || 1)) * 100)));
-  const animatedWidth = React.useRef(new Animated.Value(0)).current;
+  const animProgress = React.useRef(new Animated.Value(0)).current;
+  const [trackWidth, setTrackWidth] = React.useState<number>(0);
 
   React.useEffect(() => {
-    Animated.timing(animatedWidth, {
+    Animated.timing(animProgress, {
       toValue: percentage,
-      duration: 700,
+      duration: 650,
       easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
+      useNativeDriver: true,
     }).start();
-  }, [percentage, animatedWidth]);
+  }, [percentage, animProgress]);
 
-  const widthInterpolation = animatedWidth.interpolate({
+  const handleTrackLayout = (e: LayoutChangeEvent) => {
+    const width = e.nativeEvent.layout.width;
+    if (width > 0 && Math.abs(width - trackWidth) > 1) {
+      setTrackWidth(width);
+    }
+  };
+
+  const effectiveWidth = trackWidth > 0 ? trackWidth : 320;
+  const translateX = animProgress.interpolate({
     inputRange: [0, 100],
-    outputRange: ['0%', '100%'],
+    outputRange: [-effectiveWidth, 0],
   });
 
   return (
@@ -45,14 +54,15 @@ export function AnimatedProgressBar({
         </Text>
       </View>
 
-      <View style={styles.track}>
+      <View style={styles.track} onLayout={handleTrackLayout}>
         <Animated.View
+          renderToHardwareTextureAndroid={true}
           style={[
             styles.fill,
             {
-              width: widthInterpolation,
               backgroundColor: accentColor,
               shadowColor: accentColor,
+              transform: [{ translateX }],
             },
           ]}
         />
@@ -61,7 +71,7 @@ export function AnimatedProgressBar({
       {subtext ? <Text style={styles.subtext}>{subtext}</Text> : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {
@@ -90,9 +100,14 @@ const styles = StyleSheet.create({
     borderRadius: SYSTEM_RADII.pill,
     overflow: 'hidden',
     position: 'relative',
+    width: '100%',
   },
   fill: {
-    height: '100%',
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: '100%',
     borderRadius: SYSTEM_RADII.pill,
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.6,
@@ -100,9 +115,8 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   subtext: {
-    color: SYSTEM_COLORS.textMuted,
-    fontSize: 10,
+    color: SYSTEM_COLORS.textSecondary,
+    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
     marginTop: 4,
-    letterSpacing: 0.3,
   },
 });

@@ -19,6 +19,8 @@ import { EditQuestModal } from '../../src/components/EditQuestModal.tsx';
 import { CustomizeConditioningModal } from '../../src/components/CustomizeConditioningModal.tsx';
 import { QuestCompletionToast } from '../../src/components/QuestCompletionToast.tsx';
 import { CreateCustomDungeonModal } from '../../src/components/CreateCustomDungeonModal.tsx';
+import { ContinuousRoadmapView } from '../../src/components/ContinuousRoadmapView.tsx';
+import { DevelopmentRoadmap10StagesView } from '../../src/components/DevelopmentRoadmap10StagesView.tsx';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../../src/theme/tokens.ts';
 import {
@@ -63,6 +65,8 @@ export default function QuestsScreen() {
     completeDailyWorkout,
     customizeWorkoutTargets,
     togglePenaltyZone,
+    toggleRoadmapItem,
+    toggleRoadmapSubtask,
     dungeonFocusRepo,
     refreshState,
   } = useSystemState();
@@ -98,8 +102,9 @@ export default function QuestsScreen() {
   });
 
   // Filter Tabs
-  type FilterTabType = 'ALL' | 'TODAYS' | 'DAILY' | 'DIRECTIVES' | 'DUNGEONS' | 'FOCUS' | 'MATRIX';
+  type FilterTabType = 'ALL' | 'ROADMAP' | 'TODAYS' | 'DAILY' | 'DIRECTIVES' | 'DUNGEONS' | 'FOCUS' | 'MATRIX';
   const [filterTab, setFilterTab] = React.useState<FilterTabType>('ALL');
+  const [roadmapMode, setRoadmapMode] = React.useState<'10_STAGE_AIML' | 'LIFE_CAREER'>('10_STAGE_AIML');
 
   const todayIndex = new Date().getDay();
   const todayName = DAYS_LONG[todayIndex];
@@ -311,7 +316,7 @@ export default function QuestsScreen() {
 
         {/* Category & Schedule Filter Pills */}
         <View style={styles.filterBar}>
-          {(['ALL', 'TODAYS', 'DAILY', 'DIRECTIVES', 'DUNGEONS', 'FOCUS', 'MATRIX'] as const).map((tab) => (
+          {(['ALL', 'ROADMAP', 'TODAYS', 'DAILY', 'DIRECTIVES', 'DUNGEONS', 'FOCUS', 'MATRIX'] as const).map((tab) => (
             <TouchableOpacity
               key={tab}
               style={[styles.filterPill, filterTab === tab && styles.filterPillActive]}
@@ -323,6 +328,8 @@ export default function QuestsScreen() {
               <Text style={[styles.filterPillText, filterTab === tab && styles.filterPillTextActive]}>
                 {tab === 'ALL'
                   ? 'ALL'
+                  : tab === 'ROADMAP'
+                  ? '🗺️ ROADMAP'
                   : tab === 'TODAYS'
                   ? `TODAY'S (${DAYS_SHORT[todayIndex]})`
                   : tab === 'DAILY'
@@ -338,6 +345,75 @@ export default function QuestsScreen() {
             </TouchableOpacity>
           ))}
         </View>
+
+        {/* Roadmap Switcher & Views */}
+        {filterTab === 'ROADMAP' && (
+          <View style={styles.roadmapModeSwitcher}>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              style={[
+                styles.roadmapModeBtn,
+                roadmapMode === '10_STAGE_AIML' && styles.roadmapModeBtnActive,
+              ]}
+              onPress={() => {
+                SystemHaptics.tap();
+                setRoadmapMode('10_STAGE_AIML');
+              }}
+            >
+              <Text
+                style={[
+                  styles.roadmapModeBtnText,
+                  roadmapMode === '10_STAGE_AIML' && styles.roadmapModeBtnTextActive,
+                ]}
+              >
+                10-STAGE AI/ML ROADMAP (947 TOPICS)
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.8}
+              style={[
+                styles.roadmapModeBtn,
+                roadmapMode === 'LIFE_CAREER' && styles.roadmapModeBtnActive,
+              ]}
+              onPress={() => {
+                SystemHaptics.tap();
+                setRoadmapMode('LIFE_CAREER');
+              }}
+            >
+              <Text
+                style={[
+                  styles.roadmapModeBtnText,
+                  roadmapMode === 'LIFE_CAREER' && styles.roadmapModeBtnTextActive,
+                ]}
+              >
+                LIFE & HABIT ROADMAP
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {filterTab === 'ROADMAP' && roadmapMode === '10_STAGE_AIML' && (
+          <DevelopmentRoadmap10StagesView />
+        )}
+
+        {((filterTab === 'ROADMAP' && roadmapMode === 'LIFE_CAREER') || filterTab === 'ALL') && (
+          <ContinuousRoadmapView
+            items={state.roadmapItems || []}
+            metrics={
+              state.roadmapMetrics || {
+                overallPercentage: 0,
+                completedCount: 0,
+                totalCount: 0,
+                totalEarnedXp: 0,
+                totalRemainingXp: 0,
+                categoryBreakdown: {},
+              }
+            }
+            onToggleItem={toggleRoadmapItem}
+            onToggleSubtask={toggleRoadmapSubtask}
+          />
+        )}
 
         {/* Tactical Eisenhower Threat Matrix (S/A/B/C Quadrants) */}
         {(filterTab === 'ALL' || filterTab === 'MATRIX') && (
@@ -1269,5 +1345,36 @@ const styles = StyleSheet.create({
   filterPillTextActive: {
     color: SYSTEM_COLORS.accentPrimary,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.bold,
+  },
+  roadmapModeSwitcher: {
+    flexDirection: 'row',
+    backgroundColor: '#0f172a',
+    borderRadius: SYSTEM_RADII.md,
+    borderWidth: 1,
+    borderColor: '#1e293b',
+    padding: 3,
+    marginBottom: SYSTEM_SPACING.md,
+  },
+  roadmapModeBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: SYSTEM_RADII.sm,
+  },
+  roadmapModeBtnActive: {
+    backgroundColor: 'rgba(56, 189, 248, 0.18)',
+    borderWidth: 1,
+    borderColor: '#38bdf8',
+  },
+  roadmapModeBtnText: {
+    color: '#64748B',
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  roadmapModeBtnTextActive: {
+    color: '#38bdf8',
   },
 });

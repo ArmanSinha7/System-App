@@ -37,6 +37,7 @@ export default function RootLayout() {
         <Stack.Screen name="companions/index" options={{ headerShown: false }} />
         <Stack.Screen name="development-arcs/index" options={{ title: 'DEVELOPMENT ARCS // SEASONS' }} />
         <Stack.Screen name="ai-assistant/index" options={{ title: 'SYSTEM INTELLIGENCE // ADVISOR' }} />
+        <Stack.Screen name="roadmap/index" options={{ title: 'AI/ML 10-STAGE ROADMAP' }} />
       </Stack>
     </SystemStateProvider>
   );

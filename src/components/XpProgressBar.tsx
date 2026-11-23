@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
+import { View, Text, StyleSheet, Animated, Easing, LayoutChangeEvent } from 'react-native';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../theme/tokens.ts';
 
 interface XpProgressBarProps {
@@ -10,7 +10,7 @@ interface XpProgressBarProps {
   rightSubtext?: string;
 }
 
-export function XpProgressBar({
+export const XpProgressBar = React.memo(function XpProgressBar({
   label,
   currentXp,
   requiredXp,
@@ -20,19 +20,28 @@ export function XpProgressBar({
   const safeRatio = requiredXp > 0 ? Math.min(1, Math.max(0, currentXp / requiredXp)) : 0;
   const pct = Math.round(safeRatio * 100);
   const fillAnim = React.useRef(new Animated.Value(0)).current;
+  const [trackWidth, setTrackWidth] = React.useState<number>(0);
 
   React.useEffect(() => {
     Animated.timing(fillAnim, {
       toValue: pct,
       duration: 600,
       easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
+      useNativeDriver: true,
     }).start();
   }, [pct, fillAnim]);
 
-  const widthInterpolation = fillAnim.interpolate({
+  const handleTrackLayout = (e: LayoutChangeEvent) => {
+    const width = e.nativeEvent.layout.width;
+    if (width > 0 && Math.abs(width - trackWidth) > 1) {
+      setTrackWidth(width);
+    }
+  };
+
+  const effectiveWidth = trackWidth > 0 ? trackWidth : 320;
+  const translateX = fillAnim.interpolate({
     inputRange: [0, 100],
-    outputRange: ['0%', '100%'],
+    outputRange: [-effectiveWidth, 0],
   });
 
   return (
@@ -43,21 +52,22 @@ export function XpProgressBar({
           {currentXp} / {requiredXp} XP ({pct}%){rightSubtext ? ` • ${rightSubtext}` : ''}
         </Text>
       </View>
-      <View style={styles.track}>
+      <View style={styles.track} onLayout={handleTrackLayout}>
         <Animated.View
+          renderToHardwareTextureAndroid={true}
           style={[
             styles.fill,
             {
-              width: widthInterpolation,
               backgroundColor: accentColor,
               shadowColor: accentColor,
+              transform: [{ translateX }],
             },
           ]}
         />
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {
@@ -85,9 +95,15 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: SYSTEM_COLORS.borderSubtle,
+    position: 'relative',
+    width: '100%',
   },
   fill: {
-    height: '100%',
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: '100%',
     borderRadius: SYSTEM_RADII.pill,
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.5,

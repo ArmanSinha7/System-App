@@ -12,6 +12,13 @@
 
 import type { SqlDatabaseDriver } from '../client.ts';
 import { calculateBmi } from '../../services/assessment-engine/index.ts';
+import { INITIAL_ROADMAP_ITEMS } from '../../constants/roadmapTemplates.ts';
+import { INITIAL_HABIT_TEMPLATES } from '../../constants/habitTemplates.ts';
+import { FITNESS_EXERCISE_LIBRARY } from '../../constants/fitnessExerciseLibrary.ts';
+import { ALL_10_ROADMAP_STAGES } from '../../constants/roadmap10StagesData.ts';
+import { ALL_55_PROJECTS } from '../../constants/roadmap55ProjectsData.ts';
+import { CAREER_ROLES_DATA } from '../../constants/careerRolesData.ts';
+import { OPEN_SKILLS_DIRECTORY } from '../../constants/openSkillsDirectory.ts';
 
 export function seedInitialDatabase(driver: SqlDatabaseDriver): void {
   const now = new Date().toISOString();
@@ -759,6 +766,303 @@ export function seedInitialDatabase(driver: SqlDatabaseDriver): void {
           JSON.stringify([{ branchCode: dq.branch, percentage: 100 }]),
           dq.recurrence,
           JSON.stringify(dq.days),
+          now,
+        ]
+      );
+    }
+
+    // Seed Continuous Roadmap Items (35+ continuous items across 6 categories, no artificial locks)
+    for (const item of INITIAL_ROADMAP_ITEMS) {
+      driver.run(
+        `INSERT OR IGNORE INTO continuous_roadmap_items (
+          id, title, short_description, detailed_explanation, category,
+          importance, weight, estimated_time, associated_skills_json,
+          xp_reward, is_completed, completed_at, notes, supporting_evidence,
+          subtasks_json, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, NULL, NULL, ?, ?, ?)`,
+        [
+          item.id,
+          item.title,
+          item.shortDescription,
+          item.detailedExplanation,
+          item.category,
+          item.importance,
+          item.weight,
+          item.estimatedTime,
+          JSON.stringify(item.associatedSkills ?? []),
+          item.xpReward,
+          JSON.stringify(item.subtasks?.map((s) => ({ ...s, isCompleted: false })) ?? []),
+          now,
+          now,
+        ]
+      );
+    }
+
+    // Seed Advanced Habits (21-item specification with Mode A, Mode B, Mode C)
+    for (const h of INITIAL_HABIT_TEMPLATES) {
+      driver.run(
+        `INSERT OR IGNORE INTO advanced_habits (
+          id, name, description, category, icon, color, mode, frequency,
+          target_days_per_week, target_weekdays_json, xp_reward, value_type,
+          unit, target_value, select_options_json, is_rotational,
+          current_rotation_selection, is_active, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+        [
+          h.id,
+          h.name,
+          h.description,
+          h.category,
+          h.icon,
+          h.color,
+          h.defaultMode,
+          h.frequency,
+          h.targetDaysPerWeek,
+          JSON.stringify(h.targetWeekdays ?? [0, 1, 2, 3, 4, 5, 6]),
+          h.xpReward,
+          h.valueType,
+          h.unit ?? null,
+          h.targetValue ?? null,
+          JSON.stringify(h.selectOptions ?? []),
+          h.isRotational ? 1 : 0,
+          h.selectOptions && h.selectOptions.length > 0 ? h.selectOptions[0] : null,
+          now,
+          now,
+        ]
+      );
+    }
+
+    // Seed Foundational Exercise Library
+    for (const ex of FITNESS_EXERCISE_LIBRARY) {
+      driver.run(
+        `INSERT OR IGNORE INTO exercise_library (
+          id, name, category, primary_muscles_json, secondary_muscles_json,
+          equipment, difficulty, starting_position, execution_steps_json,
+          breathing_cues, form_reminders_json, common_mistakes_json,
+          easier_variation, harder_variation, safety_considerations,
+          icon_glyph, is_custom, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+        [
+          ex.id,
+          ex.name,
+          ex.category,
+          JSON.stringify(ex.primaryMuscles),
+          JSON.stringify(ex.secondaryMuscles),
+          ex.equipment,
+          ex.difficulty,
+          ex.startingPosition,
+          JSON.stringify(ex.executionSteps),
+          ex.breathingCues ?? null,
+          JSON.stringify(ex.formReminders),
+          JSON.stringify(ex.commonMistakes),
+          ex.easierVariation ?? null,
+          ex.harderVariation ?? null,
+          ex.safetyConsiderations ?? null,
+          ex.illustrationGlyph ?? null,
+          now,
+        ]
+      );
+    }
+
+    // Seed Baseline Fitness Training Profile
+    driver.run(
+      `INSERT OR IGNORE INTO fitness_training_profile (
+        player_id, age, training_experience, primary_physique_goal,
+        secondary_fitness_goal, preferred_environment, available_equipment_json,
+        training_days_per_week, preferred_session_minutes, current_weight_kg,
+        target_weight_kg, chest_cm, waist_cm, arms_cm, quads_cm,
+        movement_limitations_json, cardio_preference, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        'player-1',
+        21,
+        'intermediate',
+        'Athletic',
+        'Functional hypertrophy, cardio stamina & dynamic athleticism',
+        'commercial_gym',
+        JSON.stringify(['barbell', 'dumbbells', 'cables', 'machines', 'pullup_bar', 'bodyweight']),
+        4,
+        60,
+        69.0,
+        74.0,
+        98.0,
+        78.0,
+        36.0,
+        55.0,
+        JSON.stringify([]),
+        'running',
+        now,
+        now,
+      ]
+    );
+
+    // Seed Baseline Skincare & Grooming Profile
+    driver.run(
+      `INSERT OR IGNORE INTO skincare_profile (
+        player_id, skin_type, concerns_json, am_routine_completed_today,
+        pm_routine_completed_today, sunscreen_applied_today, last_am_check_in,
+        last_pm_check_in, created_at, updated_at
+      ) VALUES (?, ?, ?, 0, 0, 0, NULL, NULL, ?, ?)`,
+      [
+        'player-1',
+        'combination',
+        JSON.stringify(['hydration', 'uv_protection', 'barrier_health']),
+        now,
+        now,
+      ]
+    );
+
+    // Seed Explicit 10 Stages, Categories, and Topics (Completely Unlocked)
+    for (const stage of ALL_10_ROADMAP_STAGES) {
+      driver.run(
+        `INSERT OR IGNORE INTO roadmap_stages (
+          id, stage_number, title, theme, recommended_duration, estimated_hours,
+          objectives_json, completion_checklist_json, accent_color, cover_image, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          stage.id,
+          stage.stageNumber,
+          stage.title,
+          stage.theme,
+          stage.recommendedDuration,
+          stage.estimatedHours,
+          JSON.stringify(stage.objectives),
+          JSON.stringify(stage.completionChecklist),
+          stage.accentColor,
+          stage.coverImage ?? null,
+          now,
+        ]
+      );
+
+      for (const cat of stage.categories) {
+        driver.run(
+          `INSERT OR IGNORE INTO roadmap_categories (
+            id, stage_id, category_number, name, description, icon, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [cat.id, cat.stageId, cat.categoryNumber, cat.name, cat.description, cat.icon, now]
+        );
+
+        for (const topic of cat.topics) {
+          driver.run(
+            `INSERT OR IGNORE INTO roadmap_topics (
+              id, stage_id, category_id, topic_number, title, description, why_it_matters,
+              concepts_json, practical_assignments_json, example_implementation,
+              libraries_and_tools_json, suggested_resources_json, related_projects_json,
+              associated_skills_json, estimated_minutes, importance, weight, xp_reward,
+              status, is_completed, completed_at, personal_notes, evidence_url, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, NULL, NULL, ?, ?)`,
+            [
+              topic.id,
+              topic.stageId,
+              topic.categoryId,
+              topic.topicNumber,
+              topic.title,
+              topic.description,
+              topic.whyItMatters,
+              JSON.stringify(topic.concepts),
+              JSON.stringify(topic.practicalAssignments),
+              topic.exampleImplementation ?? null,
+              JSON.stringify(topic.librariesAndTools),
+              JSON.stringify(topic.suggestedResources),
+              JSON.stringify(topic.relatedProjects),
+              JSON.stringify(topic.associatedSkills),
+              topic.estimatedMinutes,
+              topic.importance,
+              topic.weight,
+              topic.xpReward,
+              'not_started',
+              now,
+              now,
+            ]
+          );
+        }
+      }
+    }
+
+    // Seed 55 Portfolio Projects across 4 Tiers (Micro, Core, Production, Elite)
+    for (const proj of ALL_55_PROJECTS) {
+      driver.run(
+        `INSERT OR IGNORE INTO portfolio_projects (
+          id, title, tier, category, difficulty, description, expected_outcome,
+          suggested_stack_json, linked_skills_json, checklist_json, xp_reward,
+          estimated_hours, status, is_completed, github_url, live_demo_url,
+          documentation_url, architecture_diagram, evidence_notes, completed_at,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, NULL, NULL, NULL, NULL, NULL, ?, ?)`,
+        [
+          proj.id,
+          proj.title,
+          proj.tier,
+          proj.category,
+          proj.difficulty,
+          proj.description,
+          proj.expectedOutcome,
+          JSON.stringify(proj.suggestedStack),
+          JSON.stringify(proj.linkedSkills),
+          JSON.stringify(proj.checklist),
+          proj.xpReward,
+          proj.estimatedHours,
+          proj.status,
+          now,
+          now,
+        ]
+      );
+    }
+
+    // Seed 8 Career Role Tracks with Unlocked Informational Readiness
+    for (const role of CAREER_ROLES_DATA) {
+      driver.run(
+        `INSERT OR IGNORE INTO career_roles (
+          id, title, description, icon, color, market_demand, primary_focus,
+          is_target, required_skills_json, recommended_stages_json,
+          recommended_projects_json, interview_topics_json, readiness_rubric_json,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          role.id,
+          role.title,
+          role.description,
+          role.icon,
+          role.color,
+          role.marketDemand,
+          role.primaryFocus,
+          role.isTarget ? 1 : 0,
+          JSON.stringify(role.requiredSkills),
+          JSON.stringify(role.recommendedStages),
+          JSON.stringify(role.recommendedProjects),
+          JSON.stringify(role.interviewTopics),
+          JSON.stringify(role.readinessRubric),
+          now,
+          now,
+        ]
+      );
+    }
+
+    // Seed 12-Group Open Skill Directory (Completely Unlocked)
+    for (const skill of OPEN_SKILLS_DIRECTORY) {
+      driver.run(
+        `INSERT OR IGNORE INTO open_skills (
+          id, name, group_name, description, icon, color, is_active, is_favorite,
+          status, practice_sessions_count, total_focus_minutes, earned_xp,
+          related_topic_ids_json, related_skill_ids_json, personal_notes,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          skill.id,
+          skill.name,
+          skill.groupName,
+          skill.description,
+          skill.icon,
+          skill.color,
+          skill.isActive ? 1 : 0,
+          skill.isFavorite ? 1 : 0,
+          skill.status,
+          skill.practiceSessionsCount,
+          skill.totalFocusMinutes,
+          skill.earnedXp,
+          JSON.stringify(skill.relatedTopicIds),
+          JSON.stringify(skill.relatedSkillIds),
+          skill.personalNotes ?? null,
+          now,
           now,
         ]
       );

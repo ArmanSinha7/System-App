@@ -36,20 +36,19 @@ const SPEED_CONFIG: Record<ManaParticleSpeed, { baseDuration: number; variance: 
   fast: { baseDuration: 3200, variance: 1000, stagger: 180 },
 };
 
-export function AnimatedManaParticles({
+export const AnimatedManaParticles = React.memo(function AnimatedManaParticles({
   particleColor = SYSTEM_COLORS.accentPrimary,
   count = 12,
   speed = 'normal',
   style,
 }: AnimatedManaParticlesProps) {
   const [containerHeight, setContainerHeight] = React.useState<number>(800);
-  const effectiveCount = Math.max(8, Math.min(28, count));
+  const effectiveCount = Math.max(6, Math.min(18, count));
   const speedSpec = SPEED_CONFIG[speed] ?? SPEED_CONFIG.normal;
 
   // Generate deterministic particle definitions
   const particles = React.useMemo<ParticleConfig[]>(() => {
     return Array.from({ length: effectiveCount }, (_, index) => {
-      // Deterministic pseudo-random distribution across horizontal span
       const horizontalOffset = ((index * 37 + 13) % 92) + 4; // 4% to 96%
       const sizeMod = (index % 4);
       const size = 2.5 + sizeMod * 1.1; // 2.5px to 5.8px
@@ -139,6 +138,7 @@ export function AnimatedManaParticles({
         return (
           <Animated.View
             key={`mana-particle-${p.id}`}
+            renderToHardwareTextureAndroid={true}
             style={[
               styles.particle,
               {
@@ -147,7 +147,6 @@ export function AnimatedManaParticles({
                 height: p.size,
                 borderRadius: p.size / 2,
                 backgroundColor: particleColor,
-                shadowColor: particleColor,
                 opacity,
                 transform: [{ translateY }, { translateX }, { scale }],
               },
@@ -169,7 +168,7 @@ export function AnimatedManaParticles({
       })}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {
@@ -182,13 +181,9 @@ const styles = StyleSheet.create({
     bottom: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.95,
-    shadowRadius: 6,
-    elevation: 4,
   },
   particleCore: {
     backgroundColor: '#FFFFFF',
-    opacity: 0.85,
+    opacity: 0.9,
   },
 });

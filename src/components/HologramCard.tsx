@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { View, Text, StyleSheet, ViewStyle, Animated, Easing } from 'react-native';
+import { View, Text, StyleSheet, ViewStyle, StyleProp, Animated, Easing } from 'react-native';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../theme/tokens.ts';
 
 interface HologramCardProps {
@@ -10,7 +10,7 @@ interface HologramCardProps {
   accentColor?: string;
   pulse?: boolean;
   children: React.ReactNode;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
 }
 
 export function HologramCard({

@@ -115,6 +115,32 @@ export default function TabsLayout() {
           }}
         />
         <Tabs.Screen
+          name="habits"
+          options={{
+            title: 'HABITS',
+            headerTitle: 'SYSTEM // HABIT CADENCE',
+            tabBarIcon: ({ focused, color }: { focused: boolean; color: string }) => (
+              <CyberneticTabIcon focused={focused} color={color} glyph="⚡" />
+            ),
+            tabBarLabel: ({ focused, color }: { focused: boolean; color: string }) => (
+              <CyberneticTabLabel focused={focused} color={color} title="HABITS" />
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="fitness"
+          options={{
+            title: 'FITNESS',
+            headerTitle: 'SYSTEM // FITNESS & LOOKSMAXING',
+            tabBarIcon: ({ focused, color }: { focused: boolean; color: string }) => (
+              <CyberneticTabIcon focused={focused} color={color} glyph="⚔️" />
+            ),
+            tabBarLabel: ({ focused, color }: { focused: boolean; color: string }) => (
+              <CyberneticTabLabel focused={focused} color={color} title="FITNESS" />
+            ),
+          }}
+        />
+        <Tabs.Screen
           name="skills"
           options={{
             title: 'SKILLS',

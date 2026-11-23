@@ -11,7 +11,6 @@ import {
 } from 'react-native';
 import {
   SYSTEM_COLORS,
-  SYSTEM_TYPOGRAPHY,
 } from '../../theme/tokens.ts';
 
 export interface CyberneticGridBackgroundProps {
@@ -38,7 +37,7 @@ const CROSSHAIR_ANCHORS = [
   { x: 90, y: 80 },
 ];
 
-export function CyberneticGridBackground({
+export const CyberneticGridBackground = React.memo(function CyberneticGridBackground({
   children,
   style,
   animatedGrid = true,
@@ -120,6 +119,7 @@ export function CyberneticGridBackground({
       <View pointerEvents="none" style={styles.gridLayer}>
         {/* Subtle coordinate matrix lines */}
         <Animated.View
+          renderToHardwareTextureAndroid={true}
           style={[
             StyleSheet.absoluteFillObject,
             { opacity: animatedGrid ? matrixDynamicOpacity : clampedOpacity },
@@ -170,6 +170,7 @@ export function CyberneticGridBackground({
         {/* Sweeping Scanline Light Beam */}
         {animatedGrid && (
           <Animated.View
+            renderToHardwareTextureAndroid={true}
             style={[
               styles.scanlineBeam,
               {
@@ -211,7 +212,7 @@ export function CyberneticGridBackground({
       <View style={styles.contentLayer}>{children}</View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   root: {
@@ -248,51 +249,43 @@ const styles = StyleSheet.create({
     marginTop: -5,
     alignItems: 'center',
     justifyContent: 'center',
-    opacity: 0.45,
   },
   crosshairH: {
     position: 'absolute',
     width: 9,
-    height: 1.5,
-    borderRadius: 0.5,
+    height: 1,
+    opacity: 0.5,
   },
   crosshairV: {
     position: 'absolute',
-    width: 1.5,
+    width: 1,
     height: 9,
-    borderRadius: 0.5,
+    opacity: 0.5,
   },
   scanlineBeam: {
     position: 'absolute',
     left: 0,
     right: 0,
-    height: 80,
-    pointerEvents: 'none',
+    height: 70,
+    justifyContent: 'center',
   },
   scanlineAura: {
     position: 'absolute',
     left: 0,
     right: 0,
-    top: 0,
-    bottom: 0,
+    height: 38,
     opacity: 0.05,
   },
   scanlineLaser: {
     position: 'absolute',
     left: 0,
     right: 0,
-    top: 38,
-    height: 2,
-    opacity: 0.4,
-    shadowColor: SYSTEM_COLORS.accentPrimary,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.9,
-    shadowRadius: 8,
-    elevation: 4,
+    height: 1.5,
+    opacity: 0.45,
   },
   telemetryLayer: {
     position: 'absolute',
-    bottom: 6,
+    bottom: 8,
     left: 12,
     right: 12,
     flexDirection: 'row',
@@ -301,8 +294,7 @@ const styles = StyleSheet.create({
   },
   telemetryText: {
     fontSize: 9,
-    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    fontFamily: 'Courier',
+    letterSpacing: 0.5,
   },
 });
