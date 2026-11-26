@@ -3,6 +3,7 @@ import {
   ScrollView,
   View,
   Text,
+  Image,
   TouchableOpacity,
   StyleSheet,
   TextInput,
@@ -17,13 +18,23 @@ import {
   ShimmerBadge,
   PulsingGlowBorder,
 } from '../../src/components/effects/index.ts';
+import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
 import { useSystemState } from '../../src/hooks/useSystemState.ts';
 import { SystemHaptics } from '../../src/services/haptics/index.ts';
 import type { CraftingRecipe } from '../../src/types/domain.ts';
 
+const RELIC_FORGE_BANNER = require('../../assets/images/banners/relic_forge.jpg');
+
 export default function CraftingScreen() {
   const router = useRouter();
-  const { state, craftRelic, createCustomCraftingRecipe, awardTokens } = useSystemState();
+  const {
+    state,
+    craftRelic,
+    createCustomCraftingRecipe,
+    deleteCraftingRecipe,
+    awardTokens,
+    openQuickQuestModal,
+  } = useSystemState();
 
   const [isCustomModalOpen, setIsCustomModalOpen] = React.useState(false);
   const [forgedCelebrationModal, setForgedCelebrationModal] = React.useState<{
@@ -190,6 +201,72 @@ export default function CraftingScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {/* Dark Fantasy Forge Banner */}
+        <View
+          style={{
+            height: 136,
+            borderRadius: SYSTEM_RADII.lg,
+            overflow: 'hidden',
+            borderWidth: 1,
+            borderColor: 'rgba(168, 85, 247, 0.4)',
+            marginBottom: 14,
+            backgroundColor: '#0A0F1D',
+            position: 'relative',
+          }}
+        >
+          <Image
+            source={RELIC_FORGE_BANNER}
+            style={{ width: '100%', height: '100%' }}
+            resizeMode="cover"
+          />
+          <View
+            style={{
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              backgroundColor: 'rgba(7, 11, 20, 0.45)',
+              justifyContent: 'flex-end',
+              padding: 12,
+            }}
+          >
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <View>
+                <Text style={{ color: '#C084FC', fontSize: 9.5, fontWeight: '800', letterSpacing: 1 }}>
+                  // ARTIFACT TRANSMUTATION SANCTUM
+                </Text>
+                <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>
+                  FORGE RELICS FROM REAL-LIFE EFFORT
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  SystemHaptics.tap();
+                  openQuickQuestModal({
+                    title: 'Earn Forge Catalyst Tokens',
+                    description: 'Complete a deep work, Codex review, or endurance session to earn Catalyst Tokens.',
+                    category: 'Discipline',
+                    branch: 'DISC',
+                    baseXp: 35,
+                    sourceLabel: 'The Forge',
+                  });
+                }}
+                style={{
+                  backgroundColor: 'rgba(7, 11, 20, 0.85)',
+                  borderWidth: 1,
+                  borderColor: '#C084FC',
+                  borderRadius: 8,
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                }}
+              >
+                <Text style={{ color: '#E9D5FF', fontSize: 10, fontWeight: '900' }}>+ ADD QUEST</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+
         {/* Token Balance Header Banner */}
         <View style={styles.tokenSectionHeader}>
           <Text style={styles.sectionTitle}>ACHIEVEMENT TOKEN BALANCES // CATALYST CORES</Text>
@@ -316,15 +393,24 @@ export default function CraftingScreen() {
                       <Text style={styles.relicName}>{recipe.relicName}</Text>
                     </View>
 
-                    {recipe.isCrafted ? (
-                      <View style={styles.activePill}>
-                        <Text style={styles.activePillText}>★ PERMANENT ACTIVE</Text>
-                      </View>
-                    ) : (
-                      <View style={[styles.typeBadge, { borderColor: SYSTEM_COLORS.borderSubtle }]}>
-                        <Text style={styles.typeBadgeText}>{recipe.relicType.toUpperCase()}</Text>
-                      </View>
-                    )}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      {recipe.isCrafted ? (
+                        <View style={styles.activePill}>
+                          <Text style={styles.activePillText}>★ PERMANENT ACTIVE</Text>
+                        </View>
+                      ) : (
+                        <View style={[styles.typeBadge, { borderColor: SYSTEM_COLORS.borderSubtle }]}>
+                          <Text style={styles.typeBadgeText}>{recipe.relicType.toUpperCase()}</Text>
+                        </View>
+                      )}
+                      <DeleteActionButton
+                        compact
+                        itemName={recipe.relicName}
+                        confirmTitle="Delete Recipe"
+                        confirmMessage={`Delete blueprint "${recipe.relicName}" from the Forge?`}
+                        onConfirm={() => deleteCraftingRecipe(recipe.id)}
+                      />
+                    </View>
                   </View>
 
                   {/* Permanent Perk Description */}

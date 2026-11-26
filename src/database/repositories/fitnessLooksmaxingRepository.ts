@@ -371,6 +371,10 @@ export class FitnessLooksmaxingRepository {
     return this.getExerciseById(id)!;
   }
 
+  public deleteExercise(id: string): void {
+    this.driver.run('DELETE FROM exercise_library WHERE id = ?', [id]);
+  }
+
   public seedExerciseLibrary(exercises: any[]): void {
     const count = this.driver.getFirst<{ cnt: number }>(
       'SELECT COUNT(*) as cnt FROM exercise_library'
@@ -422,6 +426,13 @@ export class FitnessLooksmaxingRepository {
       'SELECT * FROM workout_templates WHERE is_active = 1 ORDER BY created_at DESC'
     );
     return rows.map(this.mapRowToTemplate);
+  }
+
+  public deleteWorkoutTemplate(id: string): void {
+    this.driver.transaction(() => {
+      this.driver.run('UPDATE workout_sessions SET template_id = NULL WHERE template_id = ?', [id]);
+      this.driver.run('DELETE FROM workout_templates WHERE id = ?', [id]);
+    });
   }
 
   public getWorkoutTemplate(id: string): WorkoutTemplateRecord | null {
@@ -562,6 +573,20 @@ export class FitnessLooksmaxingRepository {
       const session = this.getWorkoutSession(params.sessionId);
       if (!session) throw new Error(`Workout session not found: ${params.sessionId}`);
 
+      // Idempotency: prevent double XP award if already finalized
+      if (session.completedAt) {
+        const player = this.driver.getFirst<any>(
+          'SELECT lifetime_xp, current_level FROM player_profile WHERE id = ?',
+          ['player-1']
+        );
+        return {
+          session,
+          awardedXp: 0,
+          newLifetimeXp: player?.lifetime_xp ?? 0,
+          newLevel: player?.current_level ?? 1,
+        };
+      }
+
       const now = new Date().toISOString();
       // Calculate XP: 15 base + bonus based on completed sets (capped at 35 XP)
       const awardedXp = Math.min(35, Math.max(15, 15 + Math.floor(session.completedSetsCount * 1.5)));
@@ -634,6 +659,81 @@ export class FitnessLooksmaxingRepository {
         newLifetimeXp,
         newLevel,
       };
+    });
+  }
+
+  public listWorkoutSessions(limit = 15): WorkoutSessionRecord[] {
+    const rows = this.driver.getAll<any>(
+      'SELECT * FROM workout_sessions ORDER BY session_date DESC, created_at DESC LIMIT ?',
+      [limit]
+    );
+    if (rows.length === 0) return [];
+
+    const sessionIds = rows.map((r) => r.id);
+    const placeholders = sessionIds.map(() => '?').join(', ');
+    const allSets = this.driver.getAll<any>(
+      `SELECT * FROM workout_sets WHERE session_id IN (${placeholders}) ORDER BY set_order ASC`,
+      sessionIds
+    );
+    const setsBySession = new Map<string, WorkoutSetRecord[]>();
+    for (const s of allSets) {
+      const list = setsBySession.get(s.session_id) ?? [];
+      list.push({
+        id: s.id,
+        sessionId: s.session_id,
+        exerciseId: s.exercise_id,
+        exerciseName: s.exercise_name,
+        setOrder: Number(s.set_order),
+        weightKg: Number(s.weight_kg),
+        repsCompleted: Number(s.reps_completed),
+        rpe: s.rpe != null ? Number(s.rpe) : null,
+        restSeconds: s.rest_seconds != null ? Number(s.rest_seconds) : null,
+        notes: s.notes,
+        createdAt: s.created_at,
+      });
+      setsBySession.set(s.session_id, list);
+    }
+
+    return rows.map((row) => ({
+      id: row.id,
+      templateId: row.template_id,
+      sessionTitle: row.session_title,
+      sessionDate: row.session_date,
+      durationMinutes: Number(row.duration_minutes || 0),
+      totalVolumeKg: Number(row.total_volume_kg || 0),
+      completedSetsCount: Number(row.completed_sets_count || 0),
+      averageRpe: Number(row.average_rpe || 7.5),
+      awardedXp: Number(row.awarded_xp || 0),
+      notes: row.notes,
+      completedAt: row.completed_at,
+      createdAt: row.created_at,
+      sets: setsBySession.get(row.id) ?? [],
+    }));
+  }
+
+  public deleteWorkoutSession(id: string): void {
+    this.driver.transaction(() => {
+      this.driver.run('DELETE FROM workout_sets WHERE session_id = ?', [id]);
+      this.driver.run('DELETE FROM workout_sessions WHERE id = ?', [id]);
+    });
+  }
+
+  public deleteWorkoutSet(setId: string): void {
+    this.driver.transaction(() => {
+      const existing = this.driver.getFirst<any>(
+        'SELECT session_id, weight_kg, reps_completed FROM workout_sets WHERE id = ?',
+        [setId]
+      );
+      if (!existing) return;
+      const vol = Number(existing.weight_kg || 0) * Number(existing.reps_completed || 0);
+      this.driver.run('DELETE FROM workout_sets WHERE id = ?', [setId]);
+      this.driver.run(
+        `UPDATE workout_sessions
+         SET total_volume_kg = MAX(0, total_volume_kg - ?),
+             completed_sets_count = MAX(0, completed_sets_count - 1)
+         WHERE id = ?`,
+        [vol, existing.session_id]
+      );
     });
   }
 
@@ -810,9 +910,25 @@ export class FitnessLooksmaxingRepository {
     return rows.map(this.mapRowToRunningSession);
   }
 
+  public deleteRunningSession(id: string): void {
+    this.driver.run('DELETE FROM running_sessions WHERE id = ?', [id]);
+  }
+
   // -------------------------------------------------------------
   // 6. Nutrition Tracking
   // -------------------------------------------------------------
+
+  public listNutritionLogs(limit = 14): NutritionLogRecord[] {
+    const rows = this.driver.getAll<any>(
+      'SELECT * FROM nutrition_logs ORDER BY log_date DESC LIMIT ?',
+      [limit]
+    );
+    return rows.map((r) => this.mapRowToNutrition(r));
+  }
+
+  public deleteNutritionLog(id: string): void {
+    this.driver.run('DELETE FROM nutrition_logs WHERE id = ?', [id]);
+  }
 
   public getNutritionLog(dateStr: string): NutritionLogRecord | null {
     const row = this.driver.getFirst<any>(
@@ -955,6 +1071,10 @@ export class FitnessLooksmaxingRepository {
     }));
   }
 
+  public deleteSupplementLog(id: string): void {
+    this.driver.run('DELETE FROM supplement_logs WHERE id = ?', [id]);
+  }
+
   // -------------------------------------------------------------
   // 8. Skincare & Looksmaxing
   // -------------------------------------------------------------
@@ -988,13 +1108,14 @@ export class FitnessLooksmaxingRepository {
       concerns = [];
     }
 
+    const today = new Date().toISOString().slice(0, 10);
     return {
       playerId: row.player_id,
       skinType: row.skin_type,
       concerns,
-      amRoutineCompletedToday: row.am_routine_completed_today === 1,
-      pmRoutineCompletedToday: row.pm_routine_completed_today === 1,
-      sunscreenAppliedToday: row.sunscreen_applied_today === 1,
+      amRoutineCompletedToday: row.last_am_check_in === today && row.am_routine_completed_today === 1,
+      pmRoutineCompletedToday: row.last_pm_check_in === today && row.pm_routine_completed_today === 1,
+      sunscreenAppliedToday: row.last_am_check_in === today && row.sunscreen_applied_today === 1,
       lastAmCheckIn: row.last_am_check_in,
       lastPmCheckIn: row.last_pm_check_in,
       createdAt: row.created_at,
@@ -1038,12 +1159,28 @@ export class FitnessLooksmaxingRepository {
 
       let col = 'am_routine_completed_today';
       let checkInCol = 'last_am_check_in';
+      let alreadyChecked = current.amRoutineCompletedToday;
       if (phase === 'pm') {
         col = 'pm_routine_completed_today';
         checkInCol = 'last_pm_check_in';
+        alreadyChecked = current.pmRoutineCompletedToday;
       } else if (phase === 'sunscreen') {
         col = 'sunscreen_applied_today';
         checkInCol = 'last_am_check_in';
+        alreadyChecked = current.sunscreenAppliedToday;
+      }
+
+      if (alreadyChecked) {
+        const player = this.driver.getFirst<any>(
+          'SELECT lifetime_xp, current_level FROM player_profile WHERE id = ?',
+          ['player-1']
+        );
+        return {
+          profile: current,
+          awardedXp: 0,
+          newLifetimeXp: player?.lifetime_xp ?? 0,
+          newLevel: player?.current_level ?? 1,
+        };
       }
 
       this.driver.run(
@@ -1055,7 +1192,13 @@ export class FitnessLooksmaxingRepository {
         [today, now, playerId]
       );
 
-      const awardedXp = 10;
+      const idempotencyKey = `skincare:${phase}:${today}`;
+      const existingLedger = this.driver.getFirst<any>(
+        'SELECT id FROM xp_ledger WHERE idempotency_key = ?',
+        [idempotencyKey]
+      );
+      const awardedXp = existingLedger ? 0 : 10;
+
       const player = this.driver.getFirst<any>(
         'SELECT lifetime_xp, current_level FROM player_profile WHERE id = ?',
         ['player-1']
@@ -1064,10 +1207,27 @@ export class FitnessLooksmaxingRepository {
       const newLifetimeXp = currentXp + awardedXp;
       const newLevel = calculateLevelProgress(newLifetimeXp).level;
 
-      this.driver.run(
-        'UPDATE player_profile SET lifetime_xp = ?, current_level = ?, updated_at = ? WHERE id = ?',
-        [newLifetimeXp, newLevel, now, 'player-1']
-      );
+      if (awardedXp > 0) {
+        this.driver.run(
+          'UPDATE player_profile SET lifetime_xp = ?, current_level = ?, updated_at = ? WHERE id = ?',
+          [newLifetimeXp, newLevel, now, 'player-1']
+        );
+        this.driver.run(
+          `INSERT INTO xp_ledger (
+            id, source_type, source_id, idempotency_key, global_xp_awarded,
+            branch_allocations_json, calculation_inputs_json, created_at
+          ) VALUES (?, 'milestone', ?, ?, ?, ?, ?, ?)`,
+          [
+            `xpl-skin-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            phase,
+            idempotencyKey,
+            awardedXp,
+            JSON.stringify(['VIT']),
+            JSON.stringify({ phase, date: today }),
+            now,
+          ]
+        );
+      }
 
       return {
         profile: this.getSkincareProfile(playerId),
@@ -1153,6 +1313,18 @@ export class FitnessLooksmaxingRepository {
   // -------------------------------------------------------------
   // 9. Sleep & Recovery
   // -------------------------------------------------------------
+
+  public listRecoveryLogs(limit = 14): RecoveryLogRecord[] {
+    const rows = this.driver.getAll<any>(
+      'SELECT * FROM recovery_logs ORDER BY log_date DESC LIMIT ?',
+      [limit]
+    );
+    return rows.map((r) => this.mapRowToRecovery(r));
+  }
+
+  public deleteRecoveryLog(id: string): void {
+    this.driver.run('DELETE FROM recovery_logs WHERE id = ?', [id]);
+  }
 
   public getRecoveryLog(dateStr: string): RecoveryLogRecord | null {
     const row = this.driver.getFirst<any>(

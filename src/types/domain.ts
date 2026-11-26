@@ -546,3 +546,6 @@ export interface DevelopmentArc {
 }
 
 
+
+
+export type { OpenSkillRecord } from './roadmap10Stages.ts';

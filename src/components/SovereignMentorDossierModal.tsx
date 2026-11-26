@@ -31,7 +31,9 @@ export type CharacterArchetype =
   | 'cha_haein'
   | 'bellion_marshal'
   | 'kamish_dragon'
-  | 'kaisel_wyvern';
+  | 'kaisel_wyvern'
+  | 'toji_fushiguro'
+  | 'baki_hanma';
 
 export const CHARACTER_ASSETS: Record<CharacterArchetype, any> = {
   jinwoo_monarch: require('../../assets/images/sung_jinwoo_hero.png'),
@@ -51,6 +53,8 @@ export const CHARACTER_ASSETS: Record<CharacterArchetype, any> = {
   bellion_marshal: require('../../assets/images/bellion_marshal.png'),
   kamish_dragon: require('../../assets/images/kamish_dragon.png'),
   kaisel_wyvern: require('../../assets/images/kaisel_wyvern.png'),
+  toji_fushiguro: require('../../assets/images/toji_fushiguro_physique.png'),
+  baki_hanma: require('../../assets/images/baki_demon_back.png'),
 };
 
 export interface ArchetypeDetail {
@@ -441,6 +445,50 @@ export const ARCHETYPE_DOSSIERS: Record<CharacterArchetype, ArchetypeDetail> = {
       '"Spread your wings and out-climb the tempest."',
     ],
   },
+  toji_fushiguro: {
+    id: 'toji_fushiguro',
+    name: 'TOJI FUSHIGURO // THE SORCERER KILLER',
+    source: 'Jujutsu Kaisen',
+    title: 'THE HEAVENLY RESTRICTION APEX',
+    subtitle: 'Zero Supernatural Dependence • Absolute Physical Godhood',
+    tag: 'PREDATOR INSTINCT',
+    color: '#A78BFA',
+    lore: 'Born with zero cursed energy into a clan obsessed with sorcery, Toji rejected the system and honed his mortal biology into a hyper-dense weapon capable of annihilating special-grade anomalies. For seekers of peak athletic conditioning, Toji represents stripped-down brutal efficiency and reliance on self-forged sinew over external excuses.',
+    rules: [
+      'Rely on raw physical work and calibrated sensory instinct.',
+      'Never allow external dogma or artificial labels to limit your capacity.',
+      'Explosive acceleration and mechanical precision cut through complex noise.',
+      'Survive, adapt, and extract total victory on your own terms.',
+    ],
+    quotes: [
+      '"You were blessed with talent. But I was blessed with cold reality."',
+      '"To reject the world that rejected you, your flesh must become an absolute weapon."',
+      '"No cursed energy needed. Just speed, iron density, and perfect timing."',
+      '"Move faster than their incantations."',
+    ],
+  },
+  baki_hanma: {
+    id: 'baki_hanma',
+    name: 'BAKI HANMA // THE UNDERGROUND CHAMPION',
+    source: 'Baki the Grappler',
+    title: 'THE DEMON BACK SPRINT',
+    subtitle: 'Striated Hypertrophy • Unbreakable Tenacity & Pain Mastery',
+    tag: 'DEMON STRIATION',
+    color: '#EF4444',
+    lore: 'Conditioned from boyhood in the crucible of underground deathmatches, Baki forged every single muscle group until his back musculature contracted into the dreaded Demon Back. He embodies the relentless pursuit of self-transcendence: using deep isometric visualization to master stress, fatigue, and pain.',
+    rules: [
+      'Conquer physical fatigue through relentless mental visualization.',
+      'Condition every fiber from your grip to your spinal erectors.',
+      'Compete only with the person you were yesterday.',
+      'Turn the agony of heavy repetitions into the bedrock of supreme confidence.',
+    ],
+    quotes: [
+      '"I don’t want to be the strongest in the world. I just want to be stronger than my past self."',
+      '"Pain is merely notification that biological adaptation is taking place."',
+      '"When your back contracts into the demon, doubt ceases to exist."',
+      '"One more repetition. Always one more."',
+    ],
+  },
 };
 
 interface SovereignMentorDossierModalProps {
@@ -450,7 +498,7 @@ interface SovereignMentorDossierModalProps {
   onSelectMentor?: (character: CharacterArchetype) => void;
 }
 
-export function SovereignMentorDossierModal({
+export const SovereignMentorDossierModal = React.memo(function SovereignMentorDossierModal({
   visible,
   initialCharacter = 'jinwoo_monarch',
   onClose,
@@ -471,6 +519,10 @@ export function SovereignMentorDossierModal({
   // Subtle breathing aura ring animation
   const auraPulse = React.useRef(new Animated.Value(0.85)).current;
   React.useEffect(() => {
+    if (!visible) {
+      auraPulse.setValue(0.85);
+      return;
+    }
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(auraPulse, { toValue: 1.05, duration: 2400, useNativeDriver: true }),
@@ -479,7 +531,7 @@ export function SovereignMentorDossierModal({
     );
     loop.start();
     return () => loop.stop();
-  }, [auraPulse]);
+  }, [visible, auraPulse]);
 
   const handleCycleQuote = () => {
     SystemHaptics.tap();
@@ -548,8 +600,7 @@ export function SovereignMentorDossierModal({
               <ImageBackground
                 source={imageSource}
                 style={styles.heroBackground}
-                blurRadius={10}
-                imageStyle={{ opacity: 0.35 }}
+                imageStyle={{ opacity: 0.26 }}
                 resizeMode="cover"
               >
                 <View style={styles.heroOverlay}>
@@ -643,7 +694,7 @@ export function SovereignMentorDossierModal({
       </View>
     </Modal>
   );
-}
+});
 
 const styles = StyleSheet.create({
   modalBackdrop: {

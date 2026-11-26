@@ -49,11 +49,14 @@ function CyberneticTabLabel({
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   const [focusModalVisible, setFocusModalVisible] = React.useState(false);
+  const handleCloseFocusModal = React.useCallback(() => setFocusModalVisible(false), []);
 
   return (
     <View style={styles.rootContainer}>
       <Tabs
         screenOptions={{
+          lazy: true,
+          freezeOnBlur: true,
           headerStyle: {
             backgroundColor: SYSTEM_COLORS.backgroundPrimary,
             borderBottomWidth: 1,
@@ -206,7 +209,7 @@ export default function TabsLayout() {
 
       <DungeonFocusModal
         visible={focusModalVisible}
-        onClose={() => setFocusModalVisible(false)}
+        onClose={handleCloseFocusModal}
       />
     </View>
   );

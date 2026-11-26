@@ -32,6 +32,8 @@ import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '
 import { useSystemState } from '../../src/hooks/useSystemState.ts';
 import { calculateBanisterImpulseResponse } from '../../src/services/systems-thinking-engine/index.ts';
 import { SystemHaptics } from '../../src/services/haptics/index.ts';
+import { ModeTransitionView } from '../../src/components/common/ModeTransitionView.tsx';
+import { MotivationalContextBanner } from '../../src/components/common/MotivationalContextBanner.tsx';
 
 type OperationalPhase = string;
 
@@ -52,7 +54,15 @@ const DEFAULT_PHASES: PhaseItem[] = [
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { state, recordFocusSession, refreshState, updateCustomProfile, completeQuest, revertQuest } = useSystemState();
+  const {
+    state,
+    recordFocusSession,
+    refreshState,
+    updateCustomProfile,
+    completeQuest,
+    revertQuest,
+    openQuickQuestModal,
+  } = useSystemState();
   const [selectedPhase, setSelectedPhase] = React.useState<OperationalPhase>('ALL');
   const [profileModalVisible, setProfileModalVisible] = React.useState(false);
 
@@ -98,6 +108,15 @@ export default function HomeScreen() {
     }
   };
 
+  const banisterSnapshot = React.useMemo(() => {
+    const lifetimeXp = state?.profile.lifetimeXp ?? 0;
+    const runMins = state?.profile.continuousRunMinutes ?? 10;
+    return calculateBanisterImpulseResponse({
+      dailyImpulses: [40, 55, 60, 45, 70, 65, 80 + Math.round(lifetimeXp * 0.05)],
+      continuousRunMinutes: runMins || 10,
+    });
+  }, [state?.profile.lifetimeXp, state?.profile.continuousRunMinutes]);
+
   if (!state) {
     return (
       <CyberneticGridBackground style={styles.screen}>
@@ -107,11 +126,6 @@ export default function HomeScreen() {
   }
 
   const { profile, levelProgress, briefing, diagnostics } = state;
-
-  const banisterSnapshot = calculateBanisterImpulseResponse({
-    dailyImpulses: [40, 55, 60, 45, 70, 65, 80 + Math.round(profile.lifetimeXp * 0.05)],
-    continuousRunMinutes: profile.continuousRunMinutes || 10,
-  });
 
   const handleLogFocusSession = (durationMinutes: number, objective: string) => {
     return recordFocusSession({
@@ -206,6 +220,18 @@ export default function HomeScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.commandDeckRow}
           >
+            <TouchableOpacity
+              style={[styles.cmdBtn, styles.cmdBtnBlue]}
+              onPress={() => {
+                SystemHaptics.tap();
+                openQuickQuestModal({ sourceLabel: 'Command Deck', branch: 'DISC', category: 'Discipline' });
+              }}
+            >
+              <Text style={styles.cmdBtnGlyph}>➕</Text>
+              <Text style={styles.cmdBtnLabel}>ADD QUEST</Text>
+              <Text style={styles.cmdBtnTag}>[DIRECTIVE]</Text>
+            </TouchableOpacity>
+
             <TouchableOpacity
               style={[styles.cmdBtn, styles.cmdBtnCyan]}
               onPress={() => {
@@ -340,6 +366,20 @@ export default function HomeScreen() {
           </ScrollView>
         </View>
 
+        <MotivationalContextBanner
+          context="home_command"
+          onForgeQuest={(poster) =>
+            openQuickQuestModal({
+              title: poster.title,
+              description: poster.caption,
+              branch: 'DISC',
+              category: 'Discipline',
+              sourceLabel: 'Command Archive',
+            })
+          }
+          style={{ marginBottom: SYSTEM_SPACING.md }}
+        />
+
         {/* Phase Navigation Filter Pills */}
         <View style={styles.phaseNavContainer}>
           <View style={styles.phaseNavHeaderRow}>
@@ -361,7 +401,7 @@ export default function HomeScreen() {
                   style={[styles.phaseNavPill, isActive && styles.phaseNavPillActive]}
                   onPress={() => {
                     SystemHaptics.tap();
-                    setSelectedPhase(p.id);
+                    React.startTransition(() => setSelectedPhase(p.id));
                   }}
                 >
                   <Text style={[styles.phaseNavPillText, isActive && styles.phaseNavPillTextActive]}>
@@ -373,6 +413,7 @@ export default function HomeScreen() {
           </ScrollView>
         </View>
 
+        <ModeTransitionView modeKey={selectedPhase}>
         {/* ========================================================================= */}
         {/* PHASE 01: MISSION COMMAND & DAILY DIRECTIVES */}
         {/* ========================================================================= */}
@@ -415,12 +456,16 @@ export default function HomeScreen() {
                           <TouchableOpacity
                             style={[styles.directiveCheckOrb, isCompleted && styles.directiveCheckOrbDone]}
                             onPress={async () => {
-                              if (isCompleted) {
-                                SystemHaptics.tap();
-                                await revertQuest(q.id);
-                              } else {
-                                SystemHaptics.questComplete();
-                                await completeQuest(q.id);
+                              try {
+                                if (isCompleted) {
+                                  SystemHaptics.tap();
+                                  await revertQuest(q.id);
+                                } else {
+                                  SystemHaptics.questComplete();
+                                  await completeQuest(q.id);
+                                }
+                              } catch (err: any) {
+                                Alert.alert('Directive Notice', err.message);
                               }
                             }}
                             activeOpacity={0.7}
@@ -715,6 +760,7 @@ export default function HomeScreen() {
             </HologramCard>
           </View>
         )}
+        </ModeTransitionView>
       </ScrollView>
 
       {/* Hunter Identity & Avatar Customization Modal */}

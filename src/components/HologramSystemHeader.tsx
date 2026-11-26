@@ -15,7 +15,7 @@ interface HologramSystemHeaderProps {
   themeAura?: string;
 }
 
-export function HologramSystemHeader({
+export const HologramSystemHeader = React.memo(function HologramSystemHeader({
   playerName,
   activeTitle,
   level,
@@ -90,7 +90,7 @@ export function HologramSystemHeader({
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   hudFrame: {

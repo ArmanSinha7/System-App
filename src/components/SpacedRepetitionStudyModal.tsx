@@ -16,7 +16,7 @@ interface SpacedRepetitionStudyModalProps {
   onClose: () => void;
 }
 
-export function SpacedRepetitionStudyModal({
+export const SpacedRepetitionStudyModal = React.memo(function SpacedRepetitionStudyModal({
   visible,
   cards,
   onGradeCard,
@@ -200,7 +200,7 @@ export function SpacedRepetitionStudyModal({
       </View>
     </Modal>
   );
-}
+});
 
 const styles = StyleSheet.create({
   modalOverlay: {

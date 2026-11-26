@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { View, StyleSheet, ScrollView } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DevelopmentRoadmap10StagesView } from '../../src/components/DevelopmentRoadmap10StagesView.tsx';
 import { CyberneticGridBackground } from '../../src/components/effects/index.ts';
@@ -15,13 +15,9 @@ export default function RoadmapScreen() {
       showCrosshairs={true}
       showCoordinates={true}
     >
-      <ScrollView
-        style={[styles.scroll, { paddingTop: insets.top }]}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 84 }]}
-        showsVerticalScrollIndicator={false}
-      >
-        <DevelopmentRoadmap10StagesView />
-      </ScrollView>
+      <View style={[styles.content, { paddingTop: insets.top, paddingBottom: insets.bottom + 84 }]}>
+        <DevelopmentRoadmap10StagesView nested={false} />
+      </View>
     </CyberneticGridBackground>
   );
 }
@@ -31,10 +27,8 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#05070e',
   },
-  scroll: {
-    flex: 1,
-  },
   content: {
+    flex: 1,
     paddingHorizontal: 16,
   },
 });

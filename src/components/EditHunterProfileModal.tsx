@@ -47,7 +47,7 @@ export interface EditHunterProfileModalProps {
   onClose: () => void;
 }
 
-export function EditHunterProfileModal({
+export const EditHunterProfileModal = React.memo(function EditHunterProfileModal({
   visible,
   initialName = 'PLAYER ONE',
   initialTitle = 'SYSTEM AWAKENED HUNTER',
@@ -412,7 +412,7 @@ export function EditHunterProfileModal({
       </View>
     </Modal>
   );
-}
+});
 
 const styles = StyleSheet.create({
   modalOverlay: {

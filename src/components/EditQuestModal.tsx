@@ -46,7 +46,7 @@ const DAYS_OF_WEEK = [
   { day: 6, label: 'SAT', full: 'Saturday' },
 ];
 
-export function EditQuestModal({
+export const EditQuestModal = React.memo(function EditQuestModal({
   visible,
   quest,
   onClose,
@@ -455,7 +455,7 @@ export function EditQuestModal({
       </View>
     </Modal>
   );
-}
+});
 
 const styles = StyleSheet.create({
   modalBackdrop: {

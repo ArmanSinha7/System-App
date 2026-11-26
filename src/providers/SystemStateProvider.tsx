@@ -39,8 +39,17 @@ import {
   FitnessLooksmaxingRepository,
   type FitnessProfileRecord,
   type SkincareProfileRecord,
+  type ExerciseRecord,
+  type WorkoutTemplateRecord,
+  type WorkoutSessionRecord,
+  type RunningSessionRecord,
+  type NutritionLogRecord,
+  type SupplementLogRecord,
+  type SkincareProductRecord,
+  type RecoveryLogRecord,
 } from '../database/repositories/fitnessLooksmaxingRepository.ts';
 import { DevelopmentRoadmapRepository } from '../database/repositories/developmentRoadmapRepository.ts';
+import { QuickQuestModal, type QuickQuestPrefill } from '../components/common/QuickQuestModal.tsx';
 import type {
   RoadmapStageRecord,
   RoadmapTopicRecord,
@@ -139,8 +148,27 @@ export interface SystemStateSnapshot {
   roadmap10Analytics: RoadmapAnalyticsMetrics | null;
   advancedHabits: AdvancedHabitRecord[];
   todayHabitCheckIns: HabitCheckInRecord[];
+  habitHeatmapHistory: Record<string, number>;
   fitnessProfile: FitnessProfileRecord | null;
   skincareProfile: SkincareProfileRecord | null;
+  focusSessions: Array<{
+    id: string;
+    objectiveTitle: string;
+    durationMinutes: number;
+    breakMinutes: number;
+    branchCode: string;
+    notes: string;
+    xpAwarded: number;
+    completedAt: string;
+  }>;
+  exercises: ExerciseRecord[];
+  workoutTemplates: WorkoutTemplateRecord[];
+  workoutSessions: WorkoutSessionRecord[];
+  runningSessions: RunningSessionRecord[];
+  nutritionLogs: NutritionLogRecord[];
+  supplementLogs: SupplementLogRecord[];
+  skincareProducts: SkincareProductRecord[];
+  recoveryLogs: RecoveryLogRecord[];
 }
 
 export interface SystemContextValue {
@@ -289,6 +317,53 @@ export interface SystemContextValue {
   logSupplement: (params: Parameters<FitnessLooksmaxingRepository['logSupplement']>[0]) => void;
   checkInSkincareRoutine: (routineType: 'am' | 'pm' | 'sunscreen') => void;
   saveRecoveryLog: (params: Parameters<FitnessLooksmaxingRepository['saveRecoveryLog']>[0]) => void;
+  // Universal Quest Forge & Universal Delete Actions
+  openQuickQuestModal: (prefill?: QuickQuestPrefill) => void;
+  closeQuickQuestModal: () => void;
+  deletePhoto: (photoId: string) => void;
+  deletePersonalRecord: (id: string) => void;
+  deleteAssessmentSession: (id: string) => void;
+  deleteSkillNode: (nodeId: string) => void;
+  deleteDungeonGate: (bossId: string) => void;
+  deleteFocusSession: (sessionId: string) => void;
+  deleteHabit: (habitId: string) => void;
+  createCustomRoadmapItem: (params: Parameters<RoadmapRepository['createCustomRoadmapItem']>[0]) => ContinuousRoadmapItemRecord;
+  deleteRoadmapItem: (id: string) => void;
+  createCustomRoadmapTopic: (params: Parameters<DevelopmentRoadmapRepository['createCustomTopic']>[0]) => RoadmapTopicRecord;
+  deleteRoadmapTopic: (topicId: string) => void;
+  createCustomPortfolioProject: (params: Parameters<DevelopmentRoadmapRepository['createCustomProject']>[0]) => PortfolioProjectRecord;
+  deletePortfolioProject: (projectId: string) => void;
+  createCustomOpenSkill: (params: Parameters<DevelopmentRoadmapRepository['createCustomOpenSkill']>[0]) => OpenSkillRecord;
+  deleteOpenSkill: (skillId: string) => void;
+  createCustomExercise: (params: Parameters<FitnessLooksmaxingRepository['createCustomExercise']>[0]) => ExerciseRecord;
+  deleteExercise: (id: string) => void;
+  createWorkoutTemplate: (params: Parameters<FitnessLooksmaxingRepository['createWorkoutTemplate']>[0]) => WorkoutTemplateRecord;
+  deleteWorkoutTemplate: (id: string) => void;
+  deleteWorkoutSession: (id: string) => void;
+  deleteWorkoutSet: (setId: string) => void;
+  deleteRunningSession: (id: string) => void;
+  deleteNutritionLog: (id: string) => void;
+  deleteSupplementLog: (id: string) => void;
+  addSkincareProduct: (params: Parameters<FitnessLooksmaxingRepository['addSkincareProduct']>[0]) => SkincareProductRecord;
+  deleteSkincareProduct: (id: string) => void;
+  deleteRecoveryLog: (id: string) => void;
+  deleteShadowSoldier: (shadowId: string) => void;
+  deleteInventoryItem: (itemId: string) => void;
+  deleteRegressionAttempt: (id: string) => void;
+  deleteFailureAnalysis: (id: string) => void;
+  deleteRepetitionSession: (id: string) => void;
+  deleteCodexEntry: (id: string) => void;
+  deleteRewardItem: (id: string) => void;
+  deleteRedemption: (id: string) => void;
+  deleteCraftingRecipe: (id: string) => void;
+  deleteDevelopmentArc: (id: string) => void;
+  deleteKnowledgeEntry: (id: string) => void;
+  deleteFsrsCard: (id: string) => void;
+  deleteHabitMatrixItem: (habitId: string) => void;
+  createHabitRitual: (params: Parameters<SystemsThinkingRepository['createHabitRitual']>[0]) => HabitRitualItem;
+  deleteHabitRitual: (id: string) => void;
+  deleteTimeCapsule: (id: string) => void;
+  deleteDecisionEntry: (id: string) => void;
 }
 
 export const SystemStateContext = React.createContext<SystemContextValue>({
@@ -382,6 +457,52 @@ export const SystemStateContext = React.createContext<SystemContextValue>({
   logSupplement: () => {},
   checkInSkincareRoutine: () => {},
   saveRecoveryLog: () => {},
+  openQuickQuestModal: () => {},
+  closeQuickQuestModal: () => {},
+  deletePhoto: () => {},
+  deletePersonalRecord: () => {},
+  deleteAssessmentSession: () => {},
+  deleteSkillNode: () => {},
+  deleteDungeonGate: () => {},
+  deleteFocusSession: () => {},
+  deleteHabit: () => {},
+  createCustomRoadmapItem: () => ({} as ContinuousRoadmapItemRecord),
+  deleteRoadmapItem: () => {},
+  createCustomRoadmapTopic: () => ({} as RoadmapTopicRecord),
+  deleteRoadmapTopic: () => {},
+  createCustomPortfolioProject: () => ({} as PortfolioProjectRecord),
+  deletePortfolioProject: () => {},
+  createCustomOpenSkill: () => ({} as OpenSkillRecord),
+  deleteOpenSkill: () => {},
+  createCustomExercise: () => ({} as ExerciseRecord),
+  deleteExercise: () => {},
+  createWorkoutTemplate: () => ({} as WorkoutTemplateRecord),
+  deleteWorkoutTemplate: () => {},
+  deleteWorkoutSession: () => {},
+  deleteWorkoutSet: () => {},
+  deleteRunningSession: () => {},
+  deleteNutritionLog: () => {},
+  deleteSupplementLog: () => {},
+  addSkincareProduct: () => ({} as SkincareProductRecord),
+  deleteSkincareProduct: () => {},
+  deleteRecoveryLog: () => {},
+  deleteShadowSoldier: () => {},
+  deleteInventoryItem: () => {},
+  deleteRegressionAttempt: () => {},
+  deleteFailureAnalysis: () => {},
+  deleteRepetitionSession: () => {},
+  deleteCodexEntry: () => {},
+  deleteRewardItem: () => {},
+  deleteRedemption: () => {},
+  deleteCraftingRecipe: () => {},
+  deleteDevelopmentArc: () => {},
+  deleteKnowledgeEntry: () => {},
+  deleteFsrsCard: () => {},
+  deleteHabitMatrixItem: () => {},
+  createHabitRitual: () => ({} as HabitRitualItem),
+  deleteHabitRitual: () => {},
+  deleteTimeCapsule: () => {},
+  deleteDecisionEntry: () => {},
 });
 
 export function useSystemState(): SystemContextValue {
@@ -442,6 +563,22 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
     unlockedTitle: null,
   });
 
+  const [quickQuestModal, setQuickQuestModal] = React.useState<{
+    visible: boolean;
+    prefill: QuickQuestPrefill | null;
+  }>({
+    visible: false,
+    prefill: null,
+  });
+
+  const openQuickQuestModal = React.useCallback((prefill?: QuickQuestPrefill) => {
+    setQuickQuestModal({ visible: true, prefill: prefill ?? null });
+  }, []);
+
+  const closeQuickQuestModal = React.useCallback(() => {
+    setQuickQuestModal((prev) => ({ ...prev, visible: false }));
+  }, []);
+
   const loadStateSnapshot = React.useCallback(
     (
       drv: SqlDatabaseDriver,
@@ -490,16 +627,30 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
         const developmentArcs = regRepo.listDevelopmentArcs();
 
         const roadmapItems = roadRepo.listItems();
-        const roadmapMetrics = roadRepo.getProgressMetrics();
+        const roadmapMetrics = roadRepo.getProgressMetrics(roadmapItems);
         const roadmap10Stages = devRoadRepo.listStages();
         const portfolioProjects = devRoadRepo.listProjects();
         const careerRoles = devRoadRepo.listCareerRoles();
         const openSkills = devRoadRepo.listOpenSkills();
-        const roadmap10Analytics = devRoadRepo.getRoadmapAnalytics();
+        const roadmap10Analytics = devRoadRepo.getRoadmapAnalytics({
+          stages: roadmap10Stages,
+          roles: careerRoles,
+        });
         const advancedHabits = hRepo.listHabits();
-        const todayHabitCheckIns = hRepo.getCheckInsForDate(new Date().toISOString().slice(0, 10));
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const todayHabitCheckIns = hRepo.getCheckInsForDate(todayStr);
+        const habitHeatmapHistory = hRepo.getHeatmapHistory(91);
         const fitnessProfile = fitRepo.getTrainingProfile();
         const skincareProfile = fitRepo.getSkincareProfile();
+        const focusSessions = dfRepo.listFocusSessions(20);
+        const exercises = fitRepo.listExercises();
+        const workoutTemplates = fitRepo.listWorkoutTemplates();
+        const workoutSessions = fitRepo.listWorkoutSessions(15);
+        const runningSessions = fitRepo.listRunningSessions(15);
+        const nutritionLogs = fitRepo.listNutritionLogs(14);
+        const supplementLogs = fitRepo.listSupplementLogs(todayStr);
+        const skincareProducts = fitRepo.listSkincareProducts();
+        const recoveryLogs = fitRepo.listRecoveryLogs(14);
 
         const loadAnalysis = analyzeCyberneticLoad({
           dailyLoadsLast28Days: [45, 50, 60, 45, 70, 55, 65 + Math.round(profile.lifetimeXp * 0.1)],
@@ -557,8 +708,18 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
           roadmap10Analytics,
           advancedHabits,
           todayHabitCheckIns,
+          habitHeatmapHistory,
           fitnessProfile,
           skincareProfile,
+          focusSessions,
+          exercises,
+          workoutTemplates,
+          workoutSessions,
+          runningSessions,
+          nutritionLogs,
+          supplementLogs,
+          skincareProducts,
+          recoveryLogs,
         });
       } catch (err: any) {
         console.error('SYSTEM state snapshot error:', err);
@@ -676,6 +837,27 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
       setIsLoading(false);
     }
   }, [loadStateSnapshot]);
+
+  const currentLevelRef = React.useRef<number>(1);
+  currentLevelRef.current = state?.profile.currentLevel ?? 1;
+
+  const checkAndHandleLevelUp = React.useCallback(
+    (prevLevel: number, unlockedTitle?: string | null) => {
+      if (!playerRepo) return;
+      const updated = playerRepo.getProfile();
+      if (updated && updated.currentLevel > prevLevel) {
+        soloLevelingRepo?.awardAttributePoints(5);
+        SystemHaptics.levelUp();
+        setLevelUpInfo({
+          visible: true,
+          prevLevel,
+          nextLevel: updated.currentLevel,
+          unlockedTitle: unlockedTitle ?? null,
+        });
+      }
+    },
+    [playerRepo, soloLevelingRepo]
+  );
 
   const dismissLevelUp = React.useCallback(() => {
     setLevelUpInfo((prev) => ({ ...prev, visible: false }));
@@ -1334,6 +1516,7 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
   const toggleRoadmapItem = React.useCallback(
     (id: string, notes?: string, evidence?: string) => {
       if (!roadmapRepo) throw new Error('Roadmap repository not initialized');
+      const prevLvl = currentLevelRef.current;
       const res = roadmapRepo.toggleItemCompletion(id, notes, evidence);
       if (res.action === 'completed') {
         SystemHaptics.levelUp();
@@ -1341,8 +1524,9 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
         SystemHaptics.tap();
       }
       refreshState();
+      checkAndHandleLevelUp(prevLvl);
     },
-    [roadmapRepo, refreshState]
+    [roadmapRepo, refreshState, checkAndHandleLevelUp]
   );
 
   // Action: Toggle Roadmap Subtask
@@ -1360,6 +1544,7 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
   const toggleRoadmapTopicCompletion = React.useCallback(
     (topicId: string, notes?: string, evidenceUrl?: string) => {
       if (!devRoadmapRepo) throw new Error('Development Roadmap repository not initialized');
+      const prevLvl = currentLevelRef.current;
       const res = devRoadmapRepo.toggleTopicCompletion(topicId, notes, evidenceUrl);
       if (res.action === 'completed') {
         SystemHaptics.levelUp();
@@ -1367,9 +1552,10 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
         SystemHaptics.tap();
       }
       refreshState();
+      checkAndHandleLevelUp(prevLvl);
       return res;
     },
-    [devRoadmapRepo, refreshState]
+    [devRoadmapRepo, refreshState, checkAndHandleLevelUp]
   );
 
   // Action: Update Roadmap Topic Notes
@@ -1386,6 +1572,7 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
   const togglePortfolioProject = React.useCallback(
     (projectId: string, githubUrl?: string, liveDemoUrl?: string, evidenceNotes?: string) => {
       if (!devRoadmapRepo) throw new Error('Development Roadmap repository not initialized');
+      const prevLvl = currentLevelRef.current;
       const res = devRoadmapRepo.toggleProjectCompletion(projectId, githubUrl, liveDemoUrl, evidenceNotes);
       if (res.action === 'completed') {
         SystemHaptics.levelUp();
@@ -1393,9 +1580,10 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
         SystemHaptics.tap();
       }
       refreshState();
+      checkAndHandleLevelUp(prevLvl);
       return res;
     },
-    [devRoadmapRepo, refreshState]
+    [devRoadmapRepo, refreshState, checkAndHandleLevelUp]
   );
 
   // Action: Toggle Target Career Role
@@ -1450,6 +1638,7 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
   const recordHabitCheckIn = React.useCallback(
     (habitId: string, value?: number, selectValue?: string, notes?: string) => {
       if (!habitRepo) throw new Error('Habit repository not initialized');
+      const prevLvl = currentLevelRef.current;
       const res = habitRepo.recordCheckIn({
         habitId,
         dateStr: new Date().toISOString().slice(0, 10),
@@ -1463,8 +1652,9 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
         SystemHaptics.tap();
       }
       refreshState();
+      checkAndHandleLevelUp(prevLvl);
     },
-    [habitRepo, refreshState]
+    [habitRepo, refreshState, checkAndHandleLevelUp]
   );
 
   // Action: Revert Habit Check-In
@@ -1516,22 +1706,26 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
   const completeWorkoutSession = React.useCallback(
     (params: Parameters<FitnessLooksmaxingRepository['completeWorkoutSession']>[0]) => {
       if (!fitnessRepo) throw new Error('Fitness repository not initialized');
+      const prevLvl = currentLevelRef.current;
       fitnessRepo.completeWorkoutSession(params);
       SystemHaptics.levelUp();
       refreshState();
+      checkAndHandleLevelUp(prevLvl);
     },
-    [fitnessRepo, refreshState]
+    [fitnessRepo, refreshState, checkAndHandleLevelUp]
   );
 
   // Action: Log Running Session
   const logRunningSession = React.useCallback(
     (params: Parameters<FitnessLooksmaxingRepository['logRunningSession']>[0]) => {
       if (!fitnessRepo) throw new Error('Fitness repository not initialized');
+      const prevLvl = currentLevelRef.current;
       fitnessRepo.logRunningSession(params);
       SystemHaptics.levelUp();
       refreshState();
+      checkAndHandleLevelUp(prevLvl);
     },
-    [fitnessRepo, refreshState]
+    [fitnessRepo, refreshState, checkAndHandleLevelUp]
   );
 
   // Action: Save Daily Nutrition Log
@@ -1560,11 +1754,13 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
   const checkInSkincareRoutine = React.useCallback(
     (routineType: 'am' | 'pm' | 'sunscreen') => {
       if (!fitnessRepo) throw new Error('Fitness repository not initialized');
+      const prevLvl = currentLevelRef.current;
       fitnessRepo.checkInSkincareRoutine(routineType);
       SystemHaptics.tap();
       refreshState();
+      checkAndHandleLevelUp(prevLvl);
     },
-    [fitnessRepo, refreshState]
+    [fitnessRepo, refreshState, checkAndHandleLevelUp]
   );
 
   // Action: Save Recovery Log
@@ -1578,7 +1774,348 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
     [fitnessRepo, refreshState]
   );
 
-  const contextValue: SystemContextValue = {
+  // --- Universal Create & Delete Actions ---
+  const deletePhoto = React.useCallback((photoId: string) => {
+    if (!photoManager) throw new Error('PhotoManagerService not initialized');
+    photoManager.deletePhotoWithConfirmation(photoId, true);
+    SystemHaptics.tap();
+    refreshState();
+  }, [photoManager, refreshState]);
+
+  const deletePersonalRecord = React.useCallback((id: string) => {
+    if (!playerRepo) throw new Error('PlayerRepository not initialized');
+    playerRepo.deletePersonalRecord(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [playerRepo, refreshState]);
+
+  const deleteAssessmentSession = React.useCallback((id: string) => {
+    if (!playerRepo) throw new Error('PlayerRepository not initialized');
+    playerRepo.deleteAssessmentSession(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [playerRepo, refreshState]);
+
+  const deleteSkillNode = React.useCallback((nodeId: string) => {
+    if (!skillRepo) throw new Error('SkillRepository not initialized');
+    skillRepo.deleteSkillNode(nodeId);
+    SystemHaptics.tap();
+    refreshState();
+  }, [skillRepo, refreshState]);
+
+  const deleteDungeonGate = React.useCallback((bossId: string) => {
+    if (!dungeonFocusRepo) throw new Error('DungeonFocusRepository not initialized');
+    dungeonFocusRepo.deleteDungeonGate(bossId);
+    SystemHaptics.tap();
+    refreshState();
+  }, [dungeonFocusRepo, refreshState]);
+
+  const deleteFocusSession = React.useCallback((sessionId: string) => {
+    if (!dungeonFocusRepo) throw new Error('DungeonFocusRepository not initialized');
+    dungeonFocusRepo.deleteFocusSession(sessionId);
+    SystemHaptics.tap();
+    refreshState();
+  }, [dungeonFocusRepo, refreshState]);
+
+  const deleteHabit = React.useCallback((habitId: string) => {
+    if (!habitRepo) throw new Error('AdvancedHabitRepository not initialized');
+    habitRepo.deleteHabit(habitId);
+    SystemHaptics.tap();
+    refreshState();
+  }, [habitRepo, refreshState]);
+
+  const createCustomRoadmapItem = React.useCallback(
+    (params: Parameters<RoadmapRepository['createCustomRoadmapItem']>[0]) => {
+      if (!roadmapRepo) throw new Error('RoadmapRepository not initialized');
+      const created = roadmapRepo.createCustomRoadmapItem(params);
+      SystemHaptics.tap();
+      refreshState();
+      return created;
+    },
+    [roadmapRepo, refreshState]
+  );
+
+  const deleteRoadmapItem = React.useCallback((id: string) => {
+    if (!roadmapRepo) throw new Error('RoadmapRepository not initialized');
+    roadmapRepo.deleteRoadmapItem(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [roadmapRepo, refreshState]);
+
+  const createCustomRoadmapTopic = React.useCallback(
+    (params: Parameters<DevelopmentRoadmapRepository['createCustomTopic']>[0]) => {
+      if (!devRoadmapRepo) throw new Error('DevelopmentRoadmapRepository not initialized');
+      const created = devRoadmapRepo.createCustomTopic(params);
+      SystemHaptics.tap();
+      refreshState();
+      return created;
+    },
+    [devRoadmapRepo, refreshState]
+  );
+
+  const deleteRoadmapTopic = React.useCallback((topicId: string) => {
+    if (!devRoadmapRepo) throw new Error('DevelopmentRoadmapRepository not initialized');
+    devRoadmapRepo.deleteTopic(topicId);
+    SystemHaptics.tap();
+    refreshState();
+  }, [devRoadmapRepo, refreshState]);
+
+  const createCustomPortfolioProject = React.useCallback(
+    (params: Parameters<DevelopmentRoadmapRepository['createCustomProject']>[0]) => {
+      if (!devRoadmapRepo) throw new Error('DevelopmentRoadmapRepository not initialized');
+      const created = devRoadmapRepo.createCustomProject(params);
+      SystemHaptics.tap();
+      refreshState();
+      return created;
+    },
+    [devRoadmapRepo, refreshState]
+  );
+
+  const deletePortfolioProject = React.useCallback((projectId: string) => {
+    if (!devRoadmapRepo) throw new Error('DevelopmentRoadmapRepository not initialized');
+    devRoadmapRepo.deleteProject(projectId);
+    SystemHaptics.tap();
+    refreshState();
+  }, [devRoadmapRepo, refreshState]);
+
+  const createCustomOpenSkill = React.useCallback(
+    (params: Parameters<DevelopmentRoadmapRepository['createCustomOpenSkill']>[0]) => {
+      if (!devRoadmapRepo) throw new Error('DevelopmentRoadmapRepository not initialized');
+      const created = devRoadmapRepo.createCustomOpenSkill(params);
+      SystemHaptics.tap();
+      refreshState();
+      return created;
+    },
+    [devRoadmapRepo, refreshState]
+  );
+
+  const deleteOpenSkill = React.useCallback((skillId: string) => {
+    if (!devRoadmapRepo) throw new Error('DevelopmentRoadmapRepository not initialized');
+    devRoadmapRepo.deleteOpenSkill(skillId);
+    SystemHaptics.tap();
+    refreshState();
+  }, [devRoadmapRepo, refreshState]);
+
+  const createCustomExercise = React.useCallback(
+    (params: Parameters<FitnessLooksmaxingRepository['createCustomExercise']>[0]) => {
+      if (!fitnessRepo) throw new Error('FitnessLooksmaxingRepository not initialized');
+      const created = fitnessRepo.createCustomExercise(params);
+      SystemHaptics.tap();
+      refreshState();
+      return created;
+    },
+    [fitnessRepo, refreshState]
+  );
+
+  const deleteExercise = React.useCallback((id: string) => {
+    if (!fitnessRepo) throw new Error('FitnessLooksmaxingRepository not initialized');
+    fitnessRepo.deleteExercise(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [fitnessRepo, refreshState]);
+
+  const createWorkoutTemplate = React.useCallback(
+    (params: Parameters<FitnessLooksmaxingRepository['createWorkoutTemplate']>[0]) => {
+      if (!fitnessRepo) throw new Error('FitnessLooksmaxingRepository not initialized');
+      const created = fitnessRepo.createWorkoutTemplate(params);
+      SystemHaptics.tap();
+      refreshState();
+      return created;
+    },
+    [fitnessRepo, refreshState]
+  );
+
+  const deleteWorkoutTemplate = React.useCallback((id: string) => {
+    if (!fitnessRepo) throw new Error('FitnessLooksmaxingRepository not initialized');
+    fitnessRepo.deleteWorkoutTemplate(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [fitnessRepo, refreshState]);
+
+  const deleteWorkoutSession = React.useCallback((id: string) => {
+    if (!fitnessRepo) throw new Error('FitnessLooksmaxingRepository not initialized');
+    fitnessRepo.deleteWorkoutSession(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [fitnessRepo, refreshState]);
+
+  const deleteWorkoutSet = React.useCallback((setId: string) => {
+    if (!fitnessRepo) throw new Error('FitnessLooksmaxingRepository not initialized');
+    fitnessRepo.deleteWorkoutSet(setId);
+    SystemHaptics.tap();
+    refreshState();
+  }, [fitnessRepo, refreshState]);
+
+  const deleteRunningSession = React.useCallback((id: string) => {
+    if (!fitnessRepo) throw new Error('FitnessLooksmaxingRepository not initialized');
+    fitnessRepo.deleteRunningSession(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [fitnessRepo, refreshState]);
+
+  const deleteNutritionLog = React.useCallback((id: string) => {
+    if (!fitnessRepo) throw new Error('FitnessLooksmaxingRepository not initialized');
+    fitnessRepo.deleteNutritionLog(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [fitnessRepo, refreshState]);
+
+  const deleteSupplementLog = React.useCallback((id: string) => {
+    if (!fitnessRepo) throw new Error('FitnessLooksmaxingRepository not initialized');
+    fitnessRepo.deleteSupplementLog(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [fitnessRepo, refreshState]);
+
+  const addSkincareProduct = React.useCallback(
+    (params: Parameters<FitnessLooksmaxingRepository['addSkincareProduct']>[0]) => {
+      if (!fitnessRepo) throw new Error('FitnessLooksmaxingRepository not initialized');
+      const created = fitnessRepo.addSkincareProduct(params);
+      SystemHaptics.tap();
+      refreshState();
+      return created;
+    },
+    [fitnessRepo, refreshState]
+  );
+
+  const deleteSkincareProduct = React.useCallback((id: string) => {
+    if (!fitnessRepo) throw new Error('FitnessLooksmaxingRepository not initialized');
+    fitnessRepo.deleteSkincareProduct(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [fitnessRepo, refreshState]);
+
+  const deleteRecoveryLog = React.useCallback((id: string) => {
+    if (!fitnessRepo) throw new Error('FitnessLooksmaxingRepository not initialized');
+    fitnessRepo.deleteRecoveryLog(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [fitnessRepo, refreshState]);
+
+  const deleteShadowSoldier = React.useCallback((shadowId: string) => {
+    if (!soloLevelingRepo) throw new Error('SoloLevelingRepository not initialized');
+    soloLevelingRepo.deleteShadowSoldier(shadowId);
+    SystemHaptics.tap();
+    refreshState();
+  }, [soloLevelingRepo, refreshState]);
+
+  const deleteInventoryItem = React.useCallback((itemId: string) => {
+    if (!soloLevelingRepo) throw new Error('SoloLevelingRepository not initialized');
+    soloLevelingRepo.deleteInventoryItem(itemId);
+    SystemHaptics.tap();
+    refreshState();
+  }, [soloLevelingRepo, refreshState]);
+
+  const deleteRegressionAttempt = React.useCallback((id: string) => {
+    if (!regressionRepo) throw new Error('RegressionCodexRepository not initialized');
+    regressionRepo.deleteRegressionAttempt(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [regressionRepo, refreshState]);
+
+  const deleteFailureAnalysis = React.useCallback((id: string) => {
+    if (!regressionRepo) throw new Error('RegressionCodexRepository not initialized');
+    regressionRepo.deleteFailureAnalysis(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [regressionRepo, refreshState]);
+
+  const deleteRepetitionSession = React.useCallback((id: string) => {
+    if (!regressionRepo) throw new Error('RegressionCodexRepository not initialized');
+    regressionRepo.deleteRepetitionSession(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [regressionRepo, refreshState]);
+
+  const deleteCodexEntry = React.useCallback((id: string) => {
+    if (!regressionRepo) throw new Error('RegressionCodexRepository not initialized');
+    regressionRepo.deleteCodexEntry(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [regressionRepo, refreshState]);
+
+  const deleteRewardItem = React.useCallback((id: string) => {
+    if (!regressionRepo) throw new Error('RegressionCodexRepository not initialized');
+    regressionRepo.deleteRewardItem(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [regressionRepo, refreshState]);
+
+  const deleteRedemption = React.useCallback((id: string) => {
+    if (!regressionRepo) throw new Error('RegressionCodexRepository not initialized');
+    regressionRepo.deleteRedemption(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [regressionRepo, refreshState]);
+
+  const deleteCraftingRecipe = React.useCallback((id: string) => {
+    if (!regressionRepo) throw new Error('RegressionCodexRepository not initialized');
+    regressionRepo.deleteCraftingRecipe(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [regressionRepo, refreshState]);
+
+  const deleteDevelopmentArc = React.useCallback((id: string) => {
+    if (!regressionRepo) throw new Error('RegressionCodexRepository not initialized');
+    regressionRepo.deleteDevelopmentArc(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [regressionRepo, refreshState]);
+
+  const deleteKnowledgeEntry = React.useCallback((id: string) => {
+    if (!systemsRepo) throw new Error('SystemsThinkingRepository not initialized');
+    systemsRepo.deleteKnowledgeEntry(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [systemsRepo, refreshState]);
+
+  const deleteFsrsCard = React.useCallback((id: string) => {
+    if (!systemsRepo) throw new Error('SystemsThinkingRepository not initialized');
+    systemsRepo.deleteFsrsCard(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [systemsRepo, refreshState]);
+
+  const deleteHabitMatrixItem = React.useCallback((habitId: string) => {
+    if (!systemsRepo) throw new Error('SystemsThinkingRepository not initialized');
+    systemsRepo.deleteHabitMatrixItem(habitId);
+    SystemHaptics.tap();
+    refreshState();
+  }, [systemsRepo, refreshState]);
+
+  const createHabitRitual = React.useCallback(
+    (params: Parameters<SystemsThinkingRepository['createHabitRitual']>[0]) => {
+      if (!systemsRepo) throw new Error('SystemsThinkingRepository not initialized');
+      const created = systemsRepo.createHabitRitual(params);
+      SystemHaptics.tap();
+      refreshState();
+      return created;
+    },
+    [systemsRepo, refreshState]
+  );
+
+  const deleteHabitRitual = React.useCallback((id: string) => {
+    if (!systemsRepo) throw new Error('SystemsThinkingRepository not initialized');
+    systemsRepo.deleteHabitRitual(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [systemsRepo, refreshState]);
+
+  const deleteTimeCapsule = React.useCallback((id: string) => {
+    if (!systemsRepo) throw new Error('SystemsThinkingRepository not initialized');
+    systemsRepo.deleteTimeCapsule(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [systemsRepo, refreshState]);
+
+  const deleteDecisionEntry = React.useCallback((id: string) => {
+    if (!systemsRepo) throw new Error('SystemsThinkingRepository not initialized');
+    systemsRepo.deleteDecisionEntry(id);
+    SystemHaptics.tap();
+    refreshState();
+  }, [systemsRepo, refreshState]);
+
+  const contextValue = React.useMemo<SystemContextValue>(() => ({
     state,
     isLoading,
     error,
@@ -1669,7 +2206,95 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
     logSupplement,
     checkInSkincareRoutine,
     saveRecoveryLog,
-  };
+    openQuickQuestModal,
+    closeQuickQuestModal,
+    deletePhoto,
+    deletePersonalRecord,
+    deleteAssessmentSession,
+    deleteSkillNode,
+    deleteDungeonGate,
+    deleteFocusSession,
+    deleteHabit,
+    createCustomRoadmapItem,
+    deleteRoadmapItem,
+    createCustomRoadmapTopic,
+    deleteRoadmapTopic,
+    createCustomPortfolioProject,
+    deletePortfolioProject,
+    createCustomOpenSkill,
+    deleteOpenSkill,
+    createCustomExercise,
+    deleteExercise,
+    createWorkoutTemplate,
+    deleteWorkoutTemplate,
+    deleteWorkoutSession,
+    deleteWorkoutSet,
+    deleteRunningSession,
+    deleteNutritionLog,
+    deleteSupplementLog,
+    addSkincareProduct,
+    deleteSkincareProduct,
+    deleteRecoveryLog,
+    deleteShadowSoldier,
+    deleteInventoryItem,
+    deleteRegressionAttempt,
+    deleteFailureAnalysis,
+    deleteRepetitionSession,
+    deleteCodexEntry,
+    deleteRewardItem,
+    deleteRedemption,
+    deleteCraftingRecipe,
+    deleteDevelopmentArc,
+    deleteKnowledgeEntry,
+    deleteFsrsCard,
+    deleteHabitMatrixItem,
+    createHabitRitual,
+    deleteHabitRitual,
+    deleteTimeCapsule,
+    deleteDecisionEntry,
+  }), [
+    state, isLoading, error, refreshState,
+    playerRepo, questRepo, skillRepo, dungeonFocusRepo, systemsRepo,
+    soloLevelingRepo, regressionRepo, roadmapRepo, devRoadmapRepo, habitRepo,
+    fitnessRepo, photoManager, backupManager, driver, levelUpInfo, dismissLevelUp,
+    completeQuest, revertQuest, createQuest, updateQuest, deleteQuest,
+    updateBaseline, calibrateAwakening, recordWeeklyAssessment, recordFocusSession,
+    completeBossStage, allocateSkillXp, practiceSkillRevision, logPlannedRestDay,
+    importPhoto, allocateStatPoint, revertStatPoint, resetStatPoints,
+    extractShadow, toggleShadowFavorite, toggleEquipItem, useConsumableItem,
+    buyPenaltyImmunityCard, usePenaltyImmunityCard, incrementWorkout,
+    completeDailyWorkout, customizeWorkoutTargets, togglePenaltyZone, equipHunterTitle,
+    recordRegressionAttempt, recordFailureAnalysis, recordRepetitionSession,
+    createCodexEntry, toggleCodexFavorite, toggleCodexBookmark, recordSpacedReview,
+    createCustomReward, redeemReward, evolveCompanion, setActiveCompanion, craftRelic,
+    createDevelopmentArc, completeDevelopmentArc, updateDevelopmentArc,
+    switchCharacterClass, updateEnergyState, awardCoins, awardTokens,
+    addCompanionAffinity, createCustomCraftingRecipe, updateCustomProfile,
+    toggleRoadmapItem, toggleRoadmapSubtask, toggleRoadmapTopicCompletion,
+    updateRoadmapTopicNotes, togglePortfolioProject, toggleTargetRole,
+    toggleOpenSkillActive, toggleOpenSkillFavorite, recordSkillPractice,
+    recordHabitCheckIn, revertHabitCheckIn, updateHabitRotation, createCustomHabit,
+    saveTrainingProfile, completeWorkoutSession, logRunningSession, saveNutritionLog,
+    logSupplement, checkInSkincareRoutine, saveRecoveryLog,
+    openQuickQuestModal, closeQuickQuestModal,
+    deletePhoto, deletePersonalRecord, deleteAssessmentSession, deleteSkillNode,
+    deleteDungeonGate, deleteFocusSession, deleteHabit,
+    createCustomRoadmapItem, deleteRoadmapItem,
+    createCustomRoadmapTopic, deleteRoadmapTopic,
+    createCustomPortfolioProject, deletePortfolioProject,
+    createCustomOpenSkill, deleteOpenSkill,
+    createCustomExercise, deleteExercise,
+    createWorkoutTemplate, deleteWorkoutTemplate,
+    deleteWorkoutSession, deleteWorkoutSet, deleteRunningSession,
+    deleteNutritionLog, deleteSupplementLog,
+    addSkincareProduct, deleteSkincareProduct, deleteRecoveryLog,
+    deleteShadowSoldier, deleteInventoryItem,
+    deleteRegressionAttempt, deleteFailureAnalysis, deleteRepetitionSession,
+    deleteCodexEntry, deleteRewardItem, deleteRedemption,
+    deleteCraftingRecipe, deleteDevelopmentArc,
+    deleteKnowledgeEntry, deleteFsrsCard, deleteHabitMatrixItem,
+    createHabitRitual, deleteHabitRitual, deleteTimeCapsule, deleteDecisionEntry,
+  ]);
 
   if (isLoading) {
     return (
@@ -1677,6 +2302,15 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
         <ActivityIndicator size="large" color={SYSTEM_COLORS.accentPrimary} />
         <Text style={styles.bootTitle}>[ SYSTEM BOOTING // NEURAL LINK ]</Text>
         <Text style={styles.bootSub}>INITIALIZING OFFLINE SQLITE PERSISTENCE ENGINE...</Text>
+      </View>
+    );
+  }
+
+  if (error || !state) {
+    return (
+      <View style={styles.bootScreen}>
+        <Text style={[styles.bootTitle, { color: SYSTEM_COLORS.danger }]}>[ SYSTEM BOOT FAILED ]</Text>
+        <Text style={styles.bootSub}>{error?.message || 'Failed to initialize System state snapshot.'}</Text>
       </View>
     );
   }
@@ -1690,6 +2324,12 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
         newLevel={levelUpInfo.nextLevel}
         unlockedTitle={levelUpInfo.unlockedTitle}
         onDismiss={dismissLevelUp}
+      />
+      <QuickQuestModal
+        visible={quickQuestModal.visible}
+        prefill={quickQuestModal.prefill}
+        onClose={closeQuickQuestModal}
+        onSubmit={createQuest}
       />
     </SystemStateContext.Provider>
   );

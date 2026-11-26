@@ -30,7 +30,7 @@ interface CreateCustomDungeonModalProps {
   }) => void;
 }
 
-export function CreateCustomDungeonModal({
+export const CreateCustomDungeonModal = React.memo(function CreateCustomDungeonModal({
   visible,
   onClose,
   onCreateDungeon,
@@ -275,7 +275,7 @@ export function CreateCustomDungeonModal({
       </CyberneticGridBackground>
     </Modal>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

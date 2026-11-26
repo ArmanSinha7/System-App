@@ -20,40 +20,83 @@ export class DungeonFocusRepository {
 
   public listBossesAndDungeons(): Array<BossBattleRecord & { battleType: string; stages: BossStageRecord[] }> {
     const bosses = this.driver.getAll<any>('SELECT * FROM boss_battles ORDER BY created_at ASC');
-    return bosses.map((b) => {
-      const stages = this.driver.getAll<any>(
-        'SELECT * FROM boss_stages WHERE boss_id = ? ORDER BY stage_order ASC',
-        [b.id]
-      );
-      return {
-        id: b.id,
-        title: b.title,
-        archetype: b.archetype,
-        description: b.description,
-        battleType: b.battle_type,
-        difficulty: b.difficulty,
-        totalStages: b.total_stages,
-        completedStages: b.completed_stages,
-        status: b.status,
-        rewardTitle: b.reward_title,
-        baseXp: b.base_xp,
-        createdAt: b.created_at,
-        completedAt: b.completed_at,
-        stages: stages.map((s) => ({
-          id: s.id,
-          bossId: s.boss_id,
-          stageOrder: s.stage_order,
-          title: s.title,
-          completionCriteria: s.completion_criteria,
-          xpReward: s.xp_reward,
-          progress: s.progress,
-          targetProgress: s.target_progress,
-          deadline: s.deadline,
-          isCompleted: Boolean(s.is_completed),
-          completedAt: s.completed_at,
-        })),
-      };
+    if (bosses.length === 0) return [];
+
+    const allStages = this.driver.getAll<any>(
+      'SELECT * FROM boss_stages ORDER BY boss_id ASC, stage_order ASC'
+    );
+    const stagesByBoss = new Map<string, BossStageRecord[]>();
+    for (const s of allStages) {
+      const list = stagesByBoss.get(s.boss_id) ?? [];
+      list.push({
+        id: s.id,
+        bossId: s.boss_id,
+        stageOrder: s.stage_order,
+        title: s.title,
+        completionCriteria: s.completion_criteria,
+        xpReward: s.xp_reward,
+        progress: s.progress,
+        targetProgress: s.target_progress,
+        deadline: s.deadline,
+        isCompleted: Boolean(s.is_completed),
+        completedAt: s.completed_at,
+      });
+      stagesByBoss.set(s.boss_id, list);
+    }
+
+    return bosses.map((b) => ({
+      id: b.id,
+      title: b.title,
+      archetype: b.archetype,
+      description: b.description,
+      battleType: b.battle_type,
+      difficulty: b.difficulty,
+      totalStages: b.total_stages,
+      completedStages: b.completed_stages,
+      status: b.status,
+      rewardTitle: b.reward_title,
+      baseXp: b.base_xp,
+      createdAt: b.created_at,
+      completedAt: b.completed_at,
+      stages: stagesByBoss.get(b.id) ?? [],
+    }));
+  }
+
+  public deleteDungeonGate(bossId: string): void {
+    this.driver.transaction(() => {
+      this.driver.run('DELETE FROM boss_stages WHERE boss_id = ?', [bossId]);
+      this.driver.run('DELETE FROM boss_battles WHERE id = ?', [bossId]);
     });
+  }
+
+  public listFocusSessions(limit = 20): Array<{
+    id: string;
+    objectiveTitle: string;
+    durationMinutes: number;
+    breakMinutes: number;
+    branchCode: string;
+    notes: string;
+    xpAwarded: number;
+    completedAt: string;
+  }> {
+    const rows = this.driver.getAll<any>(
+      'SELECT * FROM focus_sessions ORDER BY completed_at DESC LIMIT ?',
+      [limit]
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      objectiveTitle: r.objective_title,
+      durationMinutes: Number(r.duration_minutes || 0),
+      breakMinutes: Number(r.break_minutes || 0),
+      branchCode: r.branch_code || 'DISC',
+      notes: r.notes || '',
+      xpAwarded: Number(r.xp_awarded || 0),
+      completedAt: r.completed_at,
+    }));
+  }
+
+  public deleteFocusSession(sessionId: string): void {
+    this.driver.run('DELETE FROM focus_sessions WHERE id = ?', [sessionId]);
   }
 
   /**

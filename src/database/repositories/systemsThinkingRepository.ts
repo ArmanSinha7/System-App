@@ -523,6 +523,80 @@ export class SystemsThinkingRepository {
     return id;
   }
 
+  public deleteKnowledgeEntry(id: string): void {
+    this.driver.run('DELETE FROM knowledge_vault_entries WHERE id = ?', [id]);
+  }
+
+  public deleteFsrsCard(id: string): void {
+    this.driver.run('DELETE FROM fsrs_memory_cards WHERE id = ?', [id]);
+  }
+
+  public deleteHabitMatrixItem(habitId: string): void {
+    this.driver.transaction(() => {
+      this.driver.run('DELETE FROM habit_matrix_cells WHERE habit_id = ?', [habitId]);
+      this.driver.run('DELETE FROM habit_matrix_items WHERE id = ?', [habitId]);
+    });
+  }
+
+  public createHabitRitual(params: {
+    title: string;
+    cueTrigger: string;
+    routineSteps: string[];
+    rewardHook: string;
+    branchCode?: AttributeCode;
+    frequency?: 'daily' | 'weekdays' | 'weekly';
+  }): HabitRitualItem {
+    const id = `ritual-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const now = new Date().toISOString();
+    const branch = params.branchCode || 'DISC';
+    const freq = params.frequency || 'daily';
+    const steps = params.routineSteps.map((s) => s.trim()).filter(Boolean);
+
+    this.driver.run(
+      `INSERT INTO habit_rituals (
+        id, title, cue_trigger, routine_steps_json, reward_hook, branch_code,
+        frequency, current_chain, longest_chain, momentum_score, is_active, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0.0, 1, ?)`,
+      [
+        id,
+        params.title.trim(),
+        params.cueTrigger.trim(),
+        JSON.stringify(steps),
+        params.rewardHook.trim(),
+        branch,
+        freq,
+        now,
+      ]
+    );
+
+    return {
+      id,
+      title: params.title.trim(),
+      cueTrigger: params.cueTrigger.trim(),
+      routineSteps: steps,
+      rewardHook: params.rewardHook.trim(),
+      branchCode: branch,
+      currentChain: 0,
+      longestChain: 0,
+      momentumScore: 0,
+    };
+  }
+
+  public deleteHabitRitual(id: string): void {
+    this.driver.transaction(() => {
+      this.driver.run('DELETE FROM habit_ritual_logs WHERE ritual_id = ?', [id]);
+      this.driver.run('DELETE FROM habit_rituals WHERE id = ?', [id]);
+    });
+  }
+
+  public deleteTimeCapsule(id: string): void {
+    this.driver.run('DELETE FROM time_capsules WHERE id = ?', [id]);
+  }
+
+  public deleteDecisionEntry(id: string): void {
+    this.driver.run('DELETE FROM decision_journal WHERE id = ?', [id]);
+  }
+
   public listDecisions(): any[] {
     return this.driver.getAll('SELECT * FROM decision_journal ORDER BY created_at DESC');
   }

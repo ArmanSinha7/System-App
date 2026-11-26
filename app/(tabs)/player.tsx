@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ScrollView, View, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import { ScrollView, View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, Modal } from 'react-native';
 import { useRouter } from 'expo-router';
 import { HologramCard } from '../../src/components/HologramCard.tsx';
 import { XpProgressBar } from '../../src/components/XpProgressBar.tsx';
@@ -8,6 +8,9 @@ import { AttributeDistributionCard } from '../../src/components/AttributeDistrib
 import { TitleSelectionModal } from '../../src/components/TitleSelectionModal.tsx';
 import { HardworkingCharacterHeroCard } from '../../src/components/HardworkingCharacterHeroCard.tsx';
 import { EditHunterProfileModal } from '../../src/components/EditHunterProfileModal.tsx';
+import { ModeTransitionView } from '../../src/components/common/ModeTransitionView.tsx';
+import { MotivationalContextBanner } from '../../src/components/common/MotivationalContextBanner.tsx';
+import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
 import {
   CyberneticGridBackground,
   AnimatedManaParticles,
@@ -36,8 +39,13 @@ export default function PlayerScreen() {
     calibrateAwakening,
     equipHunterTitle,
     updateCustomProfile,
+    deletePersonalRecord,
+    deleteAssessmentSession,
+    openQuickQuestModal,
+    refreshState,
   } = useSystemState();
 
+  const [activeTab, setActiveTab] = React.useState<'STATS' | 'BASELINE' | 'RADAR'>('STATS');
   const [heightCm, setHeightCm] = React.useState('174');
   const [weightKg, setWeightKg] = React.useState('69');
   const [gripKg, setGripKg] = React.useState('80');
@@ -49,6 +57,13 @@ export default function PlayerScreen() {
   const [titleModalVisible, setTitleModalVisible] = React.useState(false);
   const [profileModalVisible, setProfileModalVisible] = React.useState(false);
   const [awakeningModalVisible, setAwakeningModalVisible] = React.useState(false);
+
+  // Add Personal Record Modal state
+  const [prModalVisible, setPrModalVisible] = React.useState(false);
+  const [prTitle, setPrTitle] = React.useState('');
+  const [prCategory, setPrCategory] = React.useState('Strength');
+  const [prValue, setPrValue] = React.useState('');
+  const [prUnit, setPrUnit] = React.useState('kg');
 
   // Sync inputs with DB profile on initial load
   React.useEffect(() => {
@@ -62,6 +77,27 @@ export default function PlayerScreen() {
       setIsGripVerified(state.profile.gripVerificationStatus === 'protocol_verified');
     }
   }, [state?.profile]);
+
+  const lifeBalanceScores = React.useMemo(() => {
+    if (!playerRepo || activeTab !== 'RADAR') {
+      return {
+        academics: 7,
+        career: 6,
+        fitness: 5,
+        discipline: 6,
+        socialLife: 5,
+        personalDevelopment: 7,
+        recordedAt: new Date().toISOString(),
+        isSelfAssessment: true as const,
+      };
+    }
+    return playerRepo.getLifeBalanceScores();
+  }, [playerRepo, activeTab, state?.profile.updatedAt]);
+
+  const assessmentHistory = React.useMemo(() => {
+    if (!playerRepo || activeTab !== 'BASELINE') return [];
+    return playerRepo.listAssessmentHistory();
+  }, [playerRepo, activeTab, state?.profile.updatedAt]);
 
   if (!state) {
     return (
@@ -117,20 +153,6 @@ export default function PlayerScreen() {
       Alert.alert('Error', err.message);
     }
   };
-
-  const lifeBalanceScores = playerRepo ? playerRepo.getLifeBalanceScores() : {
-    academics: 7,
-    career: 6,
-    fitness: 5,
-    discipline: 6,
-    socialLife: 5,
-    personalDevelopment: 7,
-    recordedAt: new Date().toISOString(),
-    isSelfAssessment: true as const,
-  };
-
-  const assessmentHistory = playerRepo ? playerRepo.listAssessmentHistory() : [];
-  const [activeTab, setActiveTab] = React.useState<'STATS' | 'BASELINE' | 'RADAR'>('STATS');
 
   return (
     <CyberneticGridBackground
@@ -192,6 +214,60 @@ export default function PlayerScreen() {
               CUSTOMIZE HUNTER IDENTIFICATION, AVATAR & AURA
             </Text>
           </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => {
+              SystemHaptics.tap();
+              router.push('/settings');
+            }}
+            style={[
+              styles.customizeProfileButton,
+              { borderColor: 'rgba(255, 255, 255, 0.2)', marginTop: SYSTEM_SPACING.xs },
+            ]}
+          >
+            <Text style={styles.customizeProfileIcon}>⚙</Text>
+            <Text
+              style={[
+                styles.customizeProfileText,
+                { color: SYSTEM_COLORS.textSecondary },
+              ]}
+            >
+              SYSTEM SETTINGS, RECOVERY & BIOMETRICS ▸
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => {
+              SystemHaptics.tap();
+              openQuickQuestModal({ branch: 'DISC', category: 'Personal development', sourceLabel: 'Hunter Profile' });
+            }}
+            style={[
+              styles.customizeProfileButton,
+              { borderColor: 'rgba(66, 191, 255, 0.5)', marginTop: SYSTEM_SPACING.xs },
+            ]}
+          >
+            <Text style={styles.customizeProfileIcon}>⚔️</Text>
+            <Text style={[styles.customizeProfileText, { color: '#42BFFF' }]}>
+              + ISSUE PERSONAL GROWTH QUEST
+            </Text>
+          </TouchableOpacity>
+
+          <MotivationalContextBanner
+            context="war_room_posters"
+            compact
+            onForgeQuest={(p) =>
+              openQuickQuestModal({
+                title: p.title,
+                description: p.caption,
+                branch: 'DISC',
+                category: 'Discipline',
+                sourceLabel: 'War Room',
+              })
+            }
+            style={{ marginTop: SYSTEM_SPACING.sm }}
+          />
         </View>
 
         {/* Hunter Awakening Calibration Banner */}
@@ -277,7 +353,7 @@ export default function PlayerScreen() {
             style={[styles.tabBtn, activeTab === 'STATS' && styles.tabBtnActive]}
             onPress={() => {
               SystemHaptics.tap();
-              setActiveTab('STATS');
+              React.startTransition(() => setActiveTab('STATS'));
             }}
           >
             <Text style={[styles.tabBtnText, activeTab === 'STATS' && styles.tabBtnTextActive]}>
@@ -289,7 +365,7 @@ export default function PlayerScreen() {
             style={[styles.tabBtn, activeTab === 'BASELINE' && styles.tabBtnActive]}
             onPress={() => {
               SystemHaptics.tap();
-              setActiveTab('BASELINE');
+              React.startTransition(() => setActiveTab('BASELINE'));
             }}
           >
             <Text style={[styles.tabBtnText, activeTab === 'BASELINE' && styles.tabBtnTextActive]}>
@@ -301,7 +377,7 @@ export default function PlayerScreen() {
             style={[styles.tabBtn, activeTab === 'RADAR' && styles.tabBtnActive]}
             onPress={() => {
               SystemHaptics.tap();
-              setActiveTab('RADAR');
+              React.startTransition(() => setActiveTab('RADAR'));
             }}
           >
             <Text style={[styles.tabBtnText, activeTab === 'RADAR' && styles.tabBtnTextActive]}>
@@ -310,6 +386,7 @@ export default function PlayerScreen() {
           </TouchableOpacity>
         </View>
 
+        <ModeTransitionView modeKey={activeTab}>
         {/* SECTION 1: HUNTER STATS & AP */}
         {activeTab === 'STATS' && (
           <>
@@ -563,11 +640,20 @@ export default function PlayerScreen() {
                 subtitle="Chronological audit of previous weekly physical sessions & reflections"
                 badgeText={`${assessmentHistory.length} SESSIONS`}
               >
-                {assessmentHistory.slice(0, 5).map((sess: any) => (
+                {assessmentHistory.slice(0, 8).map((sess: any) => (
                   <View key={sess.id} style={styles.historyRow}>
-                    <View style={styles.historyHeader}>
+                    <View style={[styles.historyHeader, { alignItems: 'center' }]}>
                       <Text style={styles.historyDate}>{sess.session_date}</Text>
-                      <Text style={styles.historyBadge}>Week #{sess.week_number}</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Text style={styles.historyBadge}>Week #{sess.week_number}</Text>
+                        <DeleteActionButton
+                          compact
+                          itemName={`Week ${sess.week_number} (${sess.session_date})`}
+                          confirmTitle="Delete Assessment"
+                          confirmMessage="Remove this weekly assessment record and linked reflection?"
+                          onConfirm={() => deleteAssessmentSession(sess.id)}
+                        />
+                      </View>
                     </View>
                     <Text style={styles.historyStats}>
                       Weight: {sess.weight_kg ?? '--'} kg | BMI: {sess.bmi ?? '--'} | Grip: {sess.grip_strength_kg ?? '--'} kg ({sess.grip_verification_status})
@@ -596,8 +682,27 @@ export default function PlayerScreen() {
               accentColor={SYSTEM_COLORS.achievementGold}
               badgeText={`${personalRecords.length} RECORDS`}
             >
+              <TouchableOpacity
+                onPress={() => {
+                  SystemHaptics.tap();
+                  setPrModalVisible(true);
+                }}
+                style={{
+                  marginBottom: 10,
+                  paddingVertical: 9,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: 'rgba(245,198,106,0.5)',
+                  backgroundColor: 'rgba(245,198,106,0.12)',
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ color: '#F5C66A', fontSize: 11, fontWeight: '900' }}>
+                  + ADD PERSONAL RECORD
+                </Text>
+              </TouchableOpacity>
               {personalRecords.map((pr) => (
-                <View key={pr.id} style={styles.prRow}>
+                <View key={pr.id} style={[styles.prRow, { gap: 8 }]}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.prTitle}>{pr.title}</Text>
                     <Text style={styles.prSub}>{pr.category} • {pr.metricValue} {pr.metricUnit} • {pr.recordedDate}</Text>
@@ -611,47 +716,126 @@ export default function PlayerScreen() {
                   >
                     {pr.verificationStatus.replace(/_/g, ' ').toUpperCase()}
                   </Text>
+                  <DeleteActionButton
+                    compact
+                    itemName={pr.title}
+                    confirmTitle="Delete Record"
+                    confirmMessage={`Remove Personal Record "${pr.title}"?`}
+                    onConfirm={() => deletePersonalRecord(pr.id)}
+                  />
                 </View>
               ))}
             </HologramCard>
           </>
         )}
-
-        {/* Title Selection Modal */}
-        <TitleSelectionModal
-          visible={titleModalVisible}
-          activeTitle={profile.activeTitle}
-          titles={state.hunterTitles}
-          onSelectTitle={equipHunterTitle}
-          onClose={() => setTitleModalVisible(false)}
-        />
-
-        {/* Hunter Identity & Avatar Customization Modal */}
-        <EditHunterProfileModal
-          visible={profileModalVisible}
-          initialName={profile.displayName || 'KAIRO'}
-          initialTitle={profile.activeTitle || 'SYSTEM AWAKENED HUNTER'}
-          initialGuild={profile.guildName || 'AHJIN GUILD'}
-          initialAvatarUri={profile.avatarUri || 'sung_jinwoo_hero'}
-          initialThemeAura={profile.themeAura || '#42BFFF'}
-          currentLevel={profile.currentLevel}
-          currentRank={hunterRankTier}
-          onSave={(updated) => {
-            updateCustomProfile(updated);
-          }}
-          onClose={() => setProfileModalVisible(false)}
-        />
-
-        {/* Hunter Awakening Calibration Modal */}
-        <HunterAwakeningModal
-          visible={awakeningModalVisible}
-          initialName={profile.displayName || 'PLAYER ONE'}
-          onClose={() => setAwakeningModalVisible(false)}
-          onConfirmAwakening={(input) => {
-            calibrateAwakening(input);
-          }}
-        />
+        </ModeTransitionView>
       </ScrollView>
+
+      {/* Modal: Add Personal Record */}
+      <Modal visible={prModalVisible} transparent animationType="fade" onRequestClose={() => setPrModalVisible(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(4,8,16,0.88)', justifyContent: 'center', padding: 16 }}>
+          <View style={{ backgroundColor: '#0D1526', borderRadius: 14, borderWidth: 1.5, borderColor: '#F5C66A', padding: 16 }}>
+            <Text style={{ color: '#F5C66A', fontSize: 10, fontWeight: '800' }}>HALL OF FAME</Text>
+            <Text style={{ color: '#FFF', fontSize: 16, fontWeight: '900', marginBottom: 10 }}>LOG PERSONAL RECORD</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Title (e.g., Weighted Pull-Up 1RM)"
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+              value={prTitle}
+              onChangeText={setPrTitle}
+            />
+            <TextInput
+              style={[styles.input, { marginTop: 8 }]}
+              placeholder="Category (Strength / Running / Focus)"
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+              value={prCategory}
+              onChangeText={setPrCategory}
+            />
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                placeholder="Value (e.g., 40)"
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+                keyboardType="numeric"
+                value={prValue}
+                onChangeText={setPrValue}
+              />
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                placeholder="Unit (kg / km / min)"
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+                value={prUnit}
+                onChangeText={setPrUnit}
+              />
+            </View>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+              <TouchableOpacity
+                onPress={() => setPrModalVisible(false)}
+                style={{ flex: 1, padding: 11, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(148,163,184,0.35)', alignItems: 'center' }}
+              >
+                <Text style={{ color: '#94A3B8', fontWeight: '800' }}>CANCEL</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  if (!prTitle.trim() || !playerRepo) return;
+                  playerRepo.addPersonalRecord({
+                    title: prTitle.trim(),
+                    category: prCategory.trim() || 'General',
+                    metricValue: parseFloat(prValue) || 1,
+                    metricUnit: prUnit.trim() || 'pts',
+                    recordedDate: new Date().toISOString().slice(0, 10),
+                    description: 'Logged via Player Hall of Records',
+                    photoAssetId: null,
+                    verificationStatus: 'self_reported_unverified',
+                  });
+                  refreshState();
+                  setPrTitle('');
+                  setPrValue('');
+                  setPrModalVisible(false);
+                }}
+                style={{ flex: 2, padding: 11, borderRadius: 8, backgroundColor: '#F5C66A', alignItems: 'center' }}
+              >
+                <Text style={{ color: '#050911', fontWeight: '900' }}>+ RECORD PR</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Title Selection Modal */}
+      <TitleSelectionModal
+        visible={titleModalVisible}
+        activeTitle={profile.activeTitle}
+        titles={state.hunterTitles}
+        onSelectTitle={equipHunterTitle}
+        onClose={() => setTitleModalVisible(false)}
+      />
+
+      {/* Hunter Identity & Avatar Customization Modal */}
+      <EditHunterProfileModal
+        visible={profileModalVisible}
+        initialName={profile.displayName || 'KAIRO'}
+        initialTitle={profile.activeTitle || 'SYSTEM AWAKENED HUNTER'}
+        initialGuild={profile.guildName || 'AHJIN GUILD'}
+        initialAvatarUri={profile.avatarUri || 'sung_jinwoo_hero'}
+        initialThemeAura={profile.themeAura || '#42BFFF'}
+        currentLevel={profile.currentLevel}
+        currentRank={hunterRankTier}
+        onSave={(updated) => {
+          updateCustomProfile(updated);
+        }}
+        onClose={() => setProfileModalVisible(false)}
+      />
+
+      {/* Hunter Awakening Calibration Modal */}
+      <HunterAwakeningModal
+        visible={awakeningModalVisible}
+        initialName={profile.displayName || 'PLAYER ONE'}
+        onClose={() => setAwakeningModalVisible(false)}
+        onConfirmAwakening={(input) => {
+          calibrateAwakening(input);
+        }}
+      />
     </CyberneticGridBackground>
   );
 }

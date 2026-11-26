@@ -19,6 +19,7 @@ import {
   ARCHETYPE_DOSSIERS,
   SovereignMentorDossierModal,
 } from './SovereignMentorDossierModal.tsx';
+import { useSafeIsFocused } from '../hooks/useSafeIsFocused.ts';
 
 interface PhasedFocusChamberProps {
   onLogSession: (durationMinutes: number, objective: string) => { xpAwarded: number };
@@ -43,25 +44,27 @@ const PHASE_NAMES: Record<FocusPhase, string> = {
 /**
  * Animated Soundwave Equalizer visualizing deep focus brainwave frequency.
  */
-function SoundwaveEqualizer({
+const SoundwaveEqualizer = React.memo(function SoundwaveEqualizer({
   isRunning,
   color,
 }: {
   isRunning: boolean;
   color: string;
 }) {
-  const bars = [
-    React.useRef(new Animated.Value(0.3)).current,
-    React.useRef(new Animated.Value(0.6)).current,
-    React.useRef(new Animated.Value(0.9)).current,
-    React.useRef(new Animated.Value(0.4)).current,
-    React.useRef(new Animated.Value(0.8)).current,
-    React.useRef(new Animated.Value(0.5)).current,
-    React.useRef(new Animated.Value(0.7)).current,
-  ];
+  const bars = React.useRef([
+    new Animated.Value(0.3),
+    new Animated.Value(0.6),
+    new Animated.Value(0.9),
+    new Animated.Value(0.4),
+    new Animated.Value(0.8),
+    new Animated.Value(0.5),
+    new Animated.Value(0.7),
+  ]).current;
+
+  const isFocused = useSafeIsFocused();
 
   React.useEffect(() => {
-    if (!isRunning) {
+    if (!isRunning || !isFocused) {
       bars.forEach((b) => b.setValue(0.25));
       return;
     }
@@ -91,7 +94,7 @@ function SoundwaveEqualizer({
     return () => {
       loops.forEach((l) => l.stop());
     };
-  }, [isRunning, bars]);
+  }, [isRunning, isFocused, bars]);
 
   return (
     <View style={eqStyles.eqContainer}>
@@ -112,7 +115,7 @@ function SoundwaveEqualizer({
       </Text>
     </View>
   );
-}
+});
 
 const eqStyles = StyleSheet.create({
   eqContainer: {
@@ -141,7 +144,7 @@ const eqStyles = StyleSheet.create({
   },
 });
 
-export function PhasedFocusChamber({ onLogSession }: PhasedFocusChamberProps) {
+export const PhasedFocusChamber = React.memo(function PhasedFocusChamber({ onLogSession }: PhasedFocusChamberProps) {
   const [currentPhase, setCurrentPhase] = React.useState<FocusPhase>('SPRINT_1');
   const [secondsRemaining, setSecondsRemaining] = React.useState(PHASE_DURATIONS.SPRINT_1);
   const [isRunning, setIsRunning] = React.useState(false);
@@ -149,6 +152,24 @@ export function PhasedFocusChamber({ onLogSession }: PhasedFocusChamberProps) {
   const [interceptedCount, setInterceptedCount] = React.useState(0);
   const [distractionLogs, setDistractionLogs] = React.useState<string[]>([]);
   const [statusNotice, setStatusNotice] = React.useState<string | null>(null);
+
+  const noticeTimerRef = React.useRef<NodeJS.Timeout | null>(null);
+
+  const showTemporaryNotice = (msg: string | null, delayMs: number) => {
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    setStatusNotice(msg);
+    if (msg) {
+      noticeTimerRef.current = setTimeout(() => {
+        setStatusNotice(null);
+      }, delayMs);
+    }
+  };
+
+  React.useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    };
+  }, []);
 
   // Focus Mentor State (defaults to Guts / The Struggler)
   const [focusMentor, setFocusMentor] = React.useState<CharacterArchetype>('guts_struggler');
@@ -178,42 +199,48 @@ export function PhasedFocusChamber({ onLogSession }: PhasedFocusChamberProps) {
     };
   }, [isRunning, pulseAnim]);
 
-  // Ticker loop
+  // Ticker loop (stable interval; never torn down every second)
+  const advanceRef = React.useRef<() => void>(() => {});
   React.useEffect(() => {
-    let interval: any = null;
-    if (isRunning && secondsRemaining > 0) {
-      interval = setInterval(() => {
-        setSecondsRemaining((prev) => prev - 1);
-      }, 1000);
-    } else if (secondsRemaining === 0 && isRunning) {
-      setIsRunning(false);
-      SystemHaptics.focusComplete();
-      advanceToNextPhase();
-    }
+    advanceRef.current = advanceToNextPhase;
+  });
+
+  React.useEffect(() => {
+    if (!isRunning) return;
+    const interval = setInterval(() => {
+      setSecondsRemaining((prev) => {
+        if (prev <= 1) {
+          setIsRunning(false);
+          SystemHaptics.focusComplete();
+          setTimeout(() => advanceRef.current(), 0);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
     return () => {
-      if (interval) clearInterval(interval);
+      clearInterval(interval);
     };
-  }, [isRunning, secondsRemaining]);
+  }, [isRunning]);
 
   const advanceToNextPhase = () => {
     if (currentPhase === 'SPRINT_1') {
       setCurrentPhase('BREAK_1');
       setSecondsRemaining(PHASE_DURATIONS.BREAK_1);
-      setStatusNotice('Phase 1 Complete! 5-Minute Tactical Recharge initiated.');
+      showTemporaryNotice('Phase 1 Complete! 5-Minute Tactical Recharge initiated.', 4500);
     } else if (currentPhase === 'BREAK_1') {
       setCurrentPhase('SPRINT_2');
       setSecondsRemaining(PHASE_DURATIONS.SPRINT_2);
-      setStatusNotice('Break Over! Phase 3 Deep Work Sprint starting.');
+      showTemporaryNotice('Break Over! Phase 3 Deep Work Sprint starting.', 4500);
     } else if (currentPhase === 'SPRINT_2') {
       setCurrentPhase('LONG_BREAK');
       setSecondsRemaining(PHASE_DURATIONS.LONG_BREAK);
-      setStatusNotice('Sprint 2 Complete! 15-Minute Strategic Recovery unlocked.');
+      showTemporaryNotice('Sprint 2 Complete! 15-Minute Strategic Recovery unlocked.', 4500);
     } else {
       setCurrentPhase('SPRINT_1');
       setSecondsRemaining(PHASE_DURATIONS.SPRINT_1);
-      setStatusNotice('Full 4-Phase Cycle Conquered! Ready for next block.');
+      showTemporaryNotice('Full 4-Phase Cycle Conquered! Ready for next block.', 4500);
     }
-    setTimeout(() => setStatusNotice(null), 4500);
   };
 
   const handleManualComplete = () => {
@@ -222,8 +249,7 @@ export function PhasedFocusChamber({ onLogSession }: PhasedFocusChamberProps) {
       const res = onLogSession(25, `${PHASE_NAMES[currentPhase]} Conquered`);
       setIsRunning(false);
       setSecondsRemaining(PHASE_DURATIONS[currentPhase]);
-      setStatusNotice(`[✓] Block Logged! +${res.xpAwarded} Discipline XP awarded to SQLite ledger.`);
-      setTimeout(() => setStatusNotice(null), 4000);
+      showTemporaryNotice(`[✓] Block Logged! +${res.xpAwarded} Discipline XP awarded to SQLite ledger.`, 4000);
     } catch (err: any) {
       Alert.alert('Error', err.message);
     }
@@ -236,8 +262,7 @@ export function PhasedFocusChamber({ onLogSession }: PhasedFocusChamberProps) {
     setDistractionLogs((prev) => [caught, ...prev.slice(0, 4)]);
     setDistractionText('');
     setInterceptedCount((c) => c + 1);
-    setStatusNotice(`Distraction Intercepted! +5 Discipline XP for maintaining flow.`);
-    setTimeout(() => setStatusNotice(null), 3000);
+    showTemporaryNotice('Distraction Intercepted! +5 Discipline XP for maintaining flow.', 3000);
   };
 
   const formatTimer = (sec: number) => {
@@ -311,8 +336,7 @@ export function PhasedFocusChamber({ onLogSession }: PhasedFocusChamberProps) {
           <ImageBackground
             source={mentorImage}
             style={styles.timerBackground}
-            blurRadius={12}
-            imageStyle={{ opacity: 0.32 }}
+            imageStyle={{ opacity: 0.24 }}
             resizeMode="cover"
           >
             <View style={styles.timerScrimOverlay}>
@@ -415,10 +439,32 @@ export function PhasedFocusChamber({ onLogSession }: PhasedFocusChamberProps) {
 
           {distractionLogs.length > 0 && (
             <View style={styles.distractionLogs}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                <Text style={{ color: '#94A3B8', fontSize: 10, fontWeight: '700' }}>PARKED THOUGHTS</Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    SystemHaptics.tap();
+                    setDistractionLogs([]);
+                  }}
+                >
+                  <Text style={{ color: '#F87171', fontSize: 10, fontWeight: '800' }}>CLEAR ALL</Text>
+                </TouchableOpacity>
+              </View>
               {distractionLogs.map((log, i) => (
-                <Text key={i} style={styles.logItem}>
-                  • {log} (held safely until break)
-                </Text>
+                <View key={`${i}-${log}`} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <Text style={[styles.logItem, { flex: 1 }]}>
+                    • {log} (held safely until break)
+                  </Text>
+                  <TouchableOpacity
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    onPress={() => {
+                      SystemHaptics.tap();
+                      setDistractionLogs((prev) => prev.filter((_, idx) => idx !== i));
+                    }}
+                  >
+                    <Text style={{ color: '#F87171', fontSize: 11, fontWeight: '800' }}>✕</Text>
+                  </TouchableOpacity>
+                </View>
               ))}
             </View>
           )}
@@ -434,7 +480,7 @@ export function PhasedFocusChamber({ onLogSession }: PhasedFocusChamberProps) {
       </View>
     </PulsingGlowBorder>
   );
-}
+});
 
 const styles = StyleSheet.create({
   cardContainer: {

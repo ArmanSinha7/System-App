@@ -19,6 +19,7 @@ import {
   PulsingGlowBorder,
   ShimmerBadge,
 } from './effects/index.ts';
+import { DeleteActionButton } from './common/DeleteActionButton.tsx';
 import type { SystemRankTier } from './effects/ShimmerBadge.tsx';
 import { SystemHaptics } from '../services/haptics/index.ts';
 
@@ -27,6 +28,7 @@ interface InventoryModalProps {
   items: InventoryItemRecord[];
   onToggleEquip: (itemId: string) => void;
   onUseItem: (itemId: string) => void;
+  onDeleteItem?: (itemId: string) => void;
   onClose: () => void;
 }
 
@@ -48,11 +50,12 @@ function getItemTierColor(tier: ItemTier): string {
   }
 }
 
-export function InventoryModal({
+export const InventoryModal = React.memo(function InventoryModal({
   visible,
   items,
   onToggleEquip,
   onUseItem,
+  onDeleteItem,
   onClose,
 }: InventoryModalProps) {
   const [filterType, setFilterType] = React.useState<ItemType | 'all'>('all');
@@ -179,13 +182,24 @@ export function InventoryModal({
                             [CODE // {it.itemCode.toUpperCase()}] • [DESIGNATION // {it.koreanName.toUpperCase()}]
                           </Text>
                         </View>
-                        <ShimmerBadge
-                          rank={rankTier}
-                          text={`${it.tier}-TIER ${it.itemType.toUpperCase()}`}
-                          color={tierColor}
-                          size="sm"
-                          variant={it.isEquipped ? 'solid' : 'holo'}
-                        />
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <ShimmerBadge
+                            rank={rankTier}
+                            text={`${it.tier}-TIER ${it.itemType.toUpperCase()}`}
+                            color={tierColor}
+                            size="sm"
+                            variant={it.isEquipped ? 'solid' : 'holo'}
+                          />
+                          {onDeleteItem && (
+                            <DeleteActionButton
+                              compact
+                              itemName={it.name}
+                              confirmTitle="Discard Item"
+                              confirmMessage={`Discard "${it.name}" from inventory?`}
+                              onConfirm={() => onDeleteItem(it.id)}
+                            />
+                          )}
+                        </View>
                       </View>
 
                       <Text style={styles.itemDesc}>{it.description}</Text>
@@ -243,7 +257,7 @@ export function InventoryModal({
       </View>
     </Modal>
   );
-}
+});
 
 const styles = StyleSheet.create({
   modalOverlay: {

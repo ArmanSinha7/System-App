@@ -214,3 +214,9 @@ export interface RoadmapAnalyticsMetrics {
     stageNumber: number;
   }>;
 }
+
+export type RoadmapTopicItem = RoadmapTopicRecord;
+export type RoadmapCategoryItem = RoadmapCategoryRecord;
+export type PortfolioProjectItem = PortfolioProjectRecord;
+export type CareerRoleTrack = CareerRoleRecord;
+

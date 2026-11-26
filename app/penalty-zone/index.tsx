@@ -17,6 +17,7 @@ import {
   SYSTEM_SPACING,
   SYSTEM_TYPOGRAPHY,
 } from '../../src/theme/tokens.ts';
+import { MotivationalContextBanner } from '../../src/components/common/MotivationalContextBanner.tsx';
 import { useSystemState } from '../../src/hooks/useSystemState.ts';
 import { SystemHaptics } from '../../src/services/haptics/index.ts';
 import {
@@ -32,15 +33,21 @@ const ECG_BARS = [0.35, 0.5, 0.4, 0.9, 0.2, 0.7, 1.0, 0.3, 0.6, 0.45, 0.8, 0.4];
 export default function PenaltyZoneScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { state, togglePenaltyZone, buyPenaltyImmunityCard, usePenaltyImmunityCard } = useSystemState();
+  const {
+    state,
+    togglePenaltyZone,
+    buyPenaltyImmunityCard,
+    usePenaltyImmunityCard,
+    openQuickQuestModal,
+  } = useSystemState();
 
   const [secondsRemaining, setSecondsRemaining] = React.useState(30 * 60);
   const [isActive, setIsActive] = React.useState(false);
 
-  const exemptionCards = state?.inventoryItems.filter((i) =>
+  const exemptionCards = (state?.inventoryItems ?? []).filter((i) =>
     (i.itemType === 'consumable' || i.itemType === 'artifact') &&
     (i.name.toLowerCase().includes('exemption') || i.name.toLowerCase().includes('immunity'))
-  ) ?? [];
+  );
   const exemptionCount = exemptionCards.reduce((acc, item) => acc + (item.quantity ?? 1), 0);
   const goldCoins = state?.masterAttributes?.coinBalance ?? 100;
 
@@ -52,30 +59,38 @@ export default function PenaltyZoneScreen() {
       );
       return;
     }
-    const res = usePenaltyImmunityCard();
-    if (res.success) {
-      SystemHaptics.levelUp();
-      Alert.alert(
-        'PENALTY CARD CONSUMED',
-        '[EXEMPTION ACTIVATED]\n\nThe Penalty Zone Exemption Card has purged the active penalty zone. Your streak is shielded and all dungeon access has been fully restored!'
-      );
-      router.back();
+    try {
+      const res = usePenaltyImmunityCard();
+      if (res.success) {
+        SystemHaptics.levelUp();
+        Alert.alert(
+          'PENALTY CARD CONSUMED',
+          '[EXEMPTION ACTIVATED]\n\nThe Penalty Zone Exemption Card has purged the active penalty zone. Your streak is shielded and all dungeon access has been fully restored!'
+        );
+        router.back();
+      }
+    } catch (err: any) {
+      Alert.alert('SYSTEM NOTICE', err.message);
     }
   };
 
   const handleBuyImmunityCard = () => {
-    const res = buyPenaltyImmunityCard();
-    if (res.success) {
-      SystemHaptics.questComplete();
-      Alert.alert(
-        'EXEMPTION CARD PURCHASED',
-        `Acquired 1x Penalty Zone Exemption Card.\nBalance remaining: ${res.balanceRemaining} Gold Coins.`
-      );
-    } else {
-      Alert.alert(
-        'INSUFFICIENT GOLD COINS',
-        `A Penalty Zone Exemption Card costs 50 Gold Coins.\nYour balance: ${goldCoins} Coins.\n\nComplete daily quests, focus sessions, and repetition drills to earn more coins.`
-      );
+    try {
+      const res = buyPenaltyImmunityCard();
+      if (res.success) {
+        SystemHaptics.questComplete();
+        Alert.alert(
+          'EXEMPTION CARD PURCHASED',
+          `Acquired 1x Penalty Zone Exemption Card.\nBalance remaining: ${res.balanceRemaining} Gold Coins.`
+        );
+      } else {
+        Alert.alert(
+          'INSUFFICIENT GOLD COINS',
+          `A Penalty Zone Exemption Card costs 50 Gold Coins.\nYour balance: ${goldCoins} Coins.\n\nComplete daily quests, focus sessions, and repetition drills to earn more coins.`
+        );
+      }
+    } catch (err: any) {
+      Alert.alert('SYSTEM NOTICE', err.message);
     }
   };
 
@@ -255,6 +270,21 @@ export default function PenaltyZoneScreen() {
           </View>
         </PulsingGlowBorder>
 
+        <MotivationalContextBanner
+          context="grit_fatigue"
+          style={{ marginBottom: 14 }}
+          onForgeQuest={(poster) =>
+            openQuickQuestModal({
+              title: poster.title,
+              description: poster.caption,
+              category: 'Discipline',
+              branch: 'END',
+              baseXp: 45,
+              sourceLabel: 'Penalty Zone',
+            })
+          }
+        />
+
         {/* Penalty Zone Immunity & Exemption Deck (Use or Buy Cards) */}
         <PulsingGlowBorder
           color="#F5C66A"
@@ -311,6 +341,33 @@ export default function PenaltyZoneScreen() {
                 <Text style={styles.buyCardBtnText}>🛒 BUY CARD (50 COINS)</Text>
               </TouchableOpacity>
             </View>
+
+            <TouchableOpacity
+              style={{
+                marginTop: 10,
+                paddingVertical: 9,
+                borderRadius: SYSTEM_RADII.sm,
+                borderWidth: 1,
+                borderColor: 'rgba(66, 191, 255, 0.45)',
+                backgroundColor: 'rgba(66, 191, 255, 0.12)',
+                alignItems: 'center',
+              }}
+              onPress={() => {
+                SystemHaptics.tap();
+                openQuickQuestModal({
+                  title: 'Redemption Recovery Protocol',
+                  description: 'Complete focused recovery sprint to rebuild momentum and earn coins.',
+                  category: 'Discipline',
+                  branch: 'DISC',
+                  baseXp: 45,
+                  sourceLabel: 'Penalty Zone',
+                });
+              }}
+            >
+              <Text style={{ color: '#42BFFF', fontSize: 10.5, fontWeight: '900', letterSpacing: 0.8 }}>
+                ⚔️ + ISSUE PENALTY REDEMPTION QUEST
+              </Text>
+            </TouchableOpacity>
           </View>
         </PulsingGlowBorder>
 

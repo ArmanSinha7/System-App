@@ -28,9 +28,16 @@ export function classifyQuestQuadrant(quest: QuestRecord): 'Q1' | 'Q2' | 'Q3' | 
 interface TacticalEisenhowerMatrixProps {
   quests: QuestRecord[];
   onCompleteQuest: (questId: string) => void;
+  onDeleteQuest?: (questId: string) => void;
+  onAddQuestForQuadrant?: (quadrant: 'Q1' | 'Q2' | 'Q3' | 'Q4') => void;
 }
 
-export function TacticalEisenhowerMatrix({ quests, onCompleteQuest }: TacticalEisenhowerMatrixProps) {
+export const TacticalEisenhowerMatrix = React.memo(function TacticalEisenhowerMatrix({
+  quests,
+  onCompleteQuest,
+  onDeleteQuest,
+  onAddQuestForQuadrant,
+}: TacticalEisenhowerMatrixProps) {
   const [selectedFilter, setSelectedFilter] = React.useState<'ALL' | 'Q1' | 'Q2' | 'Q3' | 'Q4'>('ALL');
 
   const activeQuests = quests.filter((q) => q.status === 'active');
@@ -203,10 +210,30 @@ export function TacticalEisenhowerMatrix({ quests, onCompleteQuest }: TacticalEi
               </View>
               <View style={styles.quadrantSubRow}>
                 <Text style={styles.quadrantSubtitle}>{quad.subtitle}</Text>
-                <View style={[styles.strategyPill, { borderColor: quad.color }]}>
-                  <Text style={[styles.strategyText, { color: quad.color }]}>
-                    {quad.strategy}
-                  </Text>
+                <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+                  {onAddQuestForQuadrant && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        SystemHaptics.tap();
+                        onAddQuestForQuadrant(quad.id);
+                      }}
+                      style={{
+                        borderWidth: 1,
+                        borderColor: quad.color,
+                        backgroundColor: `${quad.color}1E`,
+                        borderRadius: 5,
+                        paddingHorizontal: 8,
+                        paddingVertical: 4,
+                      }}
+                    >
+                      <Text style={{ color: quad.color, fontSize: 9, fontWeight: '800' }}>+ QUEST</Text>
+                    </TouchableOpacity>
+                  )}
+                  <View style={[styles.strategyPill, { borderColor: quad.color }]}>
+                    <Text style={[styles.strategyText, { color: quad.color }]}>
+                      {quad.strategy}
+                    </Text>
+                  </View>
                 </View>
               </View>
             </View>
@@ -266,18 +293,35 @@ export function TacticalEisenhowerMatrix({ quests, onCompleteQuest }: TacticalEi
                       ) : null}
                     </View>
 
-                    <TouchableOpacity
-                      activeOpacity={0.85}
-                      style={[styles.cyberExecuteBtn, { backgroundColor: quad.color }]}
-                      onPress={() => {
-                        SystemHaptics.questComplete();
-                        onCompleteQuest(quest.id);
-                      }}
-                    >
-                      <Text style={styles.cyberExecuteBtnText}>
-                        [ EXECUTE // +XP ]
-                      </Text>
-                    </TouchableOpacity>
+                    <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+                      {onDeleteQuest && (
+                        <TouchableOpacity
+                          onPress={() => onDeleteQuest(quest.id)}
+                          style={{
+                            borderWidth: 1,
+                            borderColor: 'rgba(248,113,113,0.45)',
+                            backgroundColor: 'rgba(248,113,113,0.12)',
+                            borderRadius: 5,
+                            paddingHorizontal: 8,
+                            paddingVertical: 7,
+                          }}
+                        >
+                          <Text style={{ color: '#F87171', fontSize: 10, fontWeight: '800' }}>✕</Text>
+                        </TouchableOpacity>
+                      )}
+                      <TouchableOpacity
+                        activeOpacity={0.85}
+                        style={[styles.cyberExecuteBtn, { backgroundColor: quad.color }]}
+                        onPress={() => {
+                          SystemHaptics.questComplete();
+                          onCompleteQuest(quest.id);
+                        }}
+                      >
+                        <Text style={styles.cyberExecuteBtnText}>
+                          [ EXECUTE // +XP ]
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
                 </View>
               ))
@@ -287,7 +331,7 @@ export function TacticalEisenhowerMatrix({ quests, onCompleteQuest }: TacticalEi
       ))}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

@@ -18,7 +18,7 @@ interface CyberneticDiagnosticsPanelProps {
   entropyReport: SkillEntropyReport;
 }
 
-export function CyberneticDiagnosticsPanel({
+export const CyberneticDiagnosticsPanel = React.memo(function CyberneticDiagnosticsPanel({
   loadAnalysis,
   trajectoryForecast,
   entropyReport,
@@ -128,7 +128,7 @@ export function CyberneticDiagnosticsPanel({
       </View>
     </PulsingGlowBorder>
   );
-}
+});
 
 const styles = StyleSheet.create({
   outerGlowWrapper: {

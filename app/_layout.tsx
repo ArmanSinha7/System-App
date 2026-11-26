@@ -13,6 +13,8 @@ export default function RootLayout() {
       <StatusBar style="light" backgroundColor={SYSTEM_COLORS.backgroundPrimary} />
       <Stack
         screenOptions={{
+          freezeOnBlur: true,
+          animation: 'fade_from_bottom',
           headerStyle: { backgroundColor: SYSTEM_COLORS.backgroundPrimary },
           headerTintColor: SYSTEM_COLORS.accentPrimary,
           headerTitleStyle: { fontWeight: '700' },

@@ -4,6 +4,7 @@ import {
   Text,
   StyleSheet,
   ScrollView,
+  FlatList,
   TextInput,
   TouchableOpacity,
   Modal,
@@ -12,6 +13,8 @@ import {
   ImageBackground,
   Image,
 } from 'react-native';
+import { MotivationalContextBanner } from '../../src/components/common/MotivationalContextBanner.tsx';
+import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   SYSTEM_COLORS,
@@ -65,6 +68,8 @@ export default function CodexScreen() {
     createCodexEntry,
     toggleCodexFavorite,
     recordSpacedReview,
+    deleteCodexEntry,
+    openQuickQuestModal,
   } = useSystemState();
 
   // Filter and Search States
@@ -129,13 +134,17 @@ export default function CodexScreen() {
     });
   }, [codexEntries, selectedCategory, favoritesOnly, dueOnly, searchQuery]);
 
-  // Compute summary stats
-  const dueCount = React.useMemo(() => {
-    return codexEntries.filter(isCardDue).length;
-  }, [codexEntries]);
-
-  const favoritesCount = React.useMemo(() => {
-    return codexEntries.filter((e) => e.isFavorite).length;
+  // Compute summary stats & per-category counts in a single pass
+  const { dueCount, favoritesCount, categoryCounts } = React.useMemo(() => {
+    let due = 0;
+    let fav = 0;
+    const catMap: Record<string, number> = {};
+    for (const e of codexEntries) {
+      if (isCardDue(e)) due++;
+      if (e.isFavorite) fav++;
+      catMap[e.category] = (catMap[e.category] || 0) + 1;
+    }
+    return { dueCount: due, favoritesCount: fav, categoryCounts: catMap };
   }, [codexEntries]);
 
   // Toggle Favorite
@@ -323,14 +332,30 @@ export default function CodexScreen() {
                     KNOWLEDGE CODEX // VAULT OF MASTERY
                   </Text>
                 </View>
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  style={styles.createEntryButton}
-                  onPress={handleOpenCreateModal}
-                >
-                  <Text style={styles.createEntryButtonIcon}>＋</Text>
-                  <Text style={styles.createEntryButtonText}>CREATE ENTRY</Text>
-                </TouchableOpacity>
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    style={[styles.createEntryButton, { borderColor: 'rgba(167,139,250,0.5)', backgroundColor: 'rgba(167,139,250,0.14)' }]}
+                    onPress={() => {
+                      SystemHaptics.tap();
+                      openQuickQuestModal({
+                        branch: 'INT',
+                        category: 'Academic',
+                        sourceLabel: 'Knowledge Codex',
+                      });
+                    }}
+                  >
+                    <Text style={[styles.createEntryButtonText, { color: '#A78BFA' }]}>⚔️ +QUEST</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    style={styles.createEntryButton}
+                    onPress={handleOpenCreateModal}
+                  >
+                    <Text style={styles.createEntryButtonIcon}>＋</Text>
+                    <Text style={styles.createEntryButtonText}>CREATE ENTRY</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
 
               {/* Stat Counters Telemetry Bar */}
@@ -365,7 +390,7 @@ export default function CodexScreen() {
                 <View style={styles.statSegment}>
                   <Text style={styles.statLabel}>KNOWLEDGE</Text>
                   <Text style={[styles.statValue, { color: SYSTEM_COLORS.accentPrimary }]}>
-                    {state?.masterAttributes.knowledgeScore ?? 50}
+                    {state?.masterAttributes?.knowledgeScore ?? 50}
                   </Text>
                   <Text style={styles.statUnit}>SCORE</Text>
                 </View>
@@ -402,6 +427,21 @@ export default function CodexScreen() {
             </View>
           </PulsingGlowBorder>
         </View>
+
+        <MotivationalContextBanner
+          context="focus_victory"
+          compact
+          onForgeQuest={(p) =>
+            openQuickQuestModal({
+              title: p.title,
+              description: p.caption,
+              branch: 'INT',
+              category: 'Academic',
+              sourceLabel: 'Codex Mastery',
+            })
+          }
+          style={{ marginHorizontal: 14, marginBottom: 10 }}
+        />
 
         {/* Search Bar Input */}
         <View style={styles.searchBarWrapper}>
@@ -496,7 +536,7 @@ export default function CodexScreen() {
             const count =
               cat.key === 'ALL'
                 ? codexEntries.length
-                : codexEntries.filter((e) => e.category === cat.key).length;
+                : (categoryCounts[cat.key] ?? 0);
 
             return (
               <TouchableOpacity
@@ -578,116 +618,149 @@ export default function CodexScreen() {
             </TouchableOpacity>
           </View>
         ) : (
-          filteredEntries.map((entry) => {
-            const catColors = CATEGORY_COLORS[entry.category] || CATEGORY_COLORS.concepts;
-            const isDue = isCardDue(entry);
+          <FlatList
+            data={filteredEntries}
+            keyExtractor={(entry) => entry.id}
+            scrollEnabled={false}
+            initialNumToRender={6}
+            maxToRenderPerBatch={6}
+            windowSize={5}
+            renderItem={({ item: entry }) => {
+              const catColors = CATEGORY_COLORS[entry.category] || CATEGORY_COLORS.concepts;
+              const isDue = isCardDue(entry);
 
-            return (
-              <View key={entry.id} style={styles.entryCard}>
-                {/* Entry Header: Category, Subject & Star */}
-                <View style={styles.entryHeaderRow}>
-                  <View style={styles.entryBadgesRow}>
-                    <View
-                      style={[
-                        styles.catBadge,
-                        { borderColor: catColors.border, backgroundColor: catColors.bg },
-                      ]}
+              return (
+                <View style={styles.entryCard}>
+                  {/* Entry Header: Category, Subject & Star */}
+                  <View style={styles.entryHeaderRow}>
+                    <View style={styles.entryBadgesRow}>
+                      <View
+                        style={[
+                          styles.catBadge,
+                          { borderColor: catColors.border, backgroundColor: catColors.bg },
+                        ]}
+                      >
+                        <Text style={[styles.catBadgeText, { color: catColors.text }]}>
+                          {entry.category.toUpperCase()}
+                        </Text>
+                      </View>
+                      <View style={styles.subjectBadge}>
+                        <Text style={styles.subjectBadgeText}>{entry.subject.toUpperCase()}</Text>
+                      </View>
+                      {isDue && (
+                        <View style={styles.dueBadge}>
+                          <Text style={styles.dueBadgeText}>⏰ DUE NOW</Text>
+                        </View>
+                      )}
+                    </View>
+
+                    <TouchableOpacity
+                      style={styles.starBtn}
+                      onPress={() => handleToggleFavorite(entry.id)}
+                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                     >
-                      <Text style={[styles.catBadgeText, { color: catColors.text }]}>
-                        {entry.category.toUpperCase()}
+                      <Text
+                        style={[
+                          styles.starIcon,
+                          entry.isFavorite && styles.starIconActive,
+                        ]}
+                      >
+                        {entry.isFavorite ? '★' : '☆'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <Text style={styles.entryTitle}>{entry.title}</Text>
+
+                  {entry.summary ? (
+                    <Text style={styles.entrySummary}>{entry.summary}</Text>
+                  ) : null}
+
+                  <Text style={styles.entryContent} numberOfLines={4}>
+                    {entry.content}
+                  </Text>
+
+                  {(entry.category === 'snippets' || entry.codeLanguage) && (
+                    <View style={styles.codeSnippetBlock}>
+                      <View style={styles.codeSnippetHeader}>
+                        <Text style={styles.codeSnippetLang}>
+                          [ {entry.codeLanguage ? entry.codeLanguage.toUpperCase() : 'CODE SNIPPET'} ]
+                        </Text>
+                        <Text style={styles.codeSnippetTag}>IMMUTABLE</Text>
+                      </View>
+                      <Text style={styles.codeSnippetText} numberOfLines={6}>
+                        {entry.content}
                       </Text>
                     </View>
-                    <View style={styles.subjectBadge}>
-                      <Text style={styles.subjectBadgeText}>{entry.subject.toUpperCase()}</Text>
+                  )}
+
+                  {entry.tags && entry.tags.length > 0 && (
+                    <View style={styles.tagsRow}>
+                      {entry.tags.map((tag, tIdx) => (
+                        <View key={`tag_${tIdx}`} style={styles.tagPill}>
+                          <Text style={styles.tagPillText}>#{tag}</Text>
+                        </View>
+                      ))}
                     </View>
-                    {isDue && (
-                      <View style={styles.dueBadge}>
-                        <Text style={styles.dueBadgeText}>⏰ DUE NOW</Text>
-                      </View>
-                    )}
-                  </View>
+                  )}
 
-                  <TouchableOpacity
-                    style={styles.starBtn}
-                    onPress={() => handleToggleFavorite(entry.id)}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                  >
-                    <Text
-                      style={[
-                        styles.starIcon,
-                        entry.isFavorite && styles.starIconActive,
-                      ]}
-                    >
-                      {entry.isFavorite ? '★' : '☆'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                {/* Entry Title */}
-                <Text style={styles.entryTitle}>{entry.title}</Text>
-
-                {/* Summary / Key Takeaway */}
-                {entry.summary ? (
-                  <Text style={styles.entrySummary}>{entry.summary}</Text>
-                ) : null}
-
-                {/* Content / Theorem Body */}
-                <Text style={styles.entryContent} numberOfLines={4}>
-                  {entry.content}
-                </Text>
-
-                {/* Code Snippet Box (if snippet category or code language is defined) */}
-                {(entry.category === 'snippets' || entry.codeLanguage) && (
-                  <View style={styles.codeSnippetBlock}>
-                    <View style={styles.codeSnippetHeader}>
-                      <Text style={styles.codeSnippetLang}>
-                        [ {entry.codeLanguage ? entry.codeLanguage.toUpperCase() : 'CODE SNIPPET'} ]
+                  {/* Footer / Spaced Repetition Telemetry + Quest + Delete */}
+                  <View style={styles.entryFooterRow}>
+                    <View style={styles.smTelemetryRow}>
+                      <Text style={styles.smTelemetryText}>
+                        INT: <Text style={styles.smTelemetryVal}>{entry.intervalDays}d</Text>
                       </Text>
-                      <Text style={styles.codeSnippetTag}>IMMUTABLE</Text>
+                      <Text style={styles.smTelemetryDot}>•</Text>
+                      <Text style={styles.smTelemetryText}>
+                        EF: <Text style={styles.smTelemetryVal}>{entry.easeFactor.toFixed(2)}</Text>
+                      </Text>
+                      <Text style={styles.smTelemetryDot}>•</Text>
+                      <Text style={styles.smTelemetryText}>
+                        REPS: <Text style={styles.smTelemetryVal}>{entry.repetitions}</Text>
+                      </Text>
                     </View>
-                    <Text style={styles.codeSnippetText} numberOfLines={6}>
-                      {entry.content}
-                    </Text>
-                  </View>
-                )}
 
-                {/* Tags Row */}
-                {entry.tags && entry.tags.length > 0 && (
-                  <View style={styles.tagsRow}>
-                    {entry.tags.map((tag, tIdx) => (
-                      <View key={`tag_${tIdx}`} style={styles.tagPill}>
-                        <Text style={styles.tagPillText}>#{tag}</Text>
-                      </View>
-                    ))}
+                    <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+                      <TouchableOpacity
+                        onPress={() =>
+                          openQuickQuestModal({
+                            title: `Master ${entry.title}`,
+                            description: entry.summary || entry.content.slice(0, 120),
+                            branch: 'INT',
+                            category: 'Academic',
+                            sourceLabel: 'Knowledge Codex',
+                          })
+                        }
+                        style={{
+                          paddingHorizontal: 8,
+                          paddingVertical: 6,
+                          borderRadius: 6,
+                          borderWidth: 1,
+                          borderColor: 'rgba(66,191,255,0.4)',
+                          backgroundColor: 'rgba(66,191,255,0.1)',
+                        }}
+                      >
+                        <Text style={{ color: '#42BFFF', fontSize: 9, fontWeight: '800' }}>+QUEST</Text>
+                      </TouchableOpacity>
+                      <DeleteActionButton
+                        compact
+                        itemName={entry.title}
+                        confirmTitle="Delete Codex Entry"
+                        confirmMessage={`Permanently delete "${entry.title}" from Knowledge Codex?`}
+                        onConfirm={() => deleteCodexEntry(entry.id)}
+                      />
+                      <TouchableOpacity
+                        style={styles.quickReviewBtn}
+                        onPress={() => handleStartReviewSession([entry])}
+                      >
+                        <Text style={styles.quickReviewBtnText}>REVIEW ⚡</Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
-                )}
-
-                {/* Footer / Spaced Repetition Telemetry */}
-                <View style={styles.entryFooterRow}>
-                  <View style={styles.smTelemetryRow}>
-                    <Text style={styles.smTelemetryText}>
-                      INTERVAL: <Text style={styles.smTelemetryVal}>{entry.intervalDays}d</Text>
-                    </Text>
-                    <Text style={styles.smTelemetryDot}>•</Text>
-                    <Text style={styles.smTelemetryText}>
-                      EF: <Text style={styles.smTelemetryVal}>{entry.easeFactor.toFixed(2)}</Text>
-                    </Text>
-                    <Text style={styles.smTelemetryDot}>•</Text>
-                    <Text style={styles.smTelemetryText}>
-                      REPS: <Text style={styles.smTelemetryVal}>{entry.repetitions}</Text>
-                    </Text>
-                  </View>
-
-                  <TouchableOpacity
-                    style={styles.quickReviewBtn}
-                    onPress={() => handleStartReviewSession([entry])}
-                  >
-                    <Text style={styles.quickReviewBtnText}>REVIEW CARD ⚡</Text>
-                  </TouchableOpacity>
                 </View>
-              </View>
-            );
-          })
+              );
+            }}
+          />
         )}
       </ScrollView>
 

@@ -36,7 +36,7 @@ interface AnimatedLevelUpOverlayProps {
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-export function AnimatedLevelUpOverlay({
+export const AnimatedLevelUpOverlay = React.memo(function AnimatedLevelUpOverlay({
   visible,
   previousLevel,
   newLevel,
@@ -351,7 +351,7 @@ export function AnimatedLevelUpOverlay({
       </View>
     </Modal>
   );
-}
+});
 
 const styles = StyleSheet.create({
   fullscreenBackdrop: {

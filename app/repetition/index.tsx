@@ -25,6 +25,8 @@ import {
   GlitchText,
 } from '../../src/components/effects/index.ts';
 import { HologramCard } from '../../src/components/HologramCard.tsx';
+import { MotivationalContextBanner } from '../../src/components/common/MotivationalContextBanner.tsx';
+import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
 import { useSystemState } from '../../src/hooks/useSystemState.ts';
 import { SystemHaptics } from '../../src/services/haptics/index.ts';
 import type { RepetitionTrainingSession } from '../../src/types/domain.ts';
@@ -49,7 +51,12 @@ type DifficultyLevel = 'easy' | 'medium' | 'hard' | 'challenging';
 
 export default function RepetitionChamberScreen() {
   const router = useRouter();
-  const { state, recordRepetitionSession } = useSystemState();
+  const {
+    state,
+    recordRepetitionSession,
+    deleteRepetitionSession,
+    openQuickQuestModal,
+  } = useSystemState();
 
   // Active Session Config
   const [skillName, setSkillName] = React.useState<string>('Vim Text Editing');
@@ -304,6 +311,22 @@ export default function RepetitionChamberScreen() {
             </Text>
           </View>
         </View>
+
+        <MotivationalContextBanner
+          context="grit_fatigue"
+          compact
+          style={{ marginBottom: 12 }}
+          onForgeQuest={(poster) =>
+            openQuickQuestModal({
+              title: poster.title,
+              description: poster.caption,
+              category: 'Discipline',
+              branch: 'END',
+              baseXp: 35,
+              sourceLabel: 'Repetition Chamber',
+            })
+          }
+        />
 
         {/* Skill & Technique Configurator Card */}
         <HologramCard
@@ -699,6 +722,34 @@ export default function RepetitionChamberScreen() {
               </Text>
             </View>
           </TouchableOpacity>
+
+          <TouchableOpacity
+            style={{
+              marginTop: 10,
+              paddingVertical: 10,
+              borderRadius: SYSTEM_RADII.sm,
+              borderWidth: 1,
+              borderColor: 'rgba(66, 191, 255, 0.45)',
+              backgroundColor: 'rgba(66, 191, 255, 0.12)',
+              alignItems: 'center',
+            }}
+            onPress={() => {
+              SystemHaptics.tap();
+              openQuickQuestModal({
+                title: `${skillName} — ${targetReps} Reps`,
+                description: techniqueName || 'Deliberate repetition mastery session',
+                category: 'Discipline',
+                branch: 'INT',
+                baseXp: 35,
+                sourceLabel: 'Repetition Chamber',
+              });
+            }}
+            activeOpacity={0.8}
+          >
+            <Text style={{ color: '#42BFFF', fontSize: 11, fontWeight: '900', letterSpacing: 0.8 }}>
+              ⚔️ + ADD DRILL QUEST
+            </Text>
+          </TouchableOpacity>
         </View>
 
         {/* Past Repetition Training Sessions Log */}
@@ -746,6 +797,13 @@ export default function RepetitionChamberScreen() {
                         </Text>
                       </View>
                       {isHighQuality && <Text style={styles.goldenStarIcon}>★</Text>}
+                      <DeleteActionButton
+                        compact
+                        itemName={session.skillName}
+                        confirmTitle="Delete Drill Log"
+                        confirmMessage={`Remove repetition session record for "${session.skillName}"?`}
+                        onConfirm={() => deleteRepetitionSession(session.id)}
+                      />
                     </View>
                   </View>
 

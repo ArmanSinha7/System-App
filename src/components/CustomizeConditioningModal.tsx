@@ -25,7 +25,7 @@ interface CustomizeConditioningModalProps {
   }) => void;
 }
 
-export function CustomizeConditioningModal({
+export const CustomizeConditioningModal = React.memo(function CustomizeConditioningModal({
   visible,
   workout,
   onClose,
@@ -326,7 +326,7 @@ export function CustomizeConditioningModal({
       </View>
     </Modal>
   );
-}
+});
 
 const styles = StyleSheet.create({
   modalBackdrop: {

@@ -15,7 +15,7 @@ interface PenaltyZoneModalProps {
   onClose: () => void;
 }
 
-export function PenaltyZoneModal({
+export const PenaltyZoneModal = React.memo(function PenaltyZoneModal({
   visible,
   onClearPenalty,
   onClose,
@@ -24,12 +24,17 @@ export function PenaltyZoneModal({
   const [isActive, setIsActive] = React.useState(false);
 
   React.useEffect(() => {
-    let timer: any = null;
-    if (isActive && secondsRemaining > 0) {
-      timer = setInterval(() => {
-        setSecondsRemaining((prev) => prev - 1);
-      }, 1000);
-    } else if (secondsRemaining === 0 && isActive) {
+    if (!isActive) return;
+
+    const timer = setInterval(() => {
+      setSecondsRemaining((prev) => Math.max(0, prev - 1));
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [isActive]);
+
+  React.useEffect(() => {
+    if (isActive && secondsRemaining === 0) {
       setIsActive(false);
       SystemHaptics.levelUp();
       Alert.alert(
@@ -38,9 +43,6 @@ export function PenaltyZoneModal({
       );
       onClearPenalty();
     }
-    return () => {
-      if (timer) clearInterval(timer);
-    };
   }, [isActive, secondsRemaining, onClearPenalty]);
 
   const formatTime = (secs: number) => {
@@ -134,7 +136,7 @@ export function PenaltyZoneModal({
       </View>
     </Modal>
   );
-}
+});
 
 const styles = StyleSheet.create({
   modalOverlay: {

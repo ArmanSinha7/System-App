@@ -164,7 +164,26 @@ export const PRESET_HUNTER_AVATARS: HunterAvatarOption[] = [
   },
 ];
 
-export const PRESET_AVATAR_MAP: Record<string, ImageSourcePropType> = PRESET_HUNTER_AVATARS.reduce(
+export const PHYSIQUE_MOTIVATION_AVATARS: HunterAvatarOption[] = [
+  {
+    id: 'toji_fushiguro',
+    name: 'Toji Fushiguro',
+    title: 'The Sorcerer Killer',
+    source: require('../../assets/images/toji_fushiguro_physique.png'),
+    accentColor: '#A78BFA',
+    lore: 'Zero cursed energy, pure physical godhood. Razor-sharp serratus and lethal kinetic speed.',
+  },
+  {
+    id: 'baki_demon_back',
+    name: 'Baki Hanma',
+    title: 'Underground Champion',
+    source: require('../../assets/images/baki_demon_back.png'),
+    accentColor: '#EF4444',
+    lore: 'Anatomical marvel whose striated lats and traps contract into the feared Demon Back.',
+  },
+];
+
+export const PRESET_AVATAR_MAP: Record<string, ImageSourcePropType> = [...PRESET_HUNTER_AVATARS, ...PHYSIQUE_MOTIVATION_AVATARS].reduce(
   (acc, item) => {
     acc[item.id] = item.source;
     return acc;

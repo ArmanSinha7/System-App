@@ -13,7 +13,7 @@ interface HologramCardProps {
   style?: StyleProp<ViewStyle>;
 }
 
-export function HologramCard({
+export const HologramCard = React.memo(function HologramCard({
   title,
   subtitle,
   badgeText,
@@ -108,7 +108,7 @@ export function HologramCard({
       <View style={styles.body}>{children}</View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {

@@ -12,7 +12,7 @@ interface DailyWorkoutQuestCardProps {
   onCustomizeTargets?: () => void;
 }
 
-export function DailyWorkoutQuestCard({
+export const DailyWorkoutQuestCard = React.memo(function DailyWorkoutQuestCard({
   workout,
   onIncrement,
   onComplete,
@@ -279,7 +279,7 @@ export function DailyWorkoutQuestCard({
       </View>
     </PulsingGlowBorder>
   );
-}
+});
 
 const styles = StyleSheet.create({
   outerGlowWrapper: {

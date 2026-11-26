@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { HologramCard } from '../../src/components/HologramCard.tsx';
+import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
 import {
   CyberneticGridBackground,
   AnimatedManaParticles,
@@ -31,7 +32,13 @@ import { useSystemState } from '../../src/hooks/useSystemState.ts';
 
 export default function WeeklyAssessmentScreen() {
   const router = useRouter();
-  const { state, recordWeeklyAssessment } = useSystemState();
+  const {
+    state,
+    playerRepo,
+    recordWeeklyAssessment,
+    deleteAssessmentSession,
+    openQuickQuestModal,
+  } = useSystemState();
 
   const [weightKg, setWeightKg] = React.useState('69.0');
   const [heightCm, setHeightCm] = React.useState('174.0');
@@ -492,7 +499,77 @@ export default function WeeklyAssessmentScreen() {
                 : '⚡ RECORD WEEKLY ASSESSMENT PROTOCOL'}
             </Text>
           </TouchableOpacity>
+
+          <TouchableOpacity
+            style={{
+              marginTop: 10,
+              paddingVertical: 10,
+              borderRadius: SYSTEM_RADII.sm,
+              borderWidth: 1,
+              borderColor: 'rgba(66, 191, 255, 0.45)',
+              backgroundColor: 'rgba(66, 191, 255, 0.12)',
+              alignItems: 'center',
+            }}
+            onPress={() => {
+              openQuickQuestModal({
+                title: nextWeekPriority.trim() || 'Weekly Assessment Priority',
+                description: `Forged from Weekly Review (Run ${runMinutes}m, Sleep ${sleepHours}h)`,
+                category: 'Personal development',
+                branch: 'GROWTH',
+                baseXp: 40,
+                sourceLabel: 'Weekly Assessment',
+              });
+            }}
+          >
+            <Text style={{ color: '#42BFFF', fontSize: 11, fontWeight: '900', letterSpacing: 0.8 }}>
+              ⚔️ + ISSUE PRIORITY QUEST FROM REVIEW
+            </Text>
+          </TouchableOpacity>
         </PulsingGlowBorder>
+
+        {/* Assessment History with Delete */}
+        {(() => {
+          const assessmentHistory = playerRepo ? playerRepo.listAssessmentHistory() : [];
+          if (assessmentHistory.length === 0) return null;
+          return (
+            <HologramCard
+              title="ASSESSMENT SESSION ARCHIVE"
+              subtitle="Historical physical checks and self-review telemetry"
+              badgeText={`${assessmentHistory.length} SESSIONS`}
+              accentColor="#42BFFF"
+            >
+              {assessmentHistory.slice(0, 8).map((sess: any) => (
+                <View
+                  key={sess.id}
+                  style={{
+                    backgroundColor: '#0A101E',
+                    borderRadius: SYSTEM_RADII.sm,
+                    borderWidth: 1,
+                    borderColor: 'rgba(66, 191, 255, 0.25)',
+                    padding: 10,
+                    marginTop: 8,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ color: '#42BFFF', fontWeight: '800', fontSize: 12 }}>
+                      {sess.session_date} • WEEK #{sess.week_number}
+                    </Text>
+                    <DeleteActionButton
+                      compact
+                      itemName={`Week #${sess.week_number}`}
+                      confirmTitle="Delete Assessment"
+                      confirmMessage={`Delete weekly assessment session #${sess.week_number} (${sess.session_date})?`}
+                      onConfirm={() => deleteAssessmentSession(sess.id)}
+                    />
+                  </View>
+                  <Text style={{ color: SYSTEM_COLORS.textSecondary, fontSize: 11, marginTop: 4 }}>
+                    Weight: {sess.weight_kg ?? '--'} kg • BMI: {sess.bmi ?? '--'} • Grip: {sess.grip_strength_kg ?? '--'} kg
+                  </Text>
+                </View>
+              ))}
+            </HologramCard>
+          );
+        })()}
       </ScrollView>
     </CyberneticGridBackground>
   );

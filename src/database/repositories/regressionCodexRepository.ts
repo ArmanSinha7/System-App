@@ -534,6 +534,7 @@ export class RegressionCodexRepository {
 
     // SM-2 Spaced Repetition Formula
     let easeFactor = entry.ease_factor + (0.1 - (5 - qualityRating) * (0.08 + (5 - qualityRating) * 0.02));
+    easeFactor = Math.round(easeFactor * 100) / 100;
     if (easeFactor < 1.3) easeFactor = 1.3;
 
     let interval = 1;
@@ -619,34 +620,36 @@ export class RegressionCodexRepository {
   }
 
   redeemReward(rewardId: string, notes?: string): { success: boolean; balanceRemaining: number; rewardTitle: string } {
-    const rewardRows = this.db.getAll<any>(`SELECT * FROM reward_shop_items WHERE id = ?;`, [rewardId]);
-    if (rewardRows.length === 0) throw new Error('Reward item not found.');
-    const reward = rewardRows[0];
+    return this.db.transaction(() => {
+      const rewardRows = this.db.getAll<any>(`SELECT * FROM reward_shop_items WHERE id = ?;`, [rewardId]);
+      if (rewardRows.length === 0) throw new Error('Reward item not found.');
+      const reward = rewardRows[0];
 
-    const profile = this.getMasterAttributes();
-    if (profile.coinBalance < reward.coin_cost) {
-      throw new Error(`Insufficient coins. Required: ${reward.coin_cost}, Available: ${profile.coinBalance}`);
-    }
+      const profile = this.getMasterAttributes();
+      if (profile.coinBalance < reward.coin_cost) {
+        throw new Error(`Insufficient coins. Required: ${reward.coin_cost}, Available: ${profile.coinBalance}`);
+      }
 
-    const redemptionId = `red_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-    const now = new Date().toISOString();
+      const redemptionId = `red_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+      const now = new Date().toISOString();
 
-    this.db.run(
-      `INSERT INTO reward_redemptions (id, reward_id, reward_title, coins_spent, redeemed_at, notes)
-       VALUES (?, ?, ?, ?, ?, ?);`,
-      [redemptionId, reward.id, reward.title, reward.coin_cost, now, notes ?? null]
-    );
+      this.db.run(
+        `INSERT INTO reward_redemptions (id, reward_id, reward_title, coins_spent, redeemed_at, notes)
+         VALUES (?, ?, ?, ?, ?, ?);`,
+        [redemptionId, reward.id, reward.title, reward.coin_cost, now, notes ?? null]
+      );
 
-    this.db.run(
-      `UPDATE player_master_attributes SET coin_balance = coin_balance - ?, updated_at = ? WHERE player_id = 'player-1';`,
-      [reward.coin_cost, now]
-    );
+      this.db.run(
+        `UPDATE player_master_attributes SET coin_balance = coin_balance - ?, updated_at = ? WHERE player_id = 'player-1';`,
+        [reward.coin_cost, now]
+      );
 
-    return {
-      success: true,
-      balanceRemaining: profile.coinBalance - reward.coin_cost,
-      rewardTitle: reward.title,
-    };
+      return {
+        success: true,
+        balanceRemaining: profile.coinBalance - reward.coin_cost,
+        rewardTitle: reward.title,
+      };
+    });
   }
 
   listRedemptions(): RewardRedemption[] {
@@ -729,42 +732,44 @@ export class RegressionCodexRepository {
   }
 
   craftRelic(recipeId: string): { success: boolean; relicName: string } {
-    const recipeRows = this.db.getAll<any>(`SELECT * FROM crafting_recipes WHERE id = ?;`, [recipeId]);
-    if (recipeRows.length === 0) throw new Error('Crafting recipe not found.');
-    const recipe = recipeRows[0];
-    if (recipe.is_crafted === 1) throw new Error('Relic is already crafted and in possession.');
+    return this.db.transaction(() => {
+      const recipeRows = this.db.getAll<any>(`SELECT * FROM crafting_recipes WHERE id = ?;`, [recipeId]);
+      if (recipeRows.length === 0) throw new Error('Crafting recipe not found.');
+      const recipe = recipeRows[0];
+      if (recipe.is_crafted === 1) throw new Error('Relic is already crafted and in possession.');
 
-    const profile = this.getMasterAttributes();
-    if (
-      profile.focusTokens < recipe.required_focus_tokens ||
-      profile.learningTokens < recipe.required_learning_tokens ||
-      profile.enduranceTokens < recipe.required_endurance_tokens
-    ) {
-      throw new Error('Insufficient achievement tokens to forge this relic.');
-    }
+      const profile = this.getMasterAttributes();
+      if (
+        profile.focusTokens < recipe.required_focus_tokens ||
+        profile.learningTokens < recipe.required_learning_tokens ||
+        profile.enduranceTokens < recipe.required_endurance_tokens
+      ) {
+        throw new Error('Insufficient achievement tokens to forge this relic.');
+      }
 
-    const now = new Date().toISOString();
-    this.db.run(
-      `UPDATE player_master_attributes
-       SET focus_tokens = focus_tokens - ?,
-           learning_tokens = learning_tokens - ?,
-           endurance_tokens = endurance_tokens - ?,
-           updated_at = ?
-       WHERE player_id = 'player-1';`,
-      [
-        recipe.required_focus_tokens,
-        recipe.required_learning_tokens,
-        recipe.required_endurance_tokens,
+      const now = new Date().toISOString();
+      this.db.run(
+        `UPDATE player_master_attributes
+         SET focus_tokens = focus_tokens - ?,
+             learning_tokens = learning_tokens - ?,
+             endurance_tokens = endurance_tokens - ?,
+             updated_at = ?
+         WHERE player_id = 'player-1';`,
+        [
+          recipe.required_focus_tokens,
+          recipe.required_learning_tokens,
+          recipe.required_endurance_tokens,
+          now,
+        ]
+      );
+
+      this.db.run(`UPDATE crafting_recipes SET is_crafted = 1, crafted_at = ? WHERE id = ?;`, [
         now,
-      ]
-    );
+        recipeId,
+      ]);
 
-    this.db.run(`UPDATE crafting_recipes SET is_crafted = 1, crafted_at = ? WHERE id = ?;`, [
-      now,
-      recipeId,
-    ]);
-
-    return { success: true, relicName: recipe.relic_name };
+      return { success: true, relicName: recipe.relic_name };
+    });
   }
 
   createCustomCraftingRecipe(input: {
@@ -901,6 +906,38 @@ export class RegressionCodexRepository {
       [newGoals, newMilestones, newTitle, arcId]
     );
     return this.listDevelopmentArcs().find((a) => a.id === arcId)!;
+  }
+
+  deleteRegressionAttempt(id: string): void {
+    this.db.run('DELETE FROM regression_attempts WHERE id = ?', [id]);
+  }
+
+  deleteFailureAnalysis(id: string): void {
+    this.db.run('DELETE FROM failure_analyses WHERE id = ?', [id]);
+  }
+
+  deleteRepetitionSession(id: string): void {
+    this.db.run('DELETE FROM repetition_training_sessions WHERE id = ?', [id]);
+  }
+
+  deleteCodexEntry(id: string): void {
+    this.db.run('DELETE FROM codex_entries WHERE id = ?', [id]);
+  }
+
+  deleteRewardItem(id: string): void {
+    this.db.run('DELETE FROM reward_shop_items WHERE id = ?', [id]);
+  }
+
+  deleteRedemption(id: string): void {
+    this.db.run('DELETE FROM reward_redemptions WHERE id = ?', [id]);
+  }
+
+  deleteCraftingRecipe(id: string): void {
+    this.db.run('DELETE FROM crafting_recipes WHERE id = ?', [id]);
+  }
+
+  deleteDevelopmentArc(id: string): void {
+    this.db.run('DELETE FROM development_arcs WHERE id = ?', [id]);
   }
 
   // -------------------------------------------------------------

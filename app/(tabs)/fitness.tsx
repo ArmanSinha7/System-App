@@ -1,15 +1,14 @@
 /**
  * Fitness, Physique & Looksmaxing Ecosystem Screen
  *
- * Implements full-stack physical training and appearance optimization:
- * - Physique Goal Onboarding & Profile
- * - 32+ Exercise Library with ACSM/NSCA biomechanical form cues
- * - Live Workout Mode with sets, reps, weight, RPE & rest timer
- * - Dedicated Running & Cardio Tracker
- * - Indian Nutrition Database & Macro Logger
- * - Evidence-Based Supplement Library (NIH/ISSN) with duplication safeguards
- * - AAD-Backed Skincare & Grooming Protocols
- * - Sleep & Planned Rest Day Recovery Engine
+ * Modularized container delegating each domain to its focused component:
+ * - PhysiqueTab: 7 Warrior & Monarch Physique blueprints + target weight calibration
+ * - LiveWorkoutTab: Workout templates, live set logger, rest timer & session history
+ * - ExercisesTab: Searchable biomechanical exercise library + custom exercise creator
+ * - RunningTab: Cardio/Pace tracker & run history
+ * - NutritionTab: Indian nutrition presets, macro targets & ISSN supplement log
+ * - LooksmaxingTab: AM/PM skincare routines, custom product tracker & aesthetics guide
+ * - RecoveryTab: Sleep quality, soreness & planned rest day engine
  */
 
 import * as React from 'react';
@@ -19,42 +18,43 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  TextInput,
   Modal,
   Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../../src/theme/tokens.ts';
 import { HologramCard } from '../../src/components/HologramCard.tsx';
-import { AnimatedProgressBar } from '../../src/components/AnimatedProgressBar.tsx';
-import { ShimmerBadge } from '../../src/components/effects/ShimmerBadge.tsx';
 import {
   CyberneticGridBackground,
   AnimatedManaParticles,
 } from '../../src/components/effects/index.ts';
+import { ModeTransitionView } from '../../src/components/common/ModeTransitionView.tsx';
 import { SystemHaptics } from '../../src/services/haptics/index.ts';
 import { useSystemState } from '../../src/hooks/useSystemState.ts';
+import { type PhysiqueArchetype } from '../../src/constants/physiqueArchetypes.ts';
+import type {
+  ExerciseRecord,
+  WorkoutSessionRecord,
+} from '../../src/database/repositories/fitnessLooksmaxingRepository.ts';
 import {
-  FITNESS_EXERCISE_LIBRARY,
-  searchExercises,
-  type Exercise,
-  type ExerciseCategory,
-} from '../../src/constants/fitnessExerciseLibrary.ts';
-import {
-  INDIAN_NUTRITION_DATABASE,
-  EVIDENCE_BASED_SUPPLEMENTS,
-  detectSupplementDuplication,
-  type FoodItem,
-  type SupplementItem,
-} from '../../src/constants/nutritionAndSupplements.ts';
-import {
-  SKINCARE_INGREDIENTS_LIBRARY,
-  AM_SKINCARE_ROUTINE,
-  PM_SKINCARE_ROUTINE,
-  VIRAL_MYTH_DEBUNKING,
-  LEGITIMATE_AESTHETICS_FACTORS,
-  type SkincareIngredient,
-} from '../../src/constants/skincareAndGrooming.ts';
+  EditWeightTargetModal,
+  PhysiqueTab,
+  LiveWorkoutTab,
+  ExercisesTab,
+  RunningTab,
+  NutritionTab,
+  LooksmaxingTab,
+  RecoveryTab,
+} from '../../src/components/fitness/index.ts';
+
+type FitnessTabId =
+  | 'PHYSIQUE'
+  | 'TRAINING'
+  | 'EXERCISES'
+  | 'RUNNING'
+  | 'NUTRITION'
+  | 'LOOKSMAXING'
+  | 'RECOVERY';
 
 const PHYSIQUE_GOALS = [
   { id: 'Athletic', name: 'ATHLETIC', desc: 'Functional hypertrophy, explosive speed & cardio stamina' },
@@ -65,15 +65,14 @@ const PHYSIQUE_GOALS = [
   { id: 'General Fitness', name: 'GENERAL VITALITY', desc: 'Cardiovascular health, joint longevity & metabolic fitness' },
 ];
 
-const EXERCISE_CATEGORIES: ExerciseCategory[] = [
-  'Chest',
-  'Back',
-  'Shoulders',
-  'Arms',
-  'Legs',
-  'Core',
-  'Cardio',
-  'Mobility',
+const FITNESS_TABS: ReadonlyArray<{ id: FitnessTabId; label: string }> = [
+  { id: 'PHYSIQUE', label: '🔥 TARGET BODIES' },
+  { id: 'TRAINING', label: '🏋️ WORKOUT' },
+  { id: 'EXERCISES', label: '📚 EXERCISES' },
+  { id: 'RUNNING', label: '🏃 RUNNING' },
+  { id: 'NUTRITION', label: '🥗 NUTRITION' },
+  { id: 'LOOKSMAXING', label: '✨ LOOKSMAXING' },
+  { id: 'RECOVERY', label: '💤 RECOVERY' },
 ];
 
 export default function FitnessScreen() {
@@ -83,75 +82,114 @@ export default function FitnessScreen() {
     fitnessRepo,
     saveTrainingProfile,
     completeWorkoutSession,
+    deleteWorkoutSession,
+    deleteWorkoutSet,
+    createWorkoutTemplate,
+    deleteWorkoutTemplate,
+    createCustomExercise,
+    deleteExercise,
     logRunningSession,
+    deleteRunningSession,
     saveNutritionLog,
+    deleteNutritionLog,
     logSupplement,
+    deleteSupplementLog,
     checkInSkincareRoutine,
+    addSkincareProduct,
+    deleteSkincareProduct,
     saveRecoveryLog,
+    deleteRecoveryLog,
+    openQuickQuestModal,
     refreshState,
   } = useSystemState();
 
-  const [activeTab, setActiveTab] = React.useState<
-    'TRAINING' | 'EXERCISES' | 'RUNNING' | 'NUTRITION' | 'LOOKSMAXING' | 'RECOVERY'
-  >('TRAINING');
+  const [activeTab, setActiveTab] = React.useState<FitnessTabId>('PHYSIQUE');
+  const [weightModalVisible, setWeightModalVisible] = React.useState(false);
+  const [activeArchetypeId, setActiveArchetypeId] = React.useState<string>('archetype_jinwoo');
+  const [selectedExercise, setSelectedExercise] = React.useState<ExerciseRecord | null>(null);
 
-  // Exercise Library Search & Category
-  const [exerciseCategory, setExerciseCategory] = React.useState<string>('ALL');
-  const [exerciseSearch, setExerciseSearch] = React.useState<string>('');
-  const [selectedExercise, setSelectedExercise] = React.useState<Exercise | null>(null);
+  const todayStr = React.useMemo(() => new Date().toISOString().slice(0, 10), []);
 
-  // Live Workout Mode State
-  const [isLiveWorkoutActive, setIsLiveWorkoutActive] = React.useState(false);
-  const [activeSessionId, setActiveSessionId] = React.useState<string | null>(null);
-  const [workoutTitle, setWorkoutTitle] = React.useState('Push Hypertrophy Protocol');
-  const [workoutSets, setWorkoutSets] = React.useState<
-    Array<{ id: string; exerciseName: string; weightKg: number; reps: number; rpe: number }>
-  >([
-    { id: 's1', exerciseName: 'Barbell Flat Bench Press', weightKg: 70, reps: 8, rpe: 8 },
-    { id: 's2', exerciseName: 'Barbell Flat Bench Press', weightKg: 70, reps: 8, rpe: 8.5 },
-    { id: 's3', exerciseName: 'Incline Dumbbell Press', weightKg: 24, reps: 10, rpe: 8 },
-  ]);
-  const [currentWeightInput, setCurrentWeightInput] = React.useState('70');
-  const [currentRepsInput, setCurrentRepsInput] = React.useState('8');
-  const [currentRpeInput, setCurrentRpeInput] = React.useState('8');
+  const handleGoalSelect = React.useCallback(
+    (goalId: string) => {
+      saveTrainingProfile({ primaryPhysiqueGoal: goalId });
+      SystemHaptics.tap();
+      Alert.alert(
+        'PHYSIQUE PROTOCOL UPDATED',
+        `Primary training trajectory set to: ${goalId.toUpperCase()}`
+      );
+    },
+    [saveTrainingProfile]
+  );
 
-  // Rest Timer State
-  const [restSecondsRemaining, setRestSecondsRemaining] = React.useState<number | null>(null);
-
-  // Running Tracker State
-  const [runDistanceKm, setRunDistanceKm] = React.useState('3.5');
-  const [runDurationMin, setRunDurationMin] = React.useState('20');
-  const [runRpe, setRunRpe] = React.useState('7');
-  const [runNotes, setRunNotes] = React.useState('Paced interval tempo run on pavement');
-
-  // Nutrition Log State
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const [proteinInput, setProteinInput] = React.useState('135');
-  const [carbsInput, setCarbsInput] = React.useState('240');
-  const [fatsInput, setFatsInput] = React.useState('55');
-  const [caloriesInput, setCaloriesInput] = React.useState('2050');
-  const [waterInput, setWaterInput] = React.useState('3.5');
-
-  // Recovery Log State
-  const [sleepHoursInput, setSleepHoursInput] = React.useState('7.8');
-  const [sleepQualityInput, setSleepQualityInput] = React.useState('8');
-  const [sorenessInput, setSorenessInput] = React.useState('3');
-  const [isPlannedRest, setIsPlannedRest] = React.useState(false);
-
-  // Rest timer interval effect
-  React.useEffect(() => {
-    if (restSecondsRemaining === null || restSecondsRemaining <= 0) return;
-    const timer = setInterval(() => {
-      setRestSecondsRemaining((prev) => {
-        if (prev === null || prev <= 1) {
-          SystemHaptics.levelUp();
-          return null;
-        }
-        return prev - 1;
+  const handleSaveWeight = React.useCallback(
+    (currentWeight: number, targetWeight: number) => {
+      saveTrainingProfile({
+        currentWeightKg: currentWeight,
+        targetWeightKg: targetWeight,
       });
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [restSecondsRemaining]);
+      Alert.alert(
+        'SYSTEM WEIGHT PROFILE CALIBRATED',
+        `Target Weight set to ${targetWeight} kg (Current: ${currentWeight} kg). Body composition trajectory recalibrated.`
+      );
+    },
+    [saveTrainingProfile]
+  );
+
+  const handleSelectArchetype = React.useCallback(
+    (arch: PhysiqueArchetype) => {
+      setActiveArchetypeId(arch.id);
+      saveTrainingProfile({
+        targetWeightKg: arch.weightKg,
+        primaryPhysiqueGoal: arch.character,
+      });
+      Alert.alert(
+        'TARGET PHYSIQUE LOCKED',
+        `Target Body set to: ${arch.character.toUpperCase()} (${arch.name}). Target Weight adjusted to ${arch.weightKg} kg.`
+      );
+    },
+    [saveTrainingProfile]
+  );
+
+  const handleStartSession = React.useCallback(
+    (params: { templateId?: string; sessionTitle?: string }): WorkoutSessionRecord => {
+      if (!fitnessRepo) {
+        throw new Error('Fitness repository is not initialized.');
+      }
+      const created = fitnessRepo.startWorkoutSession(params);
+      refreshState();
+      return created;
+    },
+    [fitnessRepo, refreshState]
+  );
+
+  const handleLogWorkoutSet = React.useCallback(
+    (params: {
+      sessionId: string;
+      exerciseId: string;
+      exerciseName: string;
+      setOrder: number;
+      weightKg: number;
+      repsCompleted: number;
+      rpe?: number;
+      restSeconds?: number;
+    }): { id: string } => {
+      if (!fitnessRepo) {
+        return { id: `s-${Date.now()}` };
+      }
+      const created = fitnessRepo.logWorkoutSet(params);
+      refreshState();
+      return created;
+    },
+    [fitnessRepo, refreshState]
+  );
+
+  const handleTabPress = React.useCallback((tabId: FitnessTabId) => {
+    SystemHaptics.tap();
+    React.startTransition(() => {
+      setActiveTab(tabId);
+    });
+  }, []);
 
   if (!state) {
     return (
@@ -163,147 +201,6 @@ export default function FitnessScreen() {
 
   const profile = state.fitnessProfile;
   const currentGoal = profile?.primaryPhysiqueGoal || 'Athletic';
-
-  // Filter exercises
-  const filteredExercises = React.useMemo(() => {
-    let list = FITNESS_EXERCISE_LIBRARY;
-    if (exerciseCategory !== 'ALL') {
-      list = list.filter((e) => e.category === exerciseCategory);
-    }
-    if (exerciseSearch.trim()) {
-      list = searchExercises(exerciseSearch);
-    }
-    return list;
-  }, [exerciseCategory, exerciseSearch]);
-
-  const handleGoalSelect = (goalId: string) => {
-    saveTrainingProfile({ primaryPhysiqueGoal: goalId });
-    SystemHaptics.tap();
-    Alert.alert('PHYSIQUE PROTOCOL UPDATED', `Primary training trajectory set to: ${goalId.toUpperCase()}`);
-  };
-
-  const handleAddLiveSet = () => {
-    const w = parseFloat(currentWeightInput) || 0;
-    const r = parseInt(currentRepsInput, 10) || 0;
-    const rpe = parseFloat(currentRpeInput) || 7.5;
-
-    if (activeSessionId && fitnessRepo) {
-      fitnessRepo.logWorkoutSet({
-        sessionId: activeSessionId,
-        exerciseId: 'ex-bench-press',
-        exerciseName: 'Barbell Flat Bench Press',
-        setOrder: workoutSets.length + 1,
-        weightKg: w,
-        repsCompleted: r,
-        rpe,
-        restSeconds: 90,
-      });
-    }
-
-    const newSet = {
-      id: `s-${Date.now()}`,
-      exerciseName: 'Barbell Flat Bench Press',
-      weightKg: w,
-      reps: r,
-      rpe,
-    };
-    setWorkoutSets((prev) => [...prev, newSet]);
-    SystemHaptics.tap();
-    setRestSecondsRemaining(90); // 90s rest timer
-  };
-
-  const handleFinishLiveWorkout = () => {
-    if (workoutSets.length === 0) {
-      Alert.alert('NO SETS LOGGED', 'Please log at least one set before finalizing.');
-      return;
-    }
-
-    const totalVolume = workoutSets.reduce((acc, s) => acc + s.weightKg * s.reps, 0);
-    if (activeSessionId) {
-      completeWorkoutSession({
-        sessionId: activeSessionId,
-        durationMinutes: 50,
-        notes: `Live workout logged: ${workoutSets.length} sets. Total tonnage: ${totalVolume} kg.`,
-      });
-    }
-
-    setIsLiveWorkoutActive(false);
-    setActiveSessionId(null);
-    SystemHaptics.levelUp();
-    Alert.alert(
-      'WORKOUT MISSION ACCOMPLISHED',
-      `Session recorded! Total Volume: ${totalVolume} kg across ${workoutSets.length} completed sets.`
-    );
-  };
-
-  const handleLogRunSubmit = () => {
-    const dist = parseFloat(runDistanceKm) || 0;
-    const dur = parseFloat(runDurationMin) || 0;
-    if (dist <= 0 || dur <= 0) {
-      Alert.alert('INVALID INPUT', 'Please enter valid distance and duration.');
-      return;
-    }
-
-    logRunningSession({
-      distanceKm: dist,
-      durationMinutes: dur,
-      perceivedExertion: parseInt(runRpe, 10) || 7,
-      targetMilestone: 'continuous_tempo',
-      notes: `${runNotes} (Est. Burn: ${Math.round(dist * 65)} kcal)`,
-    });
-
-    SystemHaptics.levelUp();
-    Alert.alert(
-      'CARDIO RECORDED',
-      `Run logged! Distance: ${dist} km in ${dur} min (Pace: ${(dur / dist).toFixed(2)} min/km).`
-    );
-  };
-
-  const handleSaveNutritionSubmit = () => {
-    const p = parseFloat(proteinInput) || 0;
-    const c = parseFloat(carbsInput) || 0;
-    const f = parseFloat(fatsInput) || 0;
-    const cal = parseFloat(caloriesInput) || 0;
-    const w = parseFloat(waterInput) || 0;
-
-    saveNutritionLog({
-      logDate: todayStr,
-      proteinGrams: p,
-      carbsGrams: c,
-      fatsGrams: f,
-      caloriesKcal: cal,
-      waterLiters: w,
-      vegetableServings: 3,
-      fruitServings: 2,
-    });
-
-    SystemHaptics.tap();
-    Alert.alert('NUTRITION LOGGED', `Daily intake recorded: ${p}g Protein, ${cal} kcal, ${w}L Water.`);
-  };
-
-  const handleSaveRecoverySubmit = () => {
-    const hrs = parseFloat(sleepHoursInput) || 7.5;
-    const q = parseInt(sleepQualityInput, 10) || 7;
-    const s = parseInt(sorenessInput, 10) || 3;
-
-    saveRecoveryLog({
-      logDate: todayStr,
-      sleepHours: hrs,
-      sleepQuality: q,
-      isPlannedRestDay: isPlannedRest,
-      sorenessLevel: s,
-      mobilityCompleted: true,
-      notes: isPlannedRest ? 'Planned restorative rest day' : 'Normal recovery cycle',
-    });
-
-    SystemHaptics.levelUp();
-    Alert.alert(
-      'RECOVERY RECORDED',
-      isPlannedRest
-        ? 'Rest day logged! Streak preserved and Vitality recovery awarded.'
-        : `Recovery metrics recorded! Sleep: ${hrs} hrs (Quality: ${q}/10).`
-    );
-  };
 
   return (
     <CyberneticGridBackground style={styles.screen} lineColor="rgba(66, 191, 255, 0.08)" animatedGrid={true}>
@@ -326,18 +223,37 @@ export default function FitnessScreen() {
               <Text style={styles.heroStatLabel}>WEEKLY SPLIT</Text>
             </View>
             <View style={styles.heroStatDivider} />
-            <View style={styles.heroStatItem}>
-              <Text style={[styles.heroStatValue, { color: '#34D399' }]}>{profile?.currentWeightKg || 69} KG</Text>
+            <TouchableOpacity
+              style={styles.heroStatItem}
+              onPress={() => {
+                SystemHaptics.tap();
+                setWeightModalVisible(true);
+              }}
+              activeOpacity={0.7}
+            >
+              <View style={styles.statValRow}>
+                <Text style={[styles.heroStatValue, { color: '#34D399' }]}>{profile?.currentWeightKg || 69} KG</Text>
+                <Text style={styles.editPencilIcon}>✏️</Text>
+              </View>
               <Text style={styles.heroStatLabel}>CURRENT WEIGHT</Text>
-            </View>
+            </TouchableOpacity>
             <View style={styles.heroStatDivider} />
-            <View style={styles.heroStatItem}>
-              <Text style={[styles.heroStatValue, { color: '#F5C66A' }]}>{profile?.targetWeightKg || 74} KG</Text>
+            <TouchableOpacity
+              style={styles.heroStatItem}
+              onPress={() => {
+                SystemHaptics.tap();
+                setWeightModalVisible(true);
+              }}
+              activeOpacity={0.7}
+            >
+              <View style={styles.statValRow}>
+                <Text style={[styles.heroStatValue, { color: '#F5C66A' }]}>{profile?.targetWeightKg || 74} KG</Text>
+                <Text style={styles.editPencilIcon}>✏️</Text>
+              </View>
               <Text style={styles.heroStatLabel}>TARGET WEIGHT</Text>
-            </View>
+            </TouchableOpacity>
           </View>
 
-          {/* Physique Goal Chips */}
           <Text style={styles.goalSectionTitle}>TARGET PHYSIQUE TRAJECTORY:</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.goalChipsScroll}>
             {PHYSIQUE_GOALS.map((g) => {
@@ -360,21 +276,11 @@ export default function FitnessScreen() {
         {/* Tab Navigation Segmented Bar */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabScrollContainer}>
           <View style={styles.tabBarRow}>
-            {[
-              { id: 'TRAINING', label: '🏋️ WORKOUT' },
-              { id: 'EXERCISES', label: '📚 EXERCISES' },
-              { id: 'RUNNING', label: '🏃 RUNNING' },
-              { id: 'NUTRITION', label: '🥗 NUTRITION' },
-              { id: 'LOOKSMAXING', label: '✨ LOOKSMAXING' },
-              { id: 'RECOVERY', label: '💤 RECOVERY' },
-            ].map((t) => (
+            {FITNESS_TABS.map((t) => (
               <TouchableOpacity
                 key={t.id}
                 style={[styles.tabButton, activeTab === t.id && styles.tabButtonActive]}
-                onPress={() => {
-                  SystemHaptics.tap();
-                  setActiveTab(t.id as any);
-                }}
+                onPress={() => handleTabPress(t.id)}
               >
                 <Text style={[styles.tabButtonText, activeTab === t.id && styles.tabButtonTextActive]}>
                   {t.label}
@@ -384,514 +290,160 @@ export default function FitnessScreen() {
           </View>
         </ScrollView>
 
-        {/* ------------------------------------------------------------------ */}
-        {/* TAB 1: LIVE WORKOUT MODE & SETS LOGGER                             */}
-        {/* ------------------------------------------------------------------ */}
-        {activeTab === 'TRAINING' && (
-          <View style={styles.tabContent}>
-            <HologramCard
-              title={isLiveWorkoutActive ? "🔴 LIVE WORKOUT ENGAGED" : "WORKOUT PROTOCOL READY"}
-              subtitle={isLiveWorkoutActive ? "Real-time sets & rest countdown" : "Select routine or begin open session"}
-              badgeText={isLiveWorkoutActive ? "RECORDING" : "STANDBY"}
-              accentColor={isLiveWorkoutActive ? "#F43F5E" : "#42BFFF"}
-            >
-              {!isLiveWorkoutActive ? (
-                <View style={styles.standbyContainer}>
-                  <Text style={styles.standbyPrompt}>
-                    Ready to initiate today's resistance training protocol? Track volume, RPE, and rest intervals with haptic feedback.
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.startWorkoutBtn}
-                    onPress={() => {
-                      if (fitnessRepo) {
-                        const s = fitnessRepo.startWorkoutSession({ sessionTitle: workoutTitle });
-                        setActiveSessionId(s.id);
-                      }
-                      setIsLiveWorkoutActive(true);
-                      SystemHaptics.focusStart();
-                    }}
-                  >
-                    <Text style={styles.startWorkoutBtnText}>⚡ INITIATE LIVE WORKOUT SESSION</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : (
-                <View style={styles.liveWorkoutContainer}>
-                  {/* Rest Timer Banner */}
-                  {restSecondsRemaining !== null && (
-                    <View style={styles.restTimerBanner}>
-                      <Text style={styles.restTimerText}>
-                        ⏳ REST TIMER: {Math.floor(restSecondsRemaining / 60)}:
-                        {String(restSecondsRemaining % 60).padStart(2, '0')}
-                      </Text>
-                    </View>
-                  )}
-
-                  {/* Logged Sets Stream */}
-                  <Text style={styles.liveSetsTitle}>COMPLETED SETS ({workoutSets.length}):</Text>
-                  {workoutSets.map((s, idx) => (
-                    <View key={s.id} style={styles.liveSetRow}>
-                      <Text style={styles.liveSetOrder}>SET {idx + 1}</Text>
-                      <Text style={styles.liveSetExercise}>{s.exerciseName}</Text>
-                      <Text style={styles.liveSetDetails}>
-                        {s.weightKg} kg × {s.reps} reps (RPE {s.rpe})
-                      </Text>
-                    </View>
-                  ))}
-
-                  {/* Add Next Set Row */}
-                  <View style={styles.addSetBox}>
-                    <Text style={styles.addSetTitle}>LOG COMPLETED SET:</Text>
-                    <View style={styles.addSetInputsRow}>
-                      <View style={styles.inputCol}>
-                        <Text style={styles.inputLabel}>WEIGHT (KG)</Text>
-                        <TextInput
-                          style={styles.numericInput}
-                          keyboardType="numeric"
-                          value={currentWeightInput}
-                          onChangeText={setCurrentWeightInput}
-                        />
-                      </View>
-                      <View style={styles.inputCol}>
-                        <Text style={styles.inputLabel}>REPS</Text>
-                        <TextInput
-                          style={styles.numericInput}
-                          keyboardType="numeric"
-                          value={currentRepsInput}
-                          onChangeText={setCurrentRepsInput}
-                        />
-                      </View>
-                      <View style={styles.inputCol}>
-                        <Text style={styles.inputLabel}>RPE (1-10)</Text>
-                        <TextInput
-                          style={styles.numericInput}
-                          keyboardType="numeric"
-                          value={currentRpeInput}
-                          onChangeText={setCurrentRpeInput}
-                        />
-                      </View>
-                    </View>
-
-                    <TouchableOpacity style={styles.logSetBtn} onPress={handleAddLiveSet}>
-                      <Text style={styles.logSetBtnText}>+ LOG SET & START 90S REST</Text>
-                    </TouchableOpacity>
-                  </View>
-
-                  {/* Complete Session Button */}
-                  <TouchableOpacity style={styles.finishWorkoutBtn} onPress={handleFinishLiveWorkout}>
-                    <Text style={styles.finishWorkoutBtnText}>✓ FINALIZE & CLAIM WORKOUT XP</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-            </HologramCard>
-          </View>
-        )}
-
-        {/* ------------------------------------------------------------------ */}
-        {/* TAB 2: EXERCISE LIBRARY (32+ Exercises with Biomechanical Cues)    */}
-        {/* ------------------------------------------------------------------ */}
-        {activeTab === 'EXERCISES' && (
-          <View style={styles.tabContent}>
-            {/* Search Input */}
-            <TextInput
-              style={styles.exerciseSearchInput}
-              placeholder="Search exercise, muscle, or equipment..."
-              placeholderTextColor={SYSTEM_COLORS.textMuted}
-              value={exerciseSearch}
-              onChangeText={setExerciseSearch}
+        <ModeTransitionView modeKey={activeTab}>
+          {activeTab === 'PHYSIQUE' && (
+            <PhysiqueTab
+              targetWeightKg={profile?.targetWeightKg || 74}
+              activeArchetypeId={activeArchetypeId}
+              onSelectArchetype={handleSelectArchetype}
+              onOpenWeightModal={() => setWeightModalVisible(true)}
+              onOpenQuickQuest={openQuickQuestModal}
             />
+          )}
 
-            {/* Category Filter Pills */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryPillsScroll}>
-              <TouchableOpacity
-                style={[styles.categoryPill, exerciseCategory === 'ALL' && styles.categoryPillActive]}
-                onPress={() => setExerciseCategory('ALL')}
-              >
-                <Text style={[styles.categoryPillText, exerciseCategory === 'ALL' && styles.categoryPillTextActive]}>
-                  ALL
-                </Text>
-              </TouchableOpacity>
-              {EXERCISE_CATEGORIES.map((cat) => (
-                <TouchableOpacity
-                  key={cat}
-                  style={[styles.categoryPill, exerciseCategory === cat && styles.categoryPillActive]}
-                  onPress={() => setExerciseCategory(cat)}
-                >
-                  <Text style={[styles.categoryPillText, exerciseCategory === cat && styles.categoryPillTextActive]}>
-                    {cat.toUpperCase()}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+          {activeTab === 'TRAINING' && (
+            <LiveWorkoutTab
+              templates={state.workoutTemplates}
+              exercises={state.exercises}
+              workoutSessions={state.workoutSessions}
+              currentGoal={currentGoal}
+              onStartSession={handleStartSession}
+              onLogWorkoutSet={handleLogWorkoutSet}
+              onDeleteWorkoutSet={deleteWorkoutSet}
+              onCompleteWorkoutSession={completeWorkoutSession}
+              onDeleteWorkoutSession={deleteWorkoutSession}
+              onCreateTemplate={createWorkoutTemplate}
+              onDeleteTemplate={deleteWorkoutTemplate}
+              onOpenQuickQuest={openQuickQuestModal}
+            />
+          )}
 
-            {/* Exercise Cards */}
-            {filteredExercises.map((ex) => (
-              <TouchableOpacity
-                key={ex.id}
-                style={styles.exerciseCard}
-                onPress={() => {
-                  SystemHaptics.tap();
-                  setSelectedExercise(ex);
-                }}
-                activeOpacity={0.8}
-              >
-                <View style={styles.exerciseCardTop}>
-                  <Text style={styles.exerciseCardName}>{ex.name}</Text>
-                  <ShimmerBadge label={ex.difficulty.toUpperCase()} color="#42BFFF" />
-                </View>
-                <Text style={styles.exerciseMuscles}>
-                  PRIMARY: {ex.primaryMuscles.join(', ')} • {ex.equipment}
-                </Text>
-                <Text numberOfLines={2} style={styles.exerciseBreathing}>
-                  CUE: {ex.breathingCues || ex.executionSteps[0]}
-                </Text>
-                <View style={styles.exerciseCardFooter}>
-                  <Text style={styles.viewGuideText}>VIEW COMPLETE BIOMECHANICAL CUES ▶</Text>
-                </View>
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
+          {activeTab === 'EXERCISES' && (
+            <ExercisesTab
+              exercises={state.exercises}
+              onSelectExercise={setSelectedExercise}
+              onCreateCustomExercise={createCustomExercise}
+              onDeleteExercise={deleteExercise}
+              onOpenQuickQuest={openQuickQuestModal}
+            />
+          )}
 
-        {/* ------------------------------------------------------------------ */}
-        {/* TAB 3: RUNNING & CARDIO TRACKER                                    */}
-        {/* ------------------------------------------------------------------ */}
-        {activeTab === 'RUNNING' && (
-          <View style={styles.tabContent}>
-            <HologramCard
-              title="CARDIO & RUNNING CADENCE"
-              subtitle="Pace tracking • Continuous run progression • Endurance XP"
-              badgeText="ENDURANCE"
-              accentColor="#34D399"
-            >
-              <View style={styles.runInputRow}>
-                <View style={styles.inputCol}>
-                  <Text style={styles.inputLabel}>DISTANCE (KM)</Text>
-                  <TextInput
-                    style={styles.numericInput}
-                    keyboardType="numeric"
-                    value={runDistanceKm}
-                    onChangeText={setRunDistanceKm}
-                  />
-                </View>
-                <View style={styles.inputCol}>
-                  <Text style={styles.inputLabel}>DURATION (MIN)</Text>
-                  <TextInput
-                    style={styles.numericInput}
-                    keyboardType="numeric"
-                    value={runDurationMin}
-                    onChangeText={setRunDurationMin}
-                  />
-                </View>
-                <View style={styles.inputCol}>
-                  <Text style={styles.inputLabel}>EXERTION (1-10)</Text>
-                  <TextInput
-                    style={styles.numericInput}
-                    keyboardType="numeric"
-                    value={runRpe}
-                    onChangeText={setRunRpe}
-                  />
-                </View>
-              </View>
+          {activeTab === 'RUNNING' && (
+            <RunningTab
+              runningSessions={state.runningSessions}
+              onLogRun={logRunningSession}
+              onDeleteRun={deleteRunningSession}
+              onOpenQuickQuest={openQuickQuestModal}
+            />
+          )}
 
-              <View style={styles.computedMetricsRow}>
-                <View style={styles.computedMetric}>
-                  <Text style={styles.computedValue}>
-                    {parseFloat(runDistanceKm) > 0 && parseFloat(runDurationMin) > 0
-                      ? (parseFloat(runDurationMin) / parseFloat(runDistanceKm)).toFixed(2)
-                      : '0.00'}
-                  </Text>
-                  <Text style={styles.computedLabel}>AVG PACE (MIN/KM)</Text>
-                </View>
-                <View style={styles.computedMetric}>
-                  <Text style={styles.computedValue}>
-                    {parseFloat(runDistanceKm) > 0 && parseFloat(runDurationMin) > 0
-                      ? ((parseFloat(runDistanceKm) / parseFloat(runDurationMin)) * 60).toFixed(1)
-                      : '0.0'}
-                  </Text>
-                  <Text style={styles.computedLabel}>SPEED (KM/H)</Text>
-                </View>
-              </View>
+          {activeTab === 'NUTRITION' && (
+            <NutritionTab
+              todayStr={todayStr}
+              nutritionLogs={state.nutritionLogs}
+              supplementLogs={state.supplementLogs}
+              onSaveNutrition={saveNutritionLog}
+              onDeleteNutritionLog={deleteNutritionLog}
+              onLogSupplement={logSupplement}
+              onDeleteSupplementLog={deleteSupplementLog}
+              onOpenQuickQuest={openQuickQuestModal}
+            />
+          )}
 
-              <TextInput
-                style={styles.textNoteInput}
-                placeholder="Route notes, surface, weather..."
-                placeholderTextColor={SYSTEM_COLORS.textMuted}
-                value={runNotes}
-                onChangeText={setRunNotes}
-              />
+          {activeTab === 'LOOKSMAXING' && (
+            <LooksmaxingTab
+              skincareProfile={state.skincareProfile}
+              skincareProducts={state.skincareProducts}
+              onCheckInRoutine={checkInSkincareRoutine}
+              onAddProduct={addSkincareProduct}
+              onDeleteProduct={deleteSkincareProduct}
+              onOpenQuickQuest={openQuickQuestModal}
+            />
+          )}
 
-              <TouchableOpacity style={styles.logRunBtn} onPress={handleLogRunSubmit}>
-                <Text style={styles.logRunBtnText}>✓ RECORD RUNNING SESSION</Text>
-              </TouchableOpacity>
-            </HologramCard>
-          </View>
-        )}
-
-        {/* ------------------------------------------------------------------ */}
-        {/* TAB 4: NUTRITION & EVIDENCE-BASED SUPPLEMENTS                      */}
-        {/* ------------------------------------------------------------------ */}
-        {activeTab === 'NUTRITION' && (
-          <View style={styles.tabContent}>
-            {/* Daily Macro Tracker */}
-            <HologramCard
-              title="DAILY NUTRITIONAL INTAKE"
-              subtitle="Macro tracking • Caloric target • Hydration volume"
-              badgeText="METABOLIC"
-              accentColor="#F5C66A"
-            >
-              <View style={styles.macroInputsGrid}>
-                <View style={styles.inputCol}>
-                  <Text style={styles.inputLabel}>PROTEIN (G)</Text>
-                  <TextInput
-                    style={styles.numericInput}
-                    keyboardType="numeric"
-                    value={proteinInput}
-                    onChangeText={setProteinInput}
-                  />
-                </View>
-                <View style={styles.inputCol}>
-                  <Text style={styles.inputLabel}>CARBS (G)</Text>
-                  <TextInput
-                    style={styles.numericInput}
-                    keyboardType="numeric"
-                    value={carbsInput}
-                    onChangeText={setCarbsInput}
-                  />
-                </View>
-                <View style={styles.inputCol}>
-                  <Text style={styles.inputLabel}>FATS (G)</Text>
-                  <TextInput
-                    style={styles.numericInput}
-                    keyboardType="numeric"
-                    value={fatsInput}
-                    onChangeText={setFatsInput}
-                  />
-                </View>
-                <View style={styles.inputCol}>
-                  <Text style={styles.inputLabel}>WATER (L)</Text>
-                  <TextInput
-                    style={styles.numericInput}
-                    keyboardType="numeric"
-                    value={waterInput}
-                    onChangeText={setWaterInput}
-                  />
-                </View>
-              </View>
-
-              <TouchableOpacity style={styles.saveNutritionBtn} onPress={handleSaveNutritionSubmit}>
-                <Text style={styles.saveNutritionBtnText}>SAVE DAILY NUTRITION</Text>
-              </TouchableOpacity>
-            </HologramCard>
-
-            {/* Evidence-Based Supplement Library */}
-            <HologramCard
-              title="EVIDENCE-BASED SUPPLEMENTS (NIH/ISSN)"
-              subtitle="Rigorous sports science registry • Tolerable Upper Intake warnings"
-              badgeText="CLINICAL"
-              accentColor="#7C6FFF"
-            >
-              {EVIDENCE_BASED_SUPPLEMENTS.map((sup) => (
-                <View key={sup.id} style={styles.supplementItem}>
-                  <View style={styles.supplementHeader}>
-                    <Text style={styles.supplementName}>{sup.name}</Text>
-                    <ShimmerBadge
-                      label={sup.evidenceRating === 'Strong Supporting Evidence' ? 'STRONG TIER' : 'EVALUATED'}
-                      color={sup.evidenceRating === 'Strong Supporting Evidence' ? '#34D399' : '#7C6FFF'}
-                    />
-                  </View>
-                  <Text style={styles.supplementSummary}>{sup.summary}</Text>
-                  <Text style={styles.supplementDosage}>
-                    RECOMMENDED: {sup.dailyRecommendedMin} • UPPER LIMIT: {sup.supplementalUpperLimit}
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.takeSupplementBtn}
-                    onPress={() => {
-                      logSupplement({
-                        supplementId: sup.id,
-                        supplementName: sup.name,
-                        doseAmount: sup.dailyRecommendedMin,
-                      });
-                      SystemHaptics.tap();
-                      Alert.alert('SUPPLEMENT LOGGED', `${sup.name} recorded for today.`);
-                    }}
-                  >
-                    <Text style={styles.takeSupplementBtnText}>+ LOG DOSE TODAY</Text>
-                  </TouchableOpacity>
-                </View>
-              ))}
-            </HologramCard>
-          </View>
-        )}
-
-        {/* ------------------------------------------------------------------ */}
-        {/* TAB 5: LOOKSMAXING & SKINCARE (AAD Backed)                          */}
-        {/* ------------------------------------------------------------------ */}
-        {activeTab === 'LOOKSMAXING' && (
-          <View style={styles.tabContent}>
-            {/* AM & PM Routine Checklists */}
-            <HologramCard
-              title="SKINCARE REGIMEN CHECKLIST"
-              subtitle="Circadian AM/PM barrier protection and treatment cadence"
-              badgeText="DERMATOLOGY"
-              accentColor="#F43F5E"
-            >
-              <View style={styles.routineCheckRow}>
-                <TouchableOpacity
-                  style={styles.routineCheckBtn}
-                  onPress={() => {
-                    checkInSkincareRoutine('am');
-                    SystemHaptics.levelUp();
-                    Alert.alert('AM ROUTINE CHECK-IN', 'Morning cleansing, hydration & SPF 30+ completed.');
-                  }}
-                >
-                  <Text style={styles.routineCheckBtnText}>☀️ AM ROUTINE COMPLETE</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.routineCheckBtn}
-                  onPress={() => {
-                    checkInSkincareRoutine('pm');
-                    SystemHaptics.levelUp();
-                    Alert.alert('PM ROUTINE CHECK-IN', 'Evening double cleanse, retinoid/active & barrier moisturizer completed.');
-                  }}
-                >
-                  <Text style={styles.routineCheckBtnText}>🌙 PM ROUTINE COMPLETE</Text>
-                </TouchableOpacity>
-              </View>
-            </HologramCard>
-
-            {/* Evidence-Based Facial Aesthetics Guide */}
-            <HologramCard
-              title="ANATOMICAL FACIAL AESTHETICS GUIDE"
-              subtitle="Debunking viral bone-restructuring myths with clinical maxillofacial science"
-              badgeText="EVIDENCE-BASED"
-              accentColor="#42BFFF"
-            >
-              <Text style={styles.guideText}>
-                Viral claims regarding adult facial bone remodeling (e.g. mewing altering fused craniofacial sutures) have no clinical validation and risk TMJ derangement.
-              </Text>
-              <Text style={styles.guideSubTitle}>WHAT ACTUALLY IMPROVES FACIAL DEFINITION:</Text>
-              <Text style={styles.guideBullet}>• Body Fat Percentage: Systemic fat reduction reveals existing mandibular architecture.</Text>
-              <Text style={styles.guideBullet}>• Cervical Spine Posture: Deep neck flexor activation eliminates forward-head posture and submental laxity.</Text>
-              <Text style={styles.guideBullet}>• Sodium/Potassium Balance & Hydration: Regulates extracellular facial fluid retention.</Text>
-              <Text style={styles.guideBullet}>• Dermatological Health: Sunscreen preserves dermal collagen, preventing premature structural sagging.</Text>
-            </HologramCard>
-          </View>
-        )}
-
-        {/* ------------------------------------------------------------------ */}
-        {/* TAB 6: SLEEP & RECOVERY TRACKER                                    */}
-        {/* ------------------------------------------------------------------ */}
-        {activeTab === 'RECOVERY' && (
-          <View style={styles.tabContent}>
-            <HologramCard
-              title="SLEEP & RECOVERY LOG"
-              subtitle="Restoration engine • Planned rest days preserve discipline streaks"
-              badgeText="VITALITY"
-              accentColor="#778CFF"
-            >
-              <View style={styles.recoveryInputsRow}>
-                <View style={styles.inputCol}>
-                  <Text style={styles.inputLabel}>SLEEP (HOURS)</Text>
-                  <TextInput
-                    style={styles.numericInput}
-                    keyboardType="numeric"
-                    value={sleepHoursInput}
-                    onChangeText={setSleepHoursInput}
-                  />
-                </View>
-                <View style={styles.inputCol}>
-                  <Text style={styles.inputLabel}>QUALITY (1-10)</Text>
-                  <TextInput
-                    style={styles.numericInput}
-                    keyboardType="numeric"
-                    value={sleepQualityInput}
-                    onChangeText={setSleepQualityInput}
-                  />
-                </View>
-                <View style={styles.inputCol}>
-                  <Text style={styles.inputLabel}>SORENESS (1-10)</Text>
-                  <TextInput
-                    style={styles.numericInput}
-                    keyboardType="numeric"
-                    value={sorenessInput}
-                    onChangeText={setSorenessInput}
-                  />
-                </View>
-              </View>
-
-              {/* Planned Rest Day Toggle */}
-              <TouchableOpacity
-                style={[styles.plannedRestToggle, isPlannedRest && styles.plannedRestToggleActive]}
-                onPress={() => {
-                  SystemHaptics.tap();
-                  setIsPlannedRest(!isPlannedRest);
-                }}
-              >
-                <Text style={styles.plannedRestCheck}>{isPlannedRest ? '✓' : '○'}</Text>
-                <View style={styles.plannedRestTextCol}>
-                  <Text style={styles.plannedRestTitle}>PLANNED RESTORATIVE REST DAY</Text>
-                  <Text style={styles.plannedRestSub}>
-                    Strategic recovery is necessary for muscle protein synthesis. Streak is preserved and Vitality XP awarded.
-                  </Text>
-                </View>
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.saveRecoveryBtn} onPress={handleSaveRecoverySubmit}>
-                <Text style={styles.saveRecoveryBtnText}>✓ RECORD RECOVERY LOG</Text>
-              </TouchableOpacity>
-            </HologramCard>
-          </View>
-        )}
-
-        {/* Modal: Exercise Biomechanical Detail Drawer */}
-        <Modal
-          visible={selectedExercise !== null}
-          transparent={true}
-          animationType="slide"
-          onRequestClose={() => setSelectedExercise(null)}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalCard}>
-              {selectedExercise && (
-                <ScrollView showsVerticalScrollIndicator={false}>
-                  <Text style={styles.modalExerciseName}>{selectedExercise.name}</Text>
-                  <Text style={styles.modalExerciseCategory}>
-                    {selectedExercise.category.toUpperCase()} • {selectedExercise.equipment.toUpperCase()}
-                  </Text>
-
-                  <Text style={styles.modalSectionTitle}>STARTING POSITION:</Text>
-                  <Text style={styles.modalBodyText}>{selectedExercise.startingPosition}</Text>
-
-                  <Text style={styles.modalSectionTitle}>EXECUTION STEPS:</Text>
-                  {selectedExercise.executionSteps.map((step, idx) => (
-                    <Text key={idx} style={styles.modalBullet}>
-                      {idx + 1}. {step}
-                    </Text>
-                  ))}
-
-                  <Text style={styles.modalSectionTitle}>BIOMECHANICAL FORM REMINDERS:</Text>
-                  {selectedExercise.formReminders.map((rem, idx) => (
-                    <Text key={idx} style={styles.modalBullet}>• {rem}</Text>
-                  ))}
-
-                  <Text style={styles.modalSectionTitle}>COMMON MISTAKES TO AVOID:</Text>
-                  {selectedExercise.commonMistakes.map((mis, idx) => (
-                    <Text key={idx} style={[styles.modalBullet, { color: '#F87171' }]}>✕ {mis}</Text>
-                  ))}
-
-                  <TouchableOpacity
-                    style={styles.modalCloseBtn}
-                    onPress={() => setSelectedExercise(null)}
-                  >
-                    <Text style={styles.modalCloseBtnText}>CLOSE GUIDE</Text>
-                  </TouchableOpacity>
-                </ScrollView>
-              )}
-            </View>
-          </View>
-        </Modal>
+          {activeTab === 'RECOVERY' && (
+            <RecoveryTab
+              todayStr={todayStr}
+              recoveryLogs={state.recoveryLogs}
+              onSaveRecovery={saveRecoveryLog}
+              onDeleteRecoveryLog={deleteRecoveryLog}
+              onOpenQuickQuest={openQuickQuestModal}
+            />
+          )}
+        </ModeTransitionView>
       </ScrollView>
+
+      {/* Modal: Target Weight & Calorie Calibration */}
+      <EditWeightTargetModal
+        visible={weightModalVisible}
+        initialCurrentWeight={profile?.currentWeightKg || 69}
+        initialTargetWeight={profile?.targetWeightKg || 74}
+        onClose={() => setWeightModalVisible(false)}
+        onSave={handleSaveWeight}
+      />
+
+      {/* Modal: Exercise Biomechanical Detail Drawer */}
+      <Modal
+        visible={selectedExercise !== null}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setSelectedExercise(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            {selectedExercise && (
+              <ScrollView showsVerticalScrollIndicator={false}>
+                <Text style={styles.modalExerciseName}>{selectedExercise.name}</Text>
+                <Text style={styles.modalExerciseCategory}>
+                  {selectedExercise.category.toUpperCase()} • {selectedExercise.equipment.toUpperCase()}
+                </Text>
+
+                <Text style={styles.modalSectionTitle}>STARTING POSITION:</Text>
+                <Text style={styles.modalBodyText}>{selectedExercise.startingPosition}</Text>
+
+                <Text style={styles.modalSectionTitle}>EXECUTION STEPS:</Text>
+                {selectedExercise.executionSteps.map((step, idx) => (
+                  <Text key={idx} style={styles.modalBullet}>
+                    {idx + 1}. {step}
+                  </Text>
+                ))}
+
+                {selectedExercise.breathingCues ? (
+                  <>
+                    <Text style={styles.modalSectionTitle}>BREATHING CADENCE:</Text>
+                    <Text style={styles.modalBodyText}>{selectedExercise.breathingCues}</Text>
+                  </>
+                ) : null}
+
+                {selectedExercise.formReminders.length > 0 && (
+                  <>
+                    <Text style={styles.modalSectionTitle}>BIOMECHANICAL FORM REMINDERS:</Text>
+                    {selectedExercise.formReminders.map((rem, idx) => (
+                      <Text key={idx} style={styles.modalBullet}>• {rem}</Text>
+                    ))}
+                  </>
+                )}
+
+                {selectedExercise.commonMistakes.length > 0 && (
+                  <>
+                    <Text style={styles.modalSectionTitle}>COMMON MISTAKES TO AVOID:</Text>
+                    {selectedExercise.commonMistakes.map((mis, idx) => (
+                      <Text key={idx} style={[styles.modalBullet, { color: '#F87171' }]}>✕ {mis}</Text>
+                    ))}
+                  </>
+                )}
+
+                <TouchableOpacity
+                  style={styles.modalCloseBtn}
+                  onPress={() => setSelectedExercise(null)}
+                >
+                  <Text style={styles.modalCloseBtnText}>CLOSE GUIDE</Text>
+                </TouchableOpacity>
+              </ScrollView>
+            )}
+          </View>
+        </View>
+      </Modal>
     </CyberneticGridBackground>
   );
 }
@@ -942,6 +494,15 @@ const styles = StyleSheet.create({
     width: 1,
     height: 28,
     backgroundColor: 'rgba(66, 191, 255, 0.2)',
+  },
+  statValRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  editPencilIcon: {
+    fontSize: 10,
+    opacity: 0.85,
   },
   goalSectionTitle: {
     color: SYSTEM_COLORS.textMuted,
@@ -1002,419 +563,6 @@ const styles = StyleSheet.create({
   tabButtonTextActive: {
     color: '#FFFFFF',
     fontWeight: '900',
-  },
-  tabContent: {
-    gap: SYSTEM_SPACING.sm,
-  },
-  standbyContainer: {
-    paddingVertical: SYSTEM_SPACING.sm,
-    gap: SYSTEM_SPACING.md,
-  },
-  standbyPrompt: {
-    color: SYSTEM_COLORS.textSecondary,
-    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
-    lineHeight: 18,
-  },
-  startWorkoutBtn: {
-    backgroundColor: 'rgba(66, 191, 255, 0.18)',
-    borderWidth: 1,
-    borderColor: '#42BFFF',
-    borderRadius: SYSTEM_RADII.md,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  startWorkoutBtnText: {
-    color: '#42BFFF',
-    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
-    fontWeight: '900',
-    letterSpacing: 1.2,
-  },
-  liveWorkoutContainer: {
-    gap: SYSTEM_SPACING.sm,
-  },
-  restTimerBanner: {
-    backgroundColor: 'rgba(244, 63, 94, 0.2)',
-    borderWidth: 1,
-    borderColor: '#F43F5E',
-    borderRadius: SYSTEM_RADII.md,
-    paddingVertical: 8,
-    alignItems: 'center',
-  },
-  restTimerText: {
-    color: '#F43F5E',
-    fontSize: SYSTEM_TYPOGRAPHY.sizes.sm,
-    fontWeight: '900',
-    letterSpacing: 1.5,
-  },
-  liveSetsTitle: {
-    color: SYSTEM_COLORS.textMuted,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
-  liveSetRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    backgroundColor: '#101827',
-    padding: 10,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
-  },
-  liveSetOrder: {
-    color: '#42BFFF',
-    fontSize: 10,
-    fontWeight: '900',
-  },
-  liveSetExercise: {
-    color: SYSTEM_COLORS.textMain,
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  liveSetDetails: {
-    color: '#F5C66A',
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  addSetBox: {
-    backgroundColor: '#101827',
-    borderRadius: SYSTEM_RADII.md,
-    padding: SYSTEM_SPACING.sm,
-    gap: SYSTEM_SPACING.xs,
-    borderWidth: 1,
-    borderColor: 'rgba(66, 191, 255, 0.25)',
-  },
-  addSetTitle: {
-    color: '#42BFFF',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
-  addSetInputsRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  inputCol: {
-    flex: 1,
-    gap: 4,
-  },
-  inputLabel: {
-    color: SYSTEM_COLORS.textMuted,
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  numericInput: {
-    backgroundColor: '#070B14',
-    borderWidth: 1,
-    borderColor: 'rgba(66, 191, 255, 0.3)',
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    color: '#FFFFFF',
-    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
-    textAlign: 'center',
-    fontWeight: '800',
-  },
-  logSetBtn: {
-    backgroundColor: 'rgba(66, 191, 255, 0.2)',
-    borderWidth: 1,
-    borderColor: '#42BFFF',
-    borderRadius: 6,
-    paddingVertical: 8,
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  logSetBtnText: {
-    color: '#42BFFF',
-    fontSize: 10,
-    fontWeight: '900',
-  },
-  finishWorkoutBtn: {
-    backgroundColor: '#34D399',
-    borderRadius: SYSTEM_RADII.md,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  finishWorkoutBtnText: {
-    color: '#070B14',
-    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
-    fontWeight: '900',
-    letterSpacing: 1,
-  },
-  exerciseSearchInput: {
-    backgroundColor: '#101827',
-    borderWidth: 1,
-    borderColor: 'rgba(66, 191, 255, 0.3)',
-    borderRadius: SYSTEM_RADII.md,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    color: '#FFFFFF',
-    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
-  },
-  categoryPillsScroll: {
-    flexGrow: 0,
-  },
-  categoryPill: {
-    paddingVertical: 5,
-    paddingHorizontal: 10,
-    borderRadius: SYSTEM_RADII.full,
-    backgroundColor: '#101827',
-    borderWidth: 1,
-    borderColor: 'rgba(66, 191, 255, 0.2)',
-    marginRight: 6,
-  },
-  categoryPillActive: {
-    backgroundColor: '#42BFFF',
-    borderColor: '#42BFFF',
-  },
-  categoryPillText: {
-    color: SYSTEM_COLORS.textMuted,
-    fontSize: 9,
-    fontWeight: '800',
-  },
-  categoryPillTextActive: {
-    color: '#070B14',
-    fontWeight: '900',
-  },
-  exerciseCard: {
-    backgroundColor: '#101827',
-    borderRadius: SYSTEM_RADII.md,
-    borderWidth: 1,
-    borderColor: 'rgba(66, 191, 255, 0.2)',
-    padding: SYSTEM_SPACING.md,
-    gap: 4,
-  },
-  exerciseCardTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  exerciseCardName: {
-    color: SYSTEM_COLORS.textMain,
-    fontSize: SYSTEM_TYPOGRAPHY.sizes.sm,
-    fontWeight: '800',
-  },
-  exerciseMuscles: {
-    color: '#42BFFF',
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  exerciseBreathing: {
-    color: SYSTEM_COLORS.textSecondary,
-    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
-    lineHeight: 16,
-    marginTop: 2,
-  },
-  exerciseCardFooter: {
-    marginTop: 6,
-    paddingTop: 6,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.05)',
-  },
-  viewGuideText: {
-    color: '#F5C66A',
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  runInputRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  computedMetricsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingVertical: SYSTEM_SPACING.sm,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: 'rgba(66, 191, 255, 0.15)',
-    marginVertical: SYSTEM_SPACING.xs,
-  },
-  computedMetric: {
-    alignItems: 'center',
-  },
-  computedValue: {
-    color: '#34D399',
-    fontSize: SYSTEM_TYPOGRAPHY.sizes.lg,
-    fontWeight: '900',
-  },
-  computedLabel: {
-    color: SYSTEM_COLORS.textMuted,
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 1,
-    marginTop: 2,
-  },
-  textNoteInput: {
-    backgroundColor: '#070B14',
-    borderWidth: 1,
-    borderColor: 'rgba(66, 191, 255, 0.3)',
-    borderRadius: SYSTEM_RADII.md,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    color: '#FFFFFF',
-    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
-    marginBottom: SYSTEM_SPACING.xs,
-  },
-  logRunBtn: {
-    backgroundColor: '#34D399',
-    borderRadius: SYSTEM_RADII.md,
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
-  logRunBtnText: {
-    color: '#070B14',
-    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
-    fontWeight: '900',
-    letterSpacing: 1,
-  },
-  macroInputsGrid: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  saveNutritionBtn: {
-    backgroundColor: '#F5C66A',
-    borderRadius: SYSTEM_RADII.md,
-    paddingVertical: 10,
-    alignItems: 'center',
-    marginTop: SYSTEM_SPACING.sm,
-  },
-  saveNutritionBtnText: {
-    color: '#070B14',
-    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
-    fontWeight: '900',
-    letterSpacing: 1,
-  },
-  supplementItem: {
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.05)',
-    gap: 4,
-  },
-  supplementHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  supplementName: {
-    color: SYSTEM_COLORS.textMain,
-    fontSize: SYSTEM_TYPOGRAPHY.sizes.sm,
-    fontWeight: '800',
-  },
-  supplementSummary: {
-    color: SYSTEM_COLORS.textSecondary,
-    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
-    lineHeight: 16,
-  },
-  supplementDosage: {
-    color: '#7C6FFF',
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  takeSupplementBtn: {
-    backgroundColor: 'rgba(124, 111, 255, 0.15)',
-    borderWidth: 1,
-    borderColor: '#7C6FFF',
-    borderRadius: 4,
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    alignSelf: 'flex-start',
-    marginTop: 4,
-  },
-  takeSupplementBtnText: {
-    color: '#7C6FFF',
-    fontSize: 9,
-    fontWeight: '900',
-  },
-  routineCheckRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  routineCheckBtn: {
-    flex: 1,
-    backgroundColor: 'rgba(244, 63, 94, 0.15)',
-    borderWidth: 1,
-    borderColor: '#F43F5E',
-    borderRadius: SYSTEM_RADII.md,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  routineCheckBtnText: {
-    color: '#F43F5E',
-    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
-    fontWeight: '900',
-    letterSpacing: 0.8,
-  },
-  guideText: {
-    color: SYSTEM_COLORS.textSecondary,
-    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
-    lineHeight: 18,
-  },
-  guideSubTitle: {
-    color: '#42BFFF',
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 1,
-    marginTop: 8,
-  },
-  guideBullet: {
-    color: SYSTEM_COLORS.textMain,
-    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
-    lineHeight: 18,
-    marginTop: 2,
-  },
-  recoveryInputsRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  plannedRestToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: '#070B14',
-    borderWidth: 1,
-    borderColor: 'rgba(66, 191, 255, 0.2)',
-    borderRadius: SYSTEM_RADII.md,
-    padding: SYSTEM_SPACING.sm,
-    marginVertical: SYSTEM_SPACING.xs,
-  },
-  plannedRestToggleActive: {
-    borderColor: '#778CFF',
-    backgroundColor: 'rgba(119, 140, 255, 0.15)',
-  },
-  plannedRestCheck: {
-    color: '#778CFF',
-    fontSize: 18,
-    fontWeight: '900',
-  },
-  plannedRestTextCol: {
-    flex: 1,
-    gap: 2,
-  },
-  plannedRestTitle: {
-    color: SYSTEM_COLORS.textMain,
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  plannedRestSub: {
-    color: SYSTEM_COLORS.textMuted,
-    fontSize: 9,
-    lineHeight: 14,
-  },
-  saveRecoveryBtn: {
-    backgroundColor: '#778CFF',
-    borderRadius: SYSTEM_RADII.md,
-    paddingVertical: 10,
-    alignItems: 'center',
-    marginTop: SYSTEM_SPACING.xs,
-  },
-  saveRecoveryBtnText: {
-    color: '#070B14',
-    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
-    fontWeight: '900',
-    letterSpacing: 1,
   },
   modalOverlay: {
     flex: 1,

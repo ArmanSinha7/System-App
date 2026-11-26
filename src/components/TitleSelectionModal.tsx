@@ -12,7 +12,7 @@ interface TitleSelectionModalProps {
   onClose: () => void;
 }
 
-export function TitleSelectionModal({
+export const TitleSelectionModal = React.memo(function TitleSelectionModal({
   visible,
   activeTitle,
   titles,
@@ -105,7 +105,7 @@ export function TitleSelectionModal({
       </View>
     </Modal>
   );
-}
+});
 
 const styles = StyleSheet.create({
   modalOverlay: {

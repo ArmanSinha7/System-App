@@ -13,11 +13,16 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
+  FlatList,
+  Image,
   TextInput,
   Modal,
   Alert,
   Platform,
 } from 'react-native';
+import { ModeTransitionView } from '../../src/components/common/ModeTransitionView.tsx';
+import { MotivationalContextBanner } from '../../src/components/common/MotivationalContextBanner.tsx';
+import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../../src/theme/tokens.ts';
 import { HologramCard } from '../../src/components/HologramCard.tsx';
@@ -64,6 +69,8 @@ export default function HabitsScreen() {
     revertHabitCheckIn,
     updateHabitRotation,
     createCustomHabit,
+    deleteHabit,
+    openQuickQuestModal,
     refreshState,
   } = useSystemState();
 
@@ -90,9 +97,9 @@ export default function HabitsScreen() {
 
   const todayStr = currentDate.toISOString().slice(0, 10);
 
-  // Load monthly matrix data when tab or date changes
+  // Load monthly matrix data lazily when MATRIX tab is active or date changes
   React.useEffect(() => {
-    if (habitRepo) {
+    if (habitRepo && activeTab === 'MATRIX') {
       try {
         const data = habitRepo.getMonthlyMatrix(selectedYear, selectedMonth);
         setMatrixData(data);
@@ -100,7 +107,28 @@ export default function HabitsScreen() {
         console.error('Failed to load monthly habit matrix:', err);
       }
     }
-  }, [habitRepo, selectedYear, selectedMonth, state?.todayHabitCheckIns]);
+  }, [habitRepo, activeTab, selectedYear, selectedMonth, state?.todayHabitCheckIns]);
+
+  // Analytics heatmap computation from live SQLite check-in counts (past 13 weeks = 91 days)
+  const heatmapDays = React.useMemo(() => {
+    const history = state?.habitHeatmapHistory ?? {};
+    const days: Array<{ dateStr: string; intensity: number; count: number }> = [];
+    const now = new Date();
+    for (let i = 90; i >= 0; i--) {
+      const d = new Date(now);
+      d.setDate(d.getDate() - i);
+      const ds = d.toISOString().slice(0, 10);
+      const count = history[ds] ?? 0;
+      const intensity =
+        count === 0 ? 0 : count >= 8 ? 4 : count >= 5 ? 3 : count >= 2 ? 2 : 1;
+      days.push({
+        dateStr: ds,
+        intensity,
+        count,
+      });
+    }
+    return days;
+  }, [state?.habitHeatmapHistory]);
 
   if (!state) {
     return (
@@ -199,23 +227,6 @@ export default function HabitsScreen() {
     }
   };
 
-  // Analytics heatmap computation (past 13 weeks = 91 days)
-  const heatmapDays = React.useMemo(() => {
-    const days: Array<{ dateStr: string; intensity: number; count: number }> = [];
-    const now = new Date();
-    for (let i = 90; i >= 0; i--) {
-      const d = new Date(now);
-      d.setDate(d.getDate() - i);
-      const ds = d.toISOString().slice(0, 10);
-      days.push({
-        dateStr: ds,
-        intensity: Math.min(4, Math.floor((Math.sin(i * 0.25) + 1.2) * 1.5)),
-        count: Math.floor(Math.random() * 8) + 2,
-      });
-    }
-    return days;
-  }, []);
-
   return (
     <CyberneticGridBackground style={styles.screen} lineColor="rgba(124, 111, 255, 0.08)" animatedGrid={true}>
       <AnimatedManaParticles count={12} particleColor="#7C6FFF" speed="slow" />
@@ -259,18 +270,47 @@ export default function HabitsScreen() {
             />
           </View>
 
-          <View style={styles.headerActionRow}>
+          <View style={[styles.headerActionRow, { flexDirection: 'row', gap: 8 }]}>
             <TouchableOpacity
-              style={styles.newHabitBtn}
+              style={[styles.newHabitBtn, { flex: 1 }]}
               onPress={() => {
                 SystemHaptics.tap();
                 setCreateModalVisible(true);
               }}
             >
-              <Text style={styles.newHabitBtnText}>+ INITIALIZE NEW PROTOCOL</Text>
+              <Text style={styles.newHabitBtnText}>+ INITIALIZE PROTOCOL</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.newHabitBtn, { flex: 1, backgroundColor: 'rgba(66, 191, 255, 0.16)', borderColor: '#42BFFF', borderWidth: 1 }]}
+              onPress={() => {
+                SystemHaptics.tap();
+                openQuickQuestModal({
+                  branch: 'DISC',
+                  category: 'Discipline',
+                  recurrence: 'daily',
+                  sourceLabel: 'Habit Cadence',
+                });
+              }}
+            >
+              <Text style={[styles.newHabitBtnText, { color: '#42BFFF' }]}>⚔️ + ADD QUEST</Text>
             </TouchableOpacity>
           </View>
         </HologramCard>
+
+        <MotivationalContextBanner
+          context="habits_change"
+          compact
+          onForgeQuest={(p) =>
+            openQuickQuestModal({
+              title: p.title,
+              description: p.caption,
+              branch: 'DISC',
+              category: 'Discipline',
+              sourceLabel: 'Habit Ethos',
+            })
+          }
+          style={{ marginBottom: 12 }}
+        />
 
         {/* Top View Selector Tabs: CADENCE, MONTHLY MATRIX, 91-DAY HEATMAP */}
         <View style={styles.viewSegmentedControl}>
@@ -280,7 +320,7 @@ export default function HabitsScreen() {
               style={[styles.segmentedTab, activeTab === tab && styles.segmentedTabActive]}
               onPress={() => {
                 SystemHaptics.tap();
-                setActiveTab(tab);
+                React.startTransition(() => setActiveTab(tab));
               }}
             >
               <Text style={[styles.segmentedTabText, activeTab === tab && styles.segmentedTabTextActive]}>
@@ -290,6 +330,7 @@ export default function HabitsScreen() {
           ))}
         </View>
 
+        <ModeTransitionView modeKey={activeTab}>
         {/* ------------------------------------------------------------------ */}
         {/* TAB 1: DAILY CADENCE (Mode A, B, C check-in stream)                */}
         {/* ------------------------------------------------------------------ */}
@@ -319,96 +360,135 @@ export default function HabitsScreen() {
               ))}
             </View>
 
-            {/* Habit Cards */}
-            {displayedHabits.map((habit) => {
-              const isChecked = checkedHabitIds.has(habit.id);
-              return (
-                <View key={habit.id} style={[styles.habitCard, isChecked && styles.habitCardChecked]}>
-                  <View style={styles.habitTopRow}>
-                    <TouchableOpacity
-                      style={[styles.checkboxOrb, isChecked && styles.checkboxOrbChecked]}
-                      onPress={() => handleToggleHabit(habit)}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={styles.checkboxCheckmark}>{isChecked ? '✓' : ''}</Text>
-                    </TouchableOpacity>
+            {/* Virtualized Habit Cards */}
+            <FlatList
+              data={displayedHabits}
+              keyExtractor={(habit) => habit.id}
+              scrollEnabled={false}
+              initialNumToRender={7}
+              maxToRenderPerBatch={7}
+              windowSize={5}
+              renderItem={({ item: habit }) => {
+                const isChecked = checkedHabitIds.has(habit.id);
+                return (
+                  <View style={[styles.habitCard, isChecked && styles.habitCardChecked]}>
+                    <View style={styles.habitTopRow}>
+                      <TouchableOpacity
+                        style={[styles.checkboxOrb, isChecked && styles.checkboxOrbChecked]}
+                        onPress={() => handleToggleHabit(habit)}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={styles.checkboxCheckmark}>{isChecked ? '✓' : ''}</Text>
+                      </TouchableOpacity>
 
-                    <View style={styles.habitMainInfo}>
-                      <View style={styles.habitHeaderLine}>
-                        <Text style={[styles.habitName, isChecked && styles.habitNameChecked]}>
-                          {habit.icon} {habit.name}
-                        </Text>
-                        <ShimmerBadge
-                          label={`+${habit.xpReward} XP`}
-                          color={isChecked ? '#34D399' : '#7C6FFF'}
-                        />
-                      </View>
-                      <Text style={styles.habitDescription}>{habit.description}</Text>
-
-                      <View style={styles.habitMetaRow}>
-                        <Text style={styles.habitMetaTag}>
-                          {habit.mode === 'mandatory_daily'
-                            ? 'MODE A • MANDATORY'
-                            : habit.mode === 'tracker_only'
-                            ? 'MODE B • TRACKER ONLY'
-                            : 'MODE C • WEEKLY'}
-                        </Text>
-                        {habit.targetValue && habit.unit && (
-                          <Text style={styles.habitMetaTarget}>
-                            TARGET: {habit.targetValue} {habit.unit}
+                      <View style={styles.habitMainInfo}>
+                        <View style={styles.habitHeaderLine}>
+                          <Text style={[styles.habitName, isChecked && styles.habitNameChecked]}>
+                            {habit.icon} {habit.name}
                           </Text>
+                          <ShimmerBadge
+                            label={`+${habit.xpReward} XP`}
+                            color={isChecked ? '#34D399' : '#7C6FFF'}
+                          />
+                        </View>
+                        <Text style={styles.habitDescription}>{habit.description}</Text>
+
+                        <View style={styles.habitMetaRow}>
+                          <Text style={styles.habitMetaTag}>
+                            {habit.mode === 'mandatory_daily'
+                              ? 'MODE A • MANDATORY'
+                              : habit.mode === 'tracker_only'
+                              ? 'MODE B • TRACKER ONLY'
+                              : 'MODE C • WEEKLY'}
+                          </Text>
+                          {habit.targetValue && habit.unit && (
+                            <Text style={styles.habitMetaTarget}>
+                              TARGET: {habit.targetValue} {habit.unit}
+                            </Text>
+                          )}
+                        </View>
+
+                        {/* SDE / CS Rotational Topic Selector */}
+                        {habit.isRotational && habit.selectOptions && habit.selectOptions.length > 0 && (
+                          <View style={styles.rotationContainer}>
+                            <Text style={styles.rotationTitle}>ROTATIONAL FOCUS TOPIC:</Text>
+                            <View style={styles.rotationChipsRow}>
+                              {habit.selectOptions.map((topic) => {
+                                const isSelected = habit.currentRotationSelection === topic;
+                                return (
+                                  <TouchableOpacity
+                                    key={topic}
+                                    style={[styles.rotationChip, isSelected && styles.rotationChipSelected]}
+                                    onPress={() => handleRotationSelect(habit.id, topic)}
+                                  >
+                                    <Text style={[styles.rotationChipText, isSelected && styles.rotationChipTextSelected]}>
+                                      {topic}
+                                    </Text>
+                                  </TouchableOpacity>
+                                );
+                              })}
+                            </View>
+                          </View>
                         )}
                       </View>
+                    </View>
 
-                      {/* SDE / CS Rotational Topic Selector */}
-                      {habit.isRotational && habit.selectOptions && habit.selectOptions.length > 0 && (
-                        <View style={styles.rotationContainer}>
-                          <Text style={styles.rotationTitle}>ROTATIONAL FOCUS TOPIC:</Text>
-                          <View style={styles.rotationChipsRow}>
-                            {habit.selectOptions.map((topic) => {
-                              const isSelected = habit.currentRotationSelection === topic;
-                              return (
-                                <TouchableOpacity
-                                  key={topic}
-                                  style={[styles.rotationChip, isSelected && styles.rotationChipSelected]}
-                                  onPress={() => handleRotationSelect(habit.id, topic)}
-                                >
-                                  <Text style={[styles.rotationChipText, isSelected && styles.rotationChipTextSelected]}>
-                                    {topic}
-                                  </Text>
-                                </TouchableOpacity>
-                              );
-                            })}
-                          </View>
-                        </View>
-                      )}
+                    {/* Quick Action Footer with +QUEST and DELETE */}
+                    <View style={styles.habitFooterRow}>
+                      <Text style={styles.habitFrequencyText}>
+                        {habit.frequency.toUpperCase()} • {habit.targetDaysPerWeek}D/WK
+                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <TouchableOpacity
+                          onPress={() =>
+                            openQuickQuestModal({
+                              title: habit.name,
+                              description: habit.description,
+                              branch: 'DISC',
+                              category: 'Discipline',
+                              baseXp: habit.xpReward,
+                              sourceLabel: 'Habit Protocol',
+                            })
+                          }
+                          style={{
+                            paddingHorizontal: 8,
+                            paddingVertical: 6,
+                            borderRadius: 6,
+                            borderWidth: 1,
+                            borderColor: 'rgba(66, 191, 255, 0.4)',
+                            backgroundColor: 'rgba(66, 191, 255, 0.1)',
+                          }}
+                        >
+                          <Text style={{ color: '#42BFFF', fontSize: 9, fontWeight: '800' }}>+QUEST</Text>
+                        </TouchableOpacity>
+                        <DeleteActionButton
+                          compact
+                          itemName={habit.name}
+                          confirmTitle="Delete Habit"
+                          confirmMessage={`Permanently delete habit "${habit.name}" and its check-in history?`}
+                          onConfirm={() => deleteHabit(habit.id)}
+                        />
+                        {isChecked ? (
+                          <TouchableOpacity
+                            style={styles.revertCheckBtn}
+                            onPress={() => handleToggleHabit(habit)}
+                          >
+                            <Text style={styles.revertCheckBtnText}>↺ REVERT</Text>
+                          </TouchableOpacity>
+                        ) : (
+                          <TouchableOpacity
+                            style={styles.completeCheckBtn}
+                            onPress={() => handleToggleHabit(habit)}
+                          >
+                            <Text style={styles.completeCheckBtnText}>EXECUTE ✓</Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
                     </View>
                   </View>
-
-                  {/* Quick Action Footer */}
-                  <View style={styles.habitFooterRow}>
-                    <Text style={styles.habitFrequencyText}>
-                      FREQUENCY: {habit.frequency.toUpperCase()} • {habit.targetDaysPerWeek} DAYS/WEEK
-                    </Text>
-                    {isChecked ? (
-                      <TouchableOpacity
-                        style={styles.revertCheckBtn}
-                        onPress={() => handleToggleHabit(habit)}
-                      >
-                        <Text style={styles.revertCheckBtnText}>↺ REVERT</Text>
-                      </TouchableOpacity>
-                    ) : (
-                      <TouchableOpacity
-                        style={styles.completeCheckBtn}
-                        onPress={() => handleToggleHabit(habit)}
-                      >
-                        <Text style={styles.completeCheckBtnText}>EXECUTE ✓</Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                </View>
-              );
-            })}
+                );
+              }}
+            />
           </View>
         )}
 
@@ -459,10 +539,21 @@ export default function HabitsScreen() {
                     const pct = matrixData.days.length > 0 ? Math.round((completedInMonth / matrixData.days.length) * 100) : 0;
                     return (
                       <View key={item.habit.id} style={styles.matrixDataRow}>
-                        <View style={styles.matrixHabitNameCell}>
-                          <Text numberOfLines={1} style={styles.matrixHabitNameText}>
+                        <View style={[styles.matrixHabitNameCell, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 }]}>
+                          <Text numberOfLines={1} style={[styles.matrixHabitNameText, { flex: 1 }]}>
                             {item.habit.icon} {item.habit.name}
                           </Text>
+                          <TouchableOpacity
+                            hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+                            onPress={() =>
+                              Alert.alert('Delete Habit', `Remove "${item.habit.name}"?`, [
+                                { text: 'Cancel', style: 'cancel' },
+                                { text: 'Delete', style: 'destructive', onPress: () => deleteHabit(item.habit.id) },
+                              ])
+                            }
+                          >
+                            <Text style={{ color: '#F87171', fontSize: 10, fontWeight: '800' }}>✕</Text>
+                          </TouchableOpacity>
                         </View>
                         <View style={styles.matrixRateCell}>
                           <Text style={[styles.matrixRateText, { color: pct >= 75 ? '#34D399' : '#42BFFF' }]}>
@@ -499,10 +590,22 @@ export default function HabitsScreen() {
         {/* ------------------------------------------------------------------ */}
         {activeTab === 'HEATMAP' && (
           <View style={styles.tabContentContainer}>
+            <View style={{ borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(124,111,255,0.35)', marginBottom: 12, height: 110 }}>
+              <Image
+                source={require('../../assets/images/banners/habit_hourglass.jpg')}
+                resizeMode="cover"
+                style={{ width: '100%', height: '100%' }}
+              />
+              <View style={{ ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(7,11,20,0.52)', justifyContent: 'flex-end', padding: 10 }}>
+                <Text style={{ color: '#A78BFA', fontSize: 9, fontWeight: '800', letterSpacing: 1 }}>ETERNAL SANDS OF DISCIPLINE</Text>
+                <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '900' }}>Unbroken 91-Day Live SQLite Execution Log</Text>
+              </View>
+            </View>
+
             <HologramCard
               title="91-DAY DISCIPLINE DENSITY"
-              subtitle="Quarterly consistency continuum • 13 weeks of continuous execution"
-              badgeText="CONTINUOUS"
+              subtitle="Live aggregated habit check-ins over past 13 weeks"
+              badgeText="LIVE DATA"
               accentColor="#42BFFF"
             >
               <Text style={styles.heatmapExplanation}>
@@ -538,82 +641,83 @@ export default function HabitsScreen() {
             </HologramCard>
           </View>
         )}
+        </ModeTransitionView>
+      </ScrollView>
 
-        {/* Modal: Create Custom Habit */}
-        <Modal
-          visible={createModalVisible}
-          transparent={true}
-          animationType="slide"
-          onRequestClose={() => setCreateModalVisible(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalCard}>
-              <Text style={styles.modalTitle}>[ INITIALIZE CUSTOM PROTOCOL ]</Text>
-              <Text style={styles.modalSubtitle}>Create a permanent habit integrated with the SQLite matrix.</Text>
+      {/* Modal: Create Custom Habit */}
+      <Modal
+        visible={createModalVisible}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setCreateModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>[ INITIALIZE CUSTOM PROTOCOL ]</Text>
+            <Text style={styles.modalSubtitle}>Create a permanent habit integrated with the SQLite matrix.</Text>
 
-              <TextInput
-                style={styles.modalInput}
-                placeholder="Protocol Name (e.g. LeetCode Contest, Mobility Drill)"
-                placeholderTextColor={SYSTEM_COLORS.textMuted}
-                value={newHabitName}
-                onChangeText={setNewHabitName}
-              />
+            <TextInput
+              style={styles.modalInput}
+              placeholder="Protocol Name (e.g. LeetCode Contest, Mobility Drill)"
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+              value={newHabitName}
+              onChangeText={setNewHabitName}
+            />
 
-              <TextInput
-                style={styles.modalInput}
-                placeholder="Description & Goal details"
-                placeholderTextColor={SYSTEM_COLORS.textMuted}
-                value={newHabitDesc}
-                onChangeText={setNewHabitDesc}
-              />
+            <TextInput
+              style={styles.modalInput}
+              placeholder="Description & Goal details"
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+              value={newHabitDesc}
+              onChangeText={setNewHabitDesc}
+            />
 
-              <View style={styles.modalRow}>
-                <View style={styles.modalColHalf}>
-                  <Text style={styles.modalInputLabel}>MODE:</Text>
-                  <View style={styles.modalOptionChips}>
-                    {(['mandatory_daily', 'tracker_only', 'weekly_scheduled'] as const).map((m) => (
-                      <TouchableOpacity
-                        key={m}
-                        style={[styles.modalChip, newHabitMode === m && styles.modalChipActive]}
-                        onPress={() => setNewHabitMode(m)}
-                      >
-                        <Text style={[styles.modalChipText, newHabitMode === m && styles.modalChipTextActive]}>
-                          {m === 'mandatory_daily' ? 'A (Mandatory)' : m === 'tracker_only' ? 'B (Tracker)' : 'C (Weekly)'}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={styles.modalColHalf}>
-                  <Text style={styles.modalInputLabel}>XP REWARD:</Text>
-                  <TextInput
-                    style={styles.modalInput}
-                    keyboardType="numeric"
-                    value={newHabitXp}
-                    onChangeText={setNewHabitXp}
-                  />
+            <View style={styles.modalRow}>
+              <View style={styles.modalColHalf}>
+                <Text style={styles.modalInputLabel}>MODE:</Text>
+                <View style={styles.modalOptionChips}>
+                  {(['mandatory_daily', 'tracker_only', 'weekly_scheduled'] as const).map((m) => (
+                    <TouchableOpacity
+                      key={m}
+                      style={[styles.modalChip, newHabitMode === m && styles.modalChipActive]}
+                      onPress={() => setNewHabitMode(m)}
+                    >
+                      <Text style={[styles.modalChipText, newHabitMode === m && styles.modalChipTextActive]}>
+                        {m === 'mandatory_daily' ? 'A (Mandatory)' : m === 'tracker_only' ? 'B (Tracker)' : 'C (Weekly)'}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
                 </View>
               </View>
 
-              <View style={styles.modalActionsRow}>
-                <TouchableOpacity
-                  style={styles.modalCancelBtn}
-                  onPress={() => setCreateModalVisible(false)}
-                >
-                  <Text style={styles.modalCancelBtnText}>CANCEL</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.modalSubmitBtn}
-                  onPress={handleCreateHabitSubmit}
-                >
-                  <Text style={styles.modalSubmitBtnText}>ENGAGE PROTOCOL</Text>
-                </TouchableOpacity>
+              <View style={styles.modalColHalf}>
+                <Text style={styles.modalInputLabel}>XP REWARD:</Text>
+                <TextInput
+                  style={styles.modalInput}
+                  keyboardType="numeric"
+                  value={newHabitXp}
+                  onChangeText={setNewHabitXp}
+                />
               </View>
             </View>
+
+            <View style={styles.modalActionsRow}>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setCreateModalVisible(false)}
+              >
+                <Text style={styles.modalCancelBtnText}>CANCEL</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalSubmitBtn}
+                onPress={handleCreateHabitSubmit}
+              >
+                <Text style={styles.modalSubmitBtnText}>ENGAGE PROTOCOL</Text>
+              </TouchableOpacity>
+            </View>
           </View>
-        </Modal>
-      </ScrollView>
+        </View>
+      </Modal>
     </CyberneticGridBackground>
   );
 }

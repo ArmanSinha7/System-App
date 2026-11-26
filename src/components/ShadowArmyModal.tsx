@@ -21,6 +21,7 @@ import {
   PulsingGlowBorder,
   ShimmerBadge,
 } from './effects/index.ts';
+import { DeleteActionButton } from './common/DeleteActionButton.tsx';
 import type { SystemRankTier } from './effects/ShimmerBadge.tsx';
 import { SystemHaptics } from '../services/haptics/index.ts';
 
@@ -28,6 +29,7 @@ interface ShadowArmyModalProps {
   visible: boolean;
   shadows: ShadowSoldierRecord[];
   onToggleFavorite: (id: string) => void;
+  onDeleteShadow?: (id: string) => void;
   onExtractShadow: (input: {
     name: string;
     koreanName: string;
@@ -109,10 +111,11 @@ function getSoldierAvatar(name: string, alias: string) {
   return require('../../assets/images/arise_monarch.png');
 }
 
-export function ShadowArmyModal({
+export const ShadowArmyModal = React.memo(function ShadowArmyModal({
   visible,
   shadows,
   onToggleFavorite,
+  onDeleteShadow,
   onExtractShadow,
   onClose,
 }: ShadowArmyModalProps) {
@@ -352,22 +355,33 @@ export function ShadowArmyModal({
                             </Text>
                           </View>
                         </View>
-                        <TouchableOpacity
-                          style={styles.favBtn}
-                          onPress={() => {
-                            SystemHaptics.tap();
-                            onToggleFavorite(s.id);
-                          }}
-                        >
-                          <Text
-                            style={[
-                              styles.favText,
-                              s.isFavorite && styles.favTextActive,
-                            ]}
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <TouchableOpacity
+                            style={styles.favBtn}
+                            onPress={() => {
+                              SystemHaptics.tap();
+                              onToggleFavorite(s.id);
+                            }}
                           >
-                            {s.isFavorite ? '★ FAVORITE' : '☆ PIN'}
-                          </Text>
-                        </TouchableOpacity>
+                            <Text
+                              style={[
+                                styles.favText,
+                                s.isFavorite && styles.favTextActive,
+                              ]}
+                            >
+                              {s.isFavorite ? '★ FAVORITE' : '☆ PIN'}
+                            </Text>
+                          </TouchableOpacity>
+                          {onDeleteShadow && (
+                            <DeleteActionButton
+                              compact
+                              itemName={s.name}
+                              confirmTitle="Release Shadow"
+                              confirmMessage={`Release "${s.name}" from the Shadow Army?`}
+                              onConfirm={() => onDeleteShadow(s.id)}
+                            />
+                          )}
+                        </View>
                       </View>
 
                       <View style={styles.shadowMetaRow}>
@@ -402,7 +416,7 @@ export function ShadowArmyModal({
       </View>
     </Modal>
   );
-}
+});
 
 const styles = StyleSheet.create({
   modalOverlay: {

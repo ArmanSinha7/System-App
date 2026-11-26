@@ -8,7 +8,7 @@ interface LifeBalanceRadarChartProps {
   scores: LifeBalanceScores;
 }
 
-export function LifeBalanceRadarChart({ scores }: LifeBalanceRadarChartProps) {
+export const LifeBalanceRadarChart = React.memo(function LifeBalanceRadarChart({ scores }: LifeBalanceRadarChartProps) {
   const axes = [
     { label: 'ACADEMICS', value: scores.academics, color: SYSTEM_COLORS.accentPrimary, glyph: '📐' },
     { label: 'CAREER', value: scores.career, color: SYSTEM_COLORS.accentSecondary, glyph: '💼' },
@@ -73,7 +73,7 @@ export function LifeBalanceRadarChart({ scores }: LifeBalanceRadarChartProps) {
       })}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

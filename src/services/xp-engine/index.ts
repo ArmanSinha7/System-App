@@ -184,7 +184,7 @@ export function getCumulativeXpForLevel(targetLevel: number): number {
  * Never resets or deducts XP.
  */
 export function calculateLevelProgress(lifetimeXp: number): LevelProgressSnapshot {
-  const safeXp = Math.max(0, Math.floor(lifetimeXp));
+  const safeXp = Number.isFinite(lifetimeXp) ? Math.max(0, Math.floor(lifetimeXp)) : 0;
   let level = 1;
   let cumulativeStart = 0;
 
@@ -218,7 +218,7 @@ export function calculateBranchLevel(branchXp: number): {
   nextLevelXp: number;
   progressRatio: number;
 } {
-  const safeXp = Math.max(0, Math.floor(branchXp));
+  const safeXp = Number.isFinite(branchXp) ? Math.max(0, Math.floor(branchXp)) : 0;
   let level = 1;
   let cumulative = 0;
   while (true) {

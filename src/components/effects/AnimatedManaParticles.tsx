@@ -9,6 +9,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { SYSTEM_COLORS } from '../../theme/tokens.ts';
+import { useSafeIsFocused } from '../../hooks/useSafeIsFocused.ts';
 
 export type ManaParticleSpeed = 'slow' | 'normal' | 'fast';
 
@@ -71,7 +72,13 @@ export const AnimatedManaParticles = React.memo(function AnimatedManaParticles({
     });
   }, [effectiveCount, speedSpec.baseDuration, speedSpec.variance, speedSpec.stagger]);
 
+  const isFocused = useSafeIsFocused();
+
   React.useEffect(() => {
+    if (!isFocused) {
+      particles.forEach((p) => p.anim.setValue(0));
+      return;
+    }
     const loops: Animated.CompositeAnimation[] = [];
 
     particles.forEach((p) => {
@@ -93,7 +100,7 @@ export const AnimatedManaParticles = React.memo(function AnimatedManaParticles({
     return () => {
       loops.forEach((loop) => loop.stop());
     };
-  }, [particles]);
+  }, [isFocused, particles]);
 
   const handleLayout = (e: LayoutChangeEvent) => {
     const { height } = e.nativeEvent.layout;

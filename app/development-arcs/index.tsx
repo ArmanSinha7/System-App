@@ -19,6 +19,8 @@ import { HologramCard } from '../../src/components/HologramCard.tsx';
 import { CyberneticGridBackground } from '../../src/components/effects/CyberneticGridBackground.tsx';
 import { ShimmerBadge } from '../../src/components/effects/ShimmerBadge.tsx';
 import { PulsingGlowBorder } from '../../src/components/effects/PulsingGlowBorder.tsx';
+import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
+import { MotivationalContextBanner } from '../../src/components/common/MotivationalContextBanner.tsx';
 import type { DevelopmentArc } from '../../src/types/domain.ts';
 
 type ArcTheme = 'Developer' | 'Discipline' | 'Fitness' | 'Research' | 'Examination' | 'Custom';
@@ -149,7 +151,18 @@ const THEME_GOAL_PRESETS: Record<ArcTheme, { goals: [string, string, string]; mi
 
 export default function DevelopmentArcsScreen() {
   const router = useRouter();
-  const { state, createDevelopmentArc, completeDevelopmentArc, updateDevelopmentArc } = useSystemState();
+  const {
+    state,
+    createDevelopmentArc,
+    completeDevelopmentArc,
+    updateDevelopmentArc,
+    deleteDevelopmentArc,
+    openQuickQuestModal,
+  } = useSystemState();
+
+  // Inline Add Goal / Milestone Drafts
+  const [newGoalDraft, setNewGoalDraft] = React.useState('');
+  const [newMilestoneDraft, setNewMilestoneDraft] = React.useState('');
 
   // Modals
   const [isLaunchModalOpen, setIsLaunchModalOpen] = React.useState(false);
@@ -334,6 +347,22 @@ export default function DevelopmentArcsScreen() {
             </Text>
           </View>
 
+          <MotivationalContextBanner
+            context="home_command"
+            compact
+            style={{ marginBottom: 14 }}
+            onForgeQuest={(poster) =>
+              openQuickQuestModal({
+                title: poster.title,
+                description: poster.caption,
+                category: 'Personal development',
+                branch: 'GROWTH',
+                baseXp: 40,
+                sourceLabel: 'Development Arcs',
+              })
+            }
+          />
+
           {/* ACTIVE ARC SECTION */}
           {activeArc ? (
             <View style={styles.activeArcSection}>
@@ -410,34 +439,84 @@ export default function DevelopmentArcsScreen() {
                         const isDone = goal.startsWith('[x] ') || goal.startsWith('✓ ');
                         const cleanGoal = goal.replace(/^(\[x\]\s*|✓\s*)/, '');
                         return (
-                          <TouchableOpacity
-                            key={`goal-${idx}`}
-                            style={[styles.checklistItem, isDone && styles.checklistItemDone]}
-                            onPress={() => handleToggleGoal(activeArc, idx)}
-                            activeOpacity={0.7}
-                          >
-                            <View
-                              style={[
-                                styles.checkbox,
-                                isDone && {
-                                  backgroundColor: themeConfig.accentColor,
-                                  borderColor: themeConfig.accentColor,
-                                },
-                              ]}
+                          <View key={`goal-${idx}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <TouchableOpacity
+                              style={[styles.checklistItem, isDone && styles.checklistItemDone, { flex: 1 }]}
+                              onPress={() => handleToggleGoal(activeArc, idx)}
+                              activeOpacity={0.7}
                             >
-                              {isDone ? <Text style={styles.checkMark}>✓</Text> : null}
-                            </View>
-                            <Text
-                              style={[
-                                styles.checklistText,
-                                isDone && styles.checklistTextDone,
-                              ]}
-                            >
-                              {cleanGoal}
-                            </Text>
-                          </TouchableOpacity>
+                              <View
+                                style={[
+                                  styles.checkbox,
+                                  isDone && {
+                                    backgroundColor: themeConfig.accentColor,
+                                    borderColor: themeConfig.accentColor,
+                                  },
+                                ]}
+                              >
+                                {isDone ? <Text style={styles.checkMark}>✓</Text> : null}
+                              </View>
+                              <Text
+                                style={[
+                                  styles.checklistText,
+                                  isDone && styles.checklistTextDone,
+                                ]}
+                              >
+                                {cleanGoal}
+                              </Text>
+                            </TouchableOpacity>
+                            <DeleteActionButton
+                              compact
+                              itemName={cleanGoal}
+                              confirmTitle="Remove Arc Goal"
+                              confirmMessage={`Remove goal "${cleanGoal}" from this arc?`}
+                              onConfirm={() => {
+                                const next = activeArc.goals.filter((_, i) => i !== idx);
+                                updateDevelopmentArc(activeArc.id, { goals: next });
+                              }}
+                            />
+                          </View>
                         );
                       })}
+                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                        <TextInput
+                          style={{
+                            flex: 1,
+                            backgroundColor: '#070B14',
+                            borderWidth: 1,
+                            borderColor: 'rgba(66, 191, 255, 0.3)',
+                            borderRadius: 8,
+                            color: '#FFFFFF',
+                            paddingHorizontal: 10,
+                            paddingVertical: 7,
+                            fontSize: 12,
+                          }}
+                          placeholder="Add season goal..."
+                          placeholderTextColor={SYSTEM_COLORS.textMuted}
+                          value={newGoalDraft}
+                          onChangeText={setNewGoalDraft}
+                        />
+                        <TouchableOpacity
+                          onPress={() => {
+                            if (!newGoalDraft.trim()) return;
+                            SystemHaptics.tap();
+                            updateDevelopmentArc(activeArc.id, {
+                              goals: [...activeArc.goals, newGoalDraft.trim()],
+                            });
+                            setNewGoalDraft('');
+                          }}
+                          style={{
+                            backgroundColor: 'rgba(66, 191, 255, 0.2)',
+                            borderWidth: 1,
+                            borderColor: '#42BFFF',
+                            borderRadius: 8,
+                            paddingHorizontal: 12,
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Text style={{ color: '#42BFFF', fontSize: 11, fontWeight: '900' }}>+ GOAL</Text>
+                        </TouchableOpacity>
+                      </View>
                     </View>
 
                     {/* Major Milestones Checklist */}
@@ -447,37 +526,87 @@ export default function DevelopmentArcsScreen() {
                         const isDone = milestone.startsWith('[x] ') || milestone.startsWith('✓ ');
                         const cleanMilestone = milestone.replace(/^(\[x\]\s*|✓\s*)/, '');
                         return (
-                          <TouchableOpacity
-                            key={`mile-${idx}`}
-                            style={[styles.checklistItem, isDone && styles.checklistItemDone]}
-                            onPress={() => handleToggleMilestone(activeArc, idx)}
-                            activeOpacity={0.7}
-                          >
-                            <View
-                              style={[
-                                styles.checkbox,
-                                isDone && {
-                                  backgroundColor: SYSTEM_COLORS.achievementGold,
-                                  borderColor: SYSTEM_COLORS.achievementGold,
-                                },
-                              ]}
+                          <View key={`mile-${idx}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <TouchableOpacity
+                              style={[styles.checklistItem, isDone && styles.checklistItemDone, { flex: 1 }]}
+                              onPress={() => handleToggleMilestone(activeArc, idx)}
+                              activeOpacity={0.7}
                             >
-                              {isDone ? <Text style={styles.checkMark}>✓</Text> : null}
-                            </View>
-                            <Text
-                              style={[
-                                styles.checklistText,
-                                isDone && styles.checklistTextDone,
-                              ]}
-                            >
-                              {cleanMilestone}
-                            </Text>
-                          </TouchableOpacity>
+                              <View
+                                style={[
+                                  styles.checkbox,
+                                  isDone && {
+                                    backgroundColor: SYSTEM_COLORS.achievementGold,
+                                    borderColor: SYSTEM_COLORS.achievementGold,
+                                  },
+                                ]}
+                              >
+                                {isDone ? <Text style={styles.checkMark}>✓</Text> : null}
+                              </View>
+                              <Text
+                                style={[
+                                  styles.checklistText,
+                                  isDone && styles.checklistTextDone,
+                                ]}
+                              >
+                                {cleanMilestone}
+                              </Text>
+                            </TouchableOpacity>
+                            <DeleteActionButton
+                              compact
+                              itemName={cleanMilestone}
+                              confirmTitle="Remove Milestone"
+                              confirmMessage={`Remove milestone "${cleanMilestone}"?`}
+                              onConfirm={() => {
+                                const next = activeArc.milestones.filter((_, i) => i !== idx);
+                                updateDevelopmentArc(activeArc.id, { milestones: next });
+                              }}
+                            />
+                          </View>
                         );
                       })}
+                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                        <TextInput
+                          style={{
+                            flex: 1,
+                            backgroundColor: '#070B14',
+                            borderWidth: 1,
+                            borderColor: 'rgba(245, 198, 106, 0.3)',
+                            borderRadius: 8,
+                            color: '#FFFFFF',
+                            paddingHorizontal: 10,
+                            paddingVertical: 7,
+                            fontSize: 12,
+                          }}
+                          placeholder="Add season milestone..."
+                          placeholderTextColor={SYSTEM_COLORS.textMuted}
+                          value={newMilestoneDraft}
+                          onChangeText={setNewMilestoneDraft}
+                        />
+                        <TouchableOpacity
+                          onPress={() => {
+                            if (!newMilestoneDraft.trim()) return;
+                            SystemHaptics.tap();
+                            updateDevelopmentArc(activeArc.id, {
+                              milestones: [...activeArc.milestones, newMilestoneDraft.trim()],
+                            });
+                            setNewMilestoneDraft('');
+                          }}
+                          style={{
+                            backgroundColor: 'rgba(245, 198, 106, 0.18)',
+                            borderWidth: 1,
+                            borderColor: '#F5C66A',
+                            borderRadius: 8,
+                            paddingHorizontal: 12,
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Text style={{ color: '#F5C66A', fontSize: 11, fontWeight: '900' }}>+ MILE</Text>
+                        </TouchableOpacity>
+                      </View>
                     </View>
 
-                    {/* Conclude Arc Action */}
+                    {/* Conclude / Quest / Delete Actions */}
                     <TouchableOpacity
                       style={styles.concludeButton}
                       onPress={() => openConcludeModal(activeArc)}
@@ -489,6 +618,43 @@ export default function DevelopmentArcsScreen() {
                         </Text>
                       </PulsingGlowBorder>
                     </TouchableOpacity>
+
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                      <TouchableOpacity
+                        style={{
+                          flex: 1.5,
+                          paddingVertical: 10,
+                          borderRadius: 8,
+                          borderWidth: 1,
+                          borderColor: 'rgba(66, 191, 255, 0.45)',
+                          backgroundColor: 'rgba(66, 191, 255, 0.12)',
+                          alignItems: 'center',
+                        }}
+                        onPress={() => {
+                          SystemHaptics.tap();
+                          openQuickQuestModal({
+                            title: `Arc Sprint: ${activeArc.title}`,
+                            description: activeArc.goals[0]?.replace(/^(\[x\]\s*|✓\s*)/, '') || 'Execute core season objective.',
+                            category: 'Personal development',
+                            branch: 'GROWTH',
+                            baseXp: 40,
+                            sourceLabel: 'Development Arc',
+                          });
+                        }}
+                      >
+                        <Text style={{ color: '#42BFFF', fontSize: 10.5, fontWeight: '900', letterSpacing: 0.7 }}>
+                          + ADD SEASON QUEST
+                        </Text>
+                      </TouchableOpacity>
+                      <DeleteActionButton
+                        compact={false}
+                        label="DELETE ARC"
+                        itemName={activeArc.title}
+                        confirmTitle="Delete Development Arc"
+                        confirmMessage={`Permanently delete active arc "${activeArc.title}"?`}
+                        onConfirm={() => deleteDevelopmentArc(activeArc.id)}
+                      />
+                    </View>
                   </HologramCard>
                 );
               })()}
@@ -559,13 +725,22 @@ export default function DevelopmentArcsScreen() {
                           {arc.theme.toUpperCase()} • {arc.durationDays} DAYS • CONCLUDED {arc.completedAt?.substring(0, 10)}
                         </Text>
                       </View>
-                      <ShimmerBadge
-                        label="SEALED"
-                        rank="S"
-                        size="sm"
-                        variant="solid"
-                        color={SYSTEM_COLORS.success}
-                      />
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <ShimmerBadge
+                          label="SEALED"
+                          rank="S"
+                          size="sm"
+                          variant="solid"
+                          color={SYSTEM_COLORS.success}
+                        />
+                        <DeleteActionButton
+                          compact
+                          itemName={arc.title}
+                          confirmTitle="Delete Archived Arc"
+                          confirmMessage={`Delete completed season "${arc.title}" from archive?`}
+                          onConfirm={() => deleteDevelopmentArc(arc.id)}
+                        />
+                      </View>
                     </View>
 
                     {arc.endOfArcReview ? (

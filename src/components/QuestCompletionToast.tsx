@@ -9,7 +9,7 @@ interface QuestCompletionToastProps {
   onDismiss: () => void;
 }
 
-export function QuestCompletionToast({
+export const QuestCompletionToast = React.memo(function QuestCompletionToast({
   visible,
   title,
   awardedXp,
@@ -20,7 +20,7 @@ export function QuestCompletionToast({
 
   React.useEffect(() => {
     if (visible) {
-      Animated.parallel([
+      const anim = Animated.parallel([
         Animated.spring(slideAnim, {
           toValue: 20,
           friction: 6,
@@ -32,13 +32,17 @@ export function QuestCompletionToast({
           duration: 250,
           useNativeDriver: true,
         }),
-      ]).start();
+      ]);
+      anim.start();
 
       const timer = setTimeout(() => {
         handleDismiss();
       }, 3500);
 
-      return () => clearTimeout(timer);
+      return () => {
+        clearTimeout(timer);
+        anim.stop();
+      };
     } else {
       slideAnim.setValue(-120);
       opacityAnim.setValue(0);
@@ -86,7 +90,7 @@ export function QuestCompletionToast({
       </TouchableOpacity>
     </Animated.View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

@@ -33,7 +33,7 @@ interface DungeonRaidModalProps {
   onClose: () => void;
 }
 
-export function DungeonRaidModal({
+export const DungeonRaidModal = React.memo(function DungeonRaidModal({
   visible,
   projectTitle,
   archetype,
@@ -56,6 +56,13 @@ export function DungeonRaidModal({
   // Arise pulse animation
   const ariseScaleAnim = React.useRef(new Animated.Value(0.8)).current;
   const ariseOpacityAnim = React.useRef(new Animated.Value(0)).current;
+  const strikeTimerRef = React.useRef<NodeJS.Timeout | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (strikeTimerRef.current) clearTimeout(strikeTimerRef.current);
+    };
+  }, []);
 
   React.useEffect(() => {
     if (visible && activeStage) {
@@ -95,7 +102,8 @@ export function DungeonRaidModal({
     setBossHp(nextHp);
     setCombatLogs((prev) => [logMsg, ...prev.slice(0, 5)]);
 
-    setTimeout(() => {
+    if (strikeTimerRef.current) clearTimeout(strikeTimerRef.current);
+    strikeTimerRef.current = setTimeout(() => {
       setIsStriking(false);
       if (nextHp <= 0) {
         triggerAriseVictory();
@@ -293,7 +301,7 @@ export function DungeonRaidModal({
       </View>
     </Modal>
   );
-}
+});
 
 const styles = StyleSheet.create({
   backdrop: {

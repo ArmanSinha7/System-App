@@ -28,6 +28,7 @@ import {
 } from '../../src/components/effects/index.ts';
 import { ConsistencyCalendar } from '../../src/components/ConsistencyCalendar.tsx';
 import { SystemHaptics } from '../../src/services/haptics/index.ts';
+import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
 
 const CATEGORIES: PhotoCategory[] = [
   'Physique',
@@ -40,7 +41,7 @@ const CATEGORIES: PhotoCategory[] = [
 
 export default function TrackScreen() {
   const router = useRouter();
-  const { state, importPhoto } = useSystemState();
+  const { state, importPhoto, deletePhoto, openQuickQuestModal } = useSystemState();
   const [selectedCategory, setSelectedCategory] = React.useState<PhotoCategory | 'ALL'>('ALL');
 
   // Photo import modal state
@@ -151,7 +152,7 @@ export default function TrackScreen() {
   };
 
   const calculateDaysSinceBaseline = (capturedAt: string) => {
-    const baseTime = new Date(profile.createdAt).getTime();
+    const baseTime = new Date(profile?.createdAt ?? Date.now()).getTime();
     const photoTime = new Date(capturedAt).getTime();
     const diff = Math.max(0, Math.round((photoTime - baseTime) / (1000 * 60 * 60 * 24)));
     return diff;
@@ -245,6 +246,23 @@ export default function TrackScreen() {
                   <Text style={styles.auxBtnText}>LAUNCH SLIDESHOW</Text>
                 </TouchableOpacity>
               </View>
+
+              <TouchableOpacity
+                activeOpacity={0.85}
+                style={[styles.auxBtn, { marginTop: 8, borderColor: 'rgba(66,191,255,0.45)', backgroundColor: 'rgba(66,191,255,0.12)' }]}
+                onPress={() => {
+                  SystemHaptics.tap();
+                  openQuickQuestModal({
+                    title: 'Weekly Physique Checkpoint & Proof',
+                    description: 'Capture progress checkpoint and hit training milestones.',
+                    branch: 'VIT',
+                    category: 'Physical',
+                    sourceLabel: 'Transformation Chronicle',
+                  });
+                }}
+              >
+                <Text style={[styles.auxBtnText, { color: '#42BFFF' }]}>⚔️ + ISSUE TRANSFORMATION QUEST</Text>
+              </TouchableOpacity>
             </View>
           </PulsingGlowBorder>
         </View>
@@ -349,7 +367,7 @@ export default function TrackScreen() {
                   {/* Thumbnail Container with Scanline Overlay */}
                   <View style={styles.thumbnailContainer}>
                     <Image
-                      source={{ uri: photo.localUri }}
+                      source={{ uri: photo.thumbnailUri || photo.localUri }}
                       style={styles.thumbnail}
                       resizeMode="cover"
                     />
@@ -530,7 +548,7 @@ export default function TrackScreen() {
             <View style={styles.fullContainer}>
               <View style={styles.fullImageFrame}>
                 <Image
-                  source={{ uri: selectedPhotoModal.localUri }}
+                  source={{ uri: selectedPhotoModal.thumbnailUri || selectedPhotoModal.localUri }}
                   style={styles.fullImage}
                   resizeMode="contain"
                 />
@@ -565,6 +583,18 @@ export default function TrackScreen() {
                     {selectedPhotoModal.caption}
                   </Text>
                 ) : null}
+                <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+                  <DeleteActionButton
+                    itemName={selectedPhotoModal.caption || selectedPhotoModal.category}
+                    confirmTitle="Delete Photo"
+                    confirmMessage="Permanently delete this transformation photograph from your private archive?"
+                    onConfirm={() => {
+                      const idToDelete = selectedPhotoModal.id;
+                      setSelectedPhotoModal(null);
+                      deletePhoto(idToDelete);
+                    }}
+                  />
+                </View>
               </View>
             </View>
           )}

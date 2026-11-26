@@ -12,6 +12,7 @@ import {
 import {
   SYSTEM_COLORS,
 } from '../../theme/tokens.ts';
+import { useSafeIsFocused } from '../../hooks/useSafeIsFocused.ts';
 
 export interface CyberneticGridBackgroundProps {
   children?: React.ReactNode;
@@ -49,11 +50,12 @@ export const CyberneticGridBackground = React.memo(function CyberneticGridBackgr
   const [containerHeight, setContainerHeight] = React.useState<number>(800);
   const scanlineAnim = React.useRef(new Animated.Value(0)).current;
   const gridBreathAnim = React.useRef(new Animated.Value(0)).current;
+  const isFocused = useSafeIsFocused();
 
   const clampedOpacity = Math.max(0.08, Math.min(0.18, gridOpacity));
 
   React.useEffect(() => {
-    if (!animatedGrid) {
+    if (!animatedGrid || !isFocused) {
       scanlineAnim.setValue(0);
       gridBreathAnim.setValue(0);
       return;
@@ -94,7 +96,7 @@ export const CyberneticGridBackground = React.memo(function CyberneticGridBackgr
       scanlineLoop.stop();
       breathLoop.stop();
     };
-  }, [animatedGrid, scanlineAnim, gridBreathAnim]);
+  }, [animatedGrid, isFocused, scanlineAnim, gridBreathAnim]);
 
   const handleLayout = (e: LayoutChangeEvent) => {
     const { height } = e.nativeEvent.layout;

@@ -14,7 +14,7 @@ export interface HolographicAuraBurstProps {
  * level-ups, boss defeats, and Shadow Extraction [ARISE].
  * Uses useNativeDriver: true for smooth 60fps native performance.
  */
-export function HolographicAuraBurst({
+export const HolographicAuraBurst = React.memo(function HolographicAuraBurst({
   color = '#A78BFA',
   size = 200,
   trigger,
@@ -32,7 +32,7 @@ export function HolographicAuraBurst({
     scaleAnim2.setValue(0.1);
     opacityAnim2.setValue(0.7);
 
-    Animated.parallel([
+    const anim = Animated.parallel([
       Animated.timing(scaleAnim1, {
         toValue: 1.8,
         duration,
@@ -62,7 +62,12 @@ export function HolographicAuraBurst({
           }),
         ]),
       ]),
-    ]).start();
+    ]);
+    anim.start();
+
+    return () => {
+      anim.stop();
+    };
   }, [trigger, duration, scaleAnim1, opacityAnim1, scaleAnim2, opacityAnim2]);
 
   return (
@@ -98,7 +103,7 @@ export function HolographicAuraBurst({
       />
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

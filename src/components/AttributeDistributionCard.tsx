@@ -12,7 +12,7 @@ interface AttributeDistributionCardProps {
   onResetAll?: () => void;
 }
 
-export function AttributeDistributionCard({
+export const AttributeDistributionCard = React.memo(function AttributeDistributionCard({
   attributePoints,
   onAllocate,
   onRevert,
@@ -29,6 +29,13 @@ export function AttributeDistributionCard({
   } = attributePoints;
 
   const [activeAllocatedStat, setActiveAllocatedStat] = React.useState<string | null>(null);
+  const allocTimerRef = React.useRef<NodeJS.Timeout | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (allocTimerRef.current) clearTimeout(allocTimerRef.current);
+    };
+  }, []);
 
   const handleAllocate = (attr: 'STR' | 'AGI' | 'PER' | 'VIT' | 'INT') => {
     if (unallocatedAp <= 0) {
@@ -40,7 +47,8 @@ export function AttributeDistributionCard({
     }
     SystemHaptics.levelUp();
     setActiveAllocatedStat(attr);
-    setTimeout(() => setActiveAllocatedStat(null), 600);
+    if (allocTimerRef.current) clearTimeout(allocTimerRef.current);
+    allocTimerRef.current = setTimeout(() => setActiveAllocatedStat(null), 600);
     onAllocate(attr, 1);
   };
 
@@ -212,7 +220,7 @@ export function AttributeDistributionCard({
       </View>
     </PulsingGlowBorder>
   );
-}
+});
 
 const styles = StyleSheet.create({
   outerWrapper: {

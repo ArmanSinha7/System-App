@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../theme/tokens.ts';
 import { SystemHaptics } from '../services/haptics/index.ts';
+import { useSafeIsFocused } from '../hooks/useSafeIsFocused.ts';
 import {
   CharacterArchetype,
   CHARACTER_ASSETS,
@@ -30,7 +31,7 @@ interface HardworkingCharacterHeroCardProps {
   interactiveModal?: boolean;
 }
 
-export function HardworkingCharacterHeroCard({
+export const HardworkingCharacterHeroCard = React.memo(function HardworkingCharacterHeroCard({
   character,
   customQuote,
   customTitle,
@@ -52,8 +53,13 @@ export function HardworkingCharacterHeroCard({
 
   // Subtle breathing aura animation
   const pulseAnim = React.useRef(new Animated.Value(0.82)).current;
+  const isFocused = useSafeIsFocused();
 
   React.useEffect(() => {
+    if (!isFocused) {
+      pulseAnim.setValue(0.88);
+      return;
+    }
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
@@ -70,7 +76,7 @@ export function HardworkingCharacterHeroCard({
     );
     loop.start();
     return () => loop.stop();
-  }, [pulseAnim]);
+  }, [isFocused, pulseAnim]);
 
   const handleCardPress = () => {
     SystemHaptics.tap();
@@ -81,21 +87,21 @@ export function HardworkingCharacterHeroCard({
     }
   };
 
-  const CardWrapper: React.ComponentType<any> = (onPress || interactiveModal) ? TouchableOpacity : View;
+  const isInteractive = Boolean(onPress || interactiveModal);
 
   return (
     <>
-      <CardWrapper
+      <TouchableOpacity
+        disabled={!isInteractive}
         style={[styles.outerContainer, { borderColor: meta.color }]}
         onPress={handleCardPress}
         activeOpacity={0.88}
       >
-        {/* Background with Atmospheric Native Blur */}
+        {/* Background with Clean Translucent Dark Scrim (zero GPU blur cost) */}
         <ImageBackground
           source={imageSource}
           style={styles.backgroundImage}
-          imageStyle={{ opacity: 0.28 }}
-          blurRadius={12}
+          imageStyle={{ opacity: 0.24 }}
           resizeMode="cover"
         >
           {/* Dark Scrim Gradients for 100% WCAG High-Contrast Legibility */}
@@ -159,7 +165,7 @@ export function HardworkingCharacterHeroCard({
         <View style={[styles.bracketTR, { borderColor: meta.color }]} />
         <View style={[styles.bracketBL, { borderColor: meta.color }]} />
         <View style={[styles.bracketBR, { borderColor: meta.color }]} />
-      </CardWrapper>
+      </TouchableOpacity>
 
       {/* Sovereign Mentor Dossier Modal */}
       {interactiveModal && (
@@ -177,7 +183,7 @@ export function HardworkingCharacterHeroCard({
       )}
     </>
   );
-}
+});
 
 const styles = StyleSheet.create({
   outerContainer: {

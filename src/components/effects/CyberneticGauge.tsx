@@ -153,6 +153,12 @@ export function CyberneticGauge({
     return percentage > 50 ? 'OUTPUT NORMAL' : 'DEPLETION ALERT';
   };
 
+  const activeSegmentStyle = React.useMemo(() => ({
+    backgroundColor: gaugeColor,
+    borderColor: gaugeColor,
+    shadowColor: gaugeColor,
+  }), [gaugeColor]);
+
   return (
     <View style={[styles.container, style]}>
       {/* Top Header Row: Label & Numeric Values */}
@@ -192,12 +198,8 @@ export function CyberneticGauge({
                 style={[
                   styles.segmentBase,
                   styles.segmentActive,
-                  {
-                    backgroundColor: gaugeColor,
-                    borderColor: gaugeColor,
-                    shadowColor: gaugeColor,
-                    opacity: tipPulseOpacity,
-                  },
+                  activeSegmentStyle,
+                  { opacity: tipPulseOpacity },
                 ]}
               />
             );
@@ -210,11 +212,7 @@ export function CyberneticGauge({
                 styles.segmentBase,
                 isActive ? styles.segmentActive : styles.segmentInactive,
                 isActive
-                  ? {
-                      backgroundColor: gaugeColor,
-                      borderColor: gaugeColor,
-                      shadowColor: gaugeColor,
-                    }
+                  ? activeSegmentStyle
                   : styles.segmentInactiveBorder,
               ]}
             />

@@ -24,17 +24,19 @@ export const AnimatedProgressBar = React.memo(function AnimatedProgressBar({
   const [trackWidth, setTrackWidth] = React.useState<number>(0);
 
   React.useEffect(() => {
-    Animated.timing(animProgress, {
+    const anim = Animated.timing(animProgress, {
       toValue: percentage,
       duration: 650,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
-    }).start();
+    });
+    anim.start();
+    return () => anim.stop();
   }, [percentage, animProgress]);
 
   const handleTrackLayout = (e: LayoutChangeEvent) => {
     const width = e.nativeEvent.layout.width;
-    if (width > 0 && Math.abs(width - trackWidth) > 1) {
+    if (width > 0 && Math.abs(width - trackWidth) > 2) {
       setTrackWidth(width);
     }
   };

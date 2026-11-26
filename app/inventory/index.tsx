@@ -16,13 +16,20 @@ import {
   PulsingGlowBorder,
   SystemRankTier,
 } from '../../src/components/effects/index.ts';
+import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
 import { useSystemState } from '../../src/hooks/useSystemState.ts';
 import { SystemHaptics } from '../../src/services/haptics/index.ts';
 import type { InventoryItemRecord, ItemType } from '../../src/types/domain.ts';
 
 export default function InventoryScreen() {
   const router = useRouter();
-  const { state, toggleEquipItem, useConsumableItem } = useSystemState();
+  const {
+    state,
+    toggleEquipItem,
+    useConsumableItem,
+    deleteInventoryItem,
+    openQuickQuestModal,
+  } = useSystemState();
   const [filterType, setFilterType] = React.useState<ItemType | 'all'>('all');
 
   if (!state) {
@@ -220,6 +227,33 @@ export default function InventoryScreen() {
           ))}
         </ScrollView>
 
+        <TouchableOpacity
+          style={{
+            marginBottom: 12,
+            paddingVertical: 9,
+            borderRadius: SYSTEM_RADII.sm,
+            borderWidth: 1,
+            borderColor: 'rgba(66, 191, 255, 0.45)',
+            backgroundColor: 'rgba(66, 191, 255, 0.1)',
+            alignItems: 'center',
+          }}
+          onPress={() => {
+            SystemHaptics.tap();
+            openQuickQuestModal({
+              title: 'Hunt Dungeon Gear & Supplies',
+              description: 'Execute a high-value objective to unlock new inventory artifacts or coins.',
+              category: 'Personal development',
+              branch: 'DISC',
+              baseXp: 35,
+              sourceLabel: 'Inventory Vault',
+            });
+          }}
+        >
+          <Text style={{ color: '#42BFFF', fontSize: 10.5, fontWeight: '900', letterSpacing: 0.8 }}>
+            ⚔️ + FORGE GEAR HUNT QUEST
+          </Text>
+        </TouchableOpacity>
+
         {/* Items List */}
         <View style={styles.itemsList}>
           {filteredItems.map((it) => {
@@ -246,12 +280,21 @@ export default function InventoryScreen() {
                         <Text style={styles.itemAlias}>[{it.koreanName}]</Text>
                       </View>
                     </View>
-                    <ShimmerBadge
-                      label={`${it.tier}-TIER`}
-                      rank={rank}
-                      size="sm"
-                      variant="holo"
-                    />
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <ShimmerBadge
+                        label={`${it.tier}-TIER`}
+                        rank={rank}
+                        size="sm"
+                        variant="holo"
+                      />
+                      <DeleteActionButton
+                        compact
+                        itemName={it.name}
+                        confirmTitle="Discard Artifact"
+                        confirmMessage={`Permanently discard "${it.name}" from inventory?`}
+                        onConfirm={() => deleteInventoryItem(it.id)}
+                      />
+                    </View>
                   </View>
 
                   <Text style={styles.itemDesc}>{it.description}</Text>

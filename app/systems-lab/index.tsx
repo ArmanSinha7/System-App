@@ -3,6 +3,7 @@ import {
   ScrollView,
   View,
   Text,
+  Image,
   TouchableOpacity,
   StyleSheet,
   Alert,
@@ -11,6 +12,8 @@ import {
 } from 'react-native';
 import { HologramCard } from '../../src/components/HologramCard.tsx';
 import { SpacedRepetitionStudyModal } from '../../src/components/SpacedRepetitionStudyModal.tsx';
+import { MotivationalContextBanner } from '../../src/components/common/MotivationalContextBanner.tsx';
+import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
 import {
   CyberneticGridBackground,
   AnimatedManaParticles,
@@ -25,10 +28,23 @@ import {
   SYSTEM_TYPOGRAPHY,
 } from '../../src/theme/tokens.ts';
 import { useSystemState } from '../../src/hooks/useSystemState.ts';
+import { SystemHaptics } from '../../src/services/haptics/index.ts';
 import type { AttributeCode } from '../../src/types/domain.ts';
 
+const CITADEL_BANNER = require('../../assets/images/banners/citadel_knowledge.jpg');
+
 export default function SystemsLabScreen() {
-  const { state, systemsRepo, refreshState } = useSystemState();
+  const {
+    state,
+    systemsRepo,
+    refreshState,
+    deleteKnowledgeEntry,
+    createHabitRitual,
+    deleteHabitRitual,
+    deleteTimeCapsule,
+    deleteDecisionEntry,
+    openQuickQuestModal,
+  } = useSystemState();
 
   const [ritualDoneToday, setRitualDoneToday] = React.useState(false);
   const [modalVisible, setModalVisible] = React.useState(false);
@@ -37,6 +53,20 @@ export default function SystemsLabScreen() {
   const [newConcept, setNewConcept] = React.useState('');
   const [newProof, setNewProof] = React.useState('');
   const [newBranch, setNewBranch] = React.useState<AttributeCode>('INT');
+
+  // Habit Ritual Creation State
+  const [ritualModalVisible, setRitualModalVisible] = React.useState(false);
+  const [ritualTitle, setRitualTitle] = React.useState('');
+  const [ritualCue, setRitualCue] = React.useState('');
+  const [ritualSteps, setRitualSteps] = React.useState('');
+  const [ritualReward, setRitualReward] = React.useState('');
+
+  // Time Capsule Creation State
+  const [capsuleModalVisible, setCapsuleModalVisible] = React.useState(false);
+  const [capsuleTitle, setCapsuleTitle] = React.useState('');
+  const [capsuleBody, setCapsuleBody] = React.useState('');
+  const [capsuleDaysAhead, setCapsuleDaysAhead] = React.useState('30');
+  const [capsuleTargetLevel, setCapsuleTargetLevel] = React.useState('');
 
   // Decision Journal State
   const [decisionModalVisible, setDecisionModalVisible] = React.useState(false);
@@ -49,7 +79,10 @@ export default function SystemsLabScreen() {
   const knowledgeCards = state?.knowledgeVault ?? [];
   const habitRituals = state?.habitRituals ?? [];
   const timeCapsules = state?.timeCapsules ?? [];
-  const decisions = systemsRepo ? systemsRepo.listDecisions() : [];
+  const decisions = React.useMemo(
+    () => (systemsRepo ? systemsRepo.listDecisions() : []),
+    [systemsRepo, state]
+  );
 
   // Average retention calculation for Vault
   const avgRetention = React.useMemo(() => {
@@ -147,6 +180,62 @@ export default function SystemsLabScreen() {
     }
   };
 
+  const handleCreateRitual = () => {
+    if (!ritualTitle.trim() || !ritualCue.trim()) {
+      Alert.alert('Validation Error', 'Ritual title and cue trigger are required.');
+      return;
+    }
+    try {
+      const steps = ritualSteps
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      createHabitRitual({
+        title: ritualTitle.trim(),
+        cueTrigger: ritualCue.trim(),
+        routineSteps: steps.length > 0 ? steps : ['Execute focused step'],
+        rewardHook: ritualReward.trim() || 'Clean conscience + XP',
+        branchCode: 'DISC',
+        frequency: 'daily',
+      });
+      SystemHaptics.levelUp();
+      setRitualModalVisible(false);
+      setRitualTitle('');
+      setRitualCue('');
+      setRitualSteps('');
+      setRitualReward('');
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Failed to create ritual');
+    }
+  };
+
+  const handleCreateCapsule = () => {
+    if (!capsuleTitle.trim() || !capsuleBody.trim() || !systemsRepo) {
+      Alert.alert('Validation Error', 'Title and message body are required.');
+      return;
+    }
+    try {
+      const days = Math.max(1, parseInt(capsuleDaysAhead, 10) || 30);
+      const unlockDate = new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+      const targetLvl = parseInt(capsuleTargetLevel, 10);
+      systemsRepo.createTimeCapsule({
+        title: capsuleTitle.trim(),
+        letterBody: capsuleBody.trim(),
+        unlockDate,
+        targetLevelPrediction: Number.isFinite(targetLvl) && targetLvl > 0 ? targetLvl : undefined,
+      });
+      refreshState();
+      SystemHaptics.levelUp();
+      setCapsuleModalVisible(false);
+      setCapsuleTitle('');
+      setCapsuleBody('');
+      setCapsuleTargetLevel('');
+      Alert.alert('TIME CAPSULE SEALED', `Encrypted until ${unlockDate}.`);
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Failed to seal capsule');
+    }
+  };
+
   return (
     <CyberneticGridBackground
       lineColor="rgba(119, 140, 255, 0.08)"
@@ -157,11 +246,66 @@ export default function SystemsLabScreen() {
     >
       <AnimatedManaParticles
         particleColor="#778CFF"
-        count={15}
+        count={12}
         speed="slow"
       />
 
       <ScrollView contentContainerStyle={styles.content}>
+        {/* Dark Fantasy Knowledge Citadel Header */}
+        <View
+          style={{
+            height: 128,
+            borderRadius: SYSTEM_RADII.lg,
+            overflow: 'hidden',
+            borderWidth: 1,
+            borderColor: 'rgba(119, 140, 255, 0.4)',
+            marginBottom: 12,
+            backgroundColor: '#0A101D',
+            position: 'relative',
+          }}
+        >
+          <Image
+            source={CITADEL_BANNER}
+            style={{ width: '100%', height: '100%' }}
+            resizeMode="cover"
+          />
+          <View
+            style={{
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              backgroundColor: 'rgba(7, 11, 20, 0.48)',
+              justifyContent: 'flex-end',
+              padding: 12,
+            }}
+          >
+            <Text style={{ color: '#778CFF', fontSize: 9.5, fontWeight: '800', letterSpacing: 1 }}>
+              // SOVEREIGN SYSTEMS LABORATORY
+            </Text>
+            <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '900' }}>
+              COGNITIVE MEMORY, RITUALS &amp; ARCHITECTURE
+            </Text>
+          </View>
+        </View>
+
+        <MotivationalContextBanner
+          context="focus_victory"
+          compact
+          style={{ marginBottom: 12 }}
+          onForgeQuest={(poster) =>
+            openQuickQuestModal({
+              title: poster.title,
+              description: poster.caption,
+              category: 'Personal development',
+              branch: 'INT',
+              baseXp: 35,
+              sourceLabel: 'Systems Lab',
+            })
+          }
+        />
+
         {/* Knowledge Vault Card */}
         <HologramCard
           title="KNOWLEDGE VAULT // SM-2 SPACED REPETITION"
@@ -188,30 +332,60 @@ export default function SystemsLabScreen() {
               </Text>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.addCardBtn}
-              onPress={() => setModalVisible(true)}
-            >
-              <Text style={styles.addCardBtnText}>+ ADD KNOWLEDGE CARD</Text>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity
+                style={[styles.addCardBtn, { flex: 1.3 }]}
+                onPress={() => setModalVisible(true)}
+              >
+                <Text style={styles.addCardBtnText}>+ ADD KNOWLEDGE CARD</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.addCardBtn, { flex: 1, borderColor: '#34D399' }]}
+                onPress={() => {
+                  SystemHaptics.tap();
+                  openQuickQuestModal({
+                    title: 'Systems Lab Recall Sprint',
+                    description: 'Complete 5 SM-2 Knowledge Vault flashcard recalls.',
+                    category: 'Technology',
+                    branch: 'INT',
+                    baseXp: 35,
+                    sourceLabel: 'Systems Lab',
+                  });
+                }}
+              >
+                <Text style={[styles.addCardBtnText, { color: '#34D399' }]}>+ ADD QUEST</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           {knowledgeCards.map((card) => (
-            <PulsingGlowBorder
+            <View
               key={card.id}
-              color="#778CFF"
-              statusTag="[SM-2 MEMORY ENGINE]"
-              pulseSpeed={2800}
-              style={styles.pulsingCardWrapper}
-              contentStyle={styles.cardGlowContent}
+              style={{
+                backgroundColor: '#0A101E',
+                borderWidth: 1,
+                borderColor: 'rgba(119, 140, 255, 0.35)',
+                borderRadius: SYSTEM_RADII.md,
+                padding: SYSTEM_SPACING.md,
+                marginVertical: 6,
+              }}
             >
               <View style={styles.vaultHeader}>
                 <Text style={styles.vaultTitle}>{card.title}</Text>
-                <ShimmerBadge
-                  text={`EF ${card.easeFactor.toFixed(2)}`}
-                  color="#778CFF"
-                  size="sm"
-                />
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <ShimmerBadge
+                    text={`EF ${card.easeFactor.toFixed(2)}`}
+                    color="#778CFF"
+                    size="sm"
+                  />
+                  <DeleteActionButton
+                    compact
+                    itemName={card.title}
+                    confirmTitle="Delete Knowledge Card"
+                    confirmMessage={`Delete "${card.title}" from Knowledge Vault?`}
+                    onConfirm={() => deleteKnowledgeEntry(card.id)}
+                  />
+                </View>
               </View>
 
               <View style={styles.vaultMetaRow}>
@@ -261,7 +435,7 @@ export default function SystemsLabScreen() {
                   </Text>
                 </TouchableOpacity>
               </View>
-            </PulsingGlowBorder>
+            </View>
           ))}
         </HologramCard>
 
@@ -282,22 +456,46 @@ export default function SystemsLabScreen() {
             sublabel={`ACTIVE PROTOCOLS: ${habitRituals.length} // NON-ZERO ACCELERATION`}
           />
 
+          <TouchableOpacity
+            style={[styles.addCardBtn, { marginVertical: 8, borderColor: '#F5C66A' }]}
+            onPress={() => {
+              SystemHaptics.tap();
+              setRitualModalVisible(true);
+            }}
+          >
+            <Text style={[styles.addCardBtnText, { color: '#F5C66A' }]}>
+              + CREATE BAYESIAN HABIT RITUAL
+            </Text>
+          </TouchableOpacity>
+
           {habitRituals.map((ritual) => (
-            <PulsingGlowBorder
+            <View
               key={ritual.id}
-              color={SYSTEM_COLORS.accentSecondary}
-              statusTag="[BAYESIAN RITUAL]"
-              pulseSpeed={3200}
-              style={styles.pulsingCardWrapper}
-              contentStyle={styles.cardGlowContent}
+              style={{
+                backgroundColor: '#0A101E',
+                borderWidth: 1,
+                borderColor: 'rgba(245, 198, 106, 0.35)',
+                borderRadius: SYSTEM_RADII.md,
+                padding: SYSTEM_SPACING.md,
+                marginVertical: 6,
+              }}
             >
               <View style={styles.ritualHeaderRow}>
                 <Text style={styles.ritualTitle}>{ritual.title}</Text>
-                <ShimmerBadge
-                  text={`CHAIN: ${ritual.currentChain}D`}
-                  color={SYSTEM_COLORS.accentSecondary}
-                  size="sm"
-                />
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <ShimmerBadge
+                    text={`CHAIN: ${ritual.currentChain}D`}
+                    color={SYSTEM_COLORS.accentSecondary}
+                    size="sm"
+                  />
+                  <DeleteActionButton
+                    compact
+                    itemName={ritual.title}
+                    confirmTitle="Delete Ritual"
+                    confirmMessage={`Delete Bayesian habit ritual "${ritual.title}"?`}
+                    onConfirm={() => deleteHabitRitual(ritual.id)}
+                  />
+                </View>
               </View>
 
               {/* Ritual Momentum Gauge */}
@@ -336,7 +534,7 @@ export default function SystemsLabScreen() {
                     : '⚡ LOG RITUAL EXECUTION (+MOMENTUM)'}
                 </Text>
               </TouchableOpacity>
-            </PulsingGlowBorder>
+            </View>
           ))}
         </HologramCard>
 
@@ -347,24 +545,48 @@ export default function SystemsLabScreen() {
           accentColor={SYSTEM_COLORS.achievementGold}
           badgeText="TIME CAPSULES"
         >
+          <TouchableOpacity
+            style={[styles.addCardBtn, { marginBottom: 8, borderColor: '#F5C66A' }]}
+            onPress={() => {
+              SystemHaptics.tap();
+              setCapsuleModalVisible(true);
+            }}
+          >
+            <Text style={[styles.addCardBtnText, { color: '#F5C66A' }]}>
+              + SEAL FUTURE SELF TIME CAPSULE
+            </Text>
+          </TouchableOpacity>
+
           {timeCapsules.map((capsule) => (
-            <PulsingGlowBorder
+            <View
               key={capsule.id}
-              color="#F5C66A"
-              statusTag="[TIME CAPSULE: CRYPTO-LOCKED]"
-              pulseSpeed={3500}
-              style={styles.pulsingCardWrapper}
-              contentStyle={styles.cardGlowContent}
+              style={{
+                backgroundColor: '#0A101E',
+                borderWidth: 1,
+                borderColor: 'rgba(245, 198, 106, 0.35)',
+                borderRadius: SYSTEM_RADII.md,
+                padding: SYSTEM_SPACING.md,
+                marginVertical: 6,
+              }}
             >
               <View style={styles.capsuleHeader}>
                 <Text style={styles.capsuleTitle}>
                   {capsule.isOpened ? '[OPENED]' : '[SEALED]'} {capsule.title}
                 </Text>
-                <ShimmerBadge
-                  text={capsule.isOpened ? 'UNLOCKED' : 'CRYPTO-LOCKED'}
-                  color="#F5C66A"
-                  size="sm"
-                />
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <ShimmerBadge
+                    text={capsule.isOpened ? 'UNLOCKED' : 'CRYPTO-LOCKED'}
+                    color="#F5C66A"
+                    size="sm"
+                  />
+                  <DeleteActionButton
+                    compact
+                    itemName={capsule.title}
+                    confirmTitle="Delete Time Capsule"
+                    confirmMessage={`Unseal and erase Time Capsule "${capsule.title}"?`}
+                    onConfirm={() => deleteTimeCapsule(capsule.id)}
+                  />
+                </View>
               </View>
 
               <View style={styles.capsuleLockRow}>
@@ -391,7 +613,7 @@ export default function SystemsLabScreen() {
                     : '🔒 ENCRYPTED SHA-256 VAULT // CONTENT CIPHER-LOCKED UNTIL TARGET DATE'}
                 </Text>
               </View>
-            </PulsingGlowBorder>
+            </View>
           ))}
         </HologramCard>
 
@@ -412,21 +634,33 @@ export default function SystemsLabScreen() {
           </TouchableOpacity>
 
           {decisions.map((dec: any) => (
-            <PulsingGlowBorder
+            <View
               key={dec.id}
-              color="#778CFF"
-              statusTag="[ADR // ARCHITECTURAL RECORD]"
-              pulseSpeed={4000}
-              style={styles.pulsingCardWrapper}
-              contentStyle={styles.cardGlowContent}
+              style={{
+                backgroundColor: '#0A101E',
+                borderWidth: 1,
+                borderColor: 'rgba(119, 140, 255, 0.35)',
+                borderRadius: SYSTEM_RADII.md,
+                padding: SYSTEM_SPACING.md,
+                marginVertical: 6,
+              }}
             >
               <View style={styles.decisionHeader}>
                 <Text style={styles.decisionTitle}>{dec.title}</Text>
-                <ShimmerBadge
-                  text={dec.created_at?.slice(0, 10) ?? 'ADR-LOG'}
-                  color="#778CFF"
-                  size="sm"
-                />
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <ShimmerBadge
+                    text={dec.created_at?.slice(0, 10) ?? 'ADR-LOG'}
+                    color="#778CFF"
+                    size="sm"
+                  />
+                  <DeleteActionButton
+                    compact
+                    itemName={dec.title}
+                    confirmTitle="Delete Decision Record"
+                    confirmMessage={`Remove ADR "${dec.title}"?`}
+                    onConfirm={() => deleteDecisionEntry(dec.id)}
+                  />
+                </View>
               </View>
 
               <View style={styles.adrSection}>
@@ -460,12 +694,13 @@ export default function SystemsLabScreen() {
                   </Text>
                 </View>
               ) : null}
-            </PulsingGlowBorder>
+            </View>
           ))}
         </HologramCard>
+      </ScrollView>
 
-        {/* Add Knowledge Modal */}
-        <Modal
+      {/* Add Knowledge Modal */}
+      <Modal
           visible={modalVisible}
           transparent
           animationType="slide"
@@ -617,7 +852,146 @@ export default function SystemsLabScreen() {
           onGradeCard={handleGradeCard}
           onClose={() => setStudyModalVisible(false)}
         />
-      </ScrollView>
+
+        {/* Add Habit Ritual Modal */}
+        <Modal
+          visible={ritualModalVisible}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setRitualModalVisible(false)}
+        >
+          <View style={styles.modalBackdrop}>
+            <ScrollView contentContainerStyle={styles.modalScroll}>
+              <View style={styles.modalCardGlow}>
+                <Text style={styles.modalTitle}>[ CREATE BAYESIAN HABIT RITUAL ]</Text>
+
+                <Text style={styles.modalLabel}>Ritual Title</Text>
+                <TextInput
+                  style={styles.modalInput}
+                  value={ritualTitle}
+                  onChangeText={setRitualTitle}
+                  placeholder="e.g. Deep Work Ignition Protocol"
+                  placeholderTextColor={SYSTEM_COLORS.textMuted}
+                />
+
+                <Text style={styles.modalLabel}>Cue Trigger</Text>
+                <TextInput
+                  style={styles.modalInput}
+                  value={ritualCue}
+                  onChangeText={setRitualCue}
+                  placeholder="e.g. Morning coffee at desk"
+                  placeholderTextColor={SYSTEM_COLORS.textMuted}
+                />
+
+                <Text style={styles.modalLabel}>Routine Steps (comma-separated)</Text>
+                <TextInput
+                  style={styles.modalInput}
+                  value={ritualSteps}
+                  onChangeText={setRitualSteps}
+                  placeholder="Phone away, 45m focus block, Log output"
+                  placeholderTextColor={SYSTEM_COLORS.textMuted}
+                />
+
+                <Text style={styles.modalLabel}>Reward Hook</Text>
+                <TextInput
+                  style={styles.modalInput}
+                  value={ritualReward}
+                  onChangeText={setRitualReward}
+                  placeholder="10m break + guilt-free espresso"
+                  placeholderTextColor={SYSTEM_COLORS.textMuted}
+                />
+
+                <View style={styles.modalBtnRow}>
+                  <TouchableOpacity
+                    style={styles.modalCancelBtn}
+                    onPress={() => setRitualModalVisible(false)}
+                  >
+                    <Text style={styles.modalCancelText}>CANCEL</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.modalSaveBtn}
+                    onPress={handleCreateRitual}
+                  >
+                    <Text style={styles.modalSaveText}>DEPLOY RITUAL</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </ScrollView>
+          </View>
+        </Modal>
+
+        {/* Seal Time Capsule Modal */}
+        <Modal
+          visible={capsuleModalVisible}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setCapsuleModalVisible(false)}
+        >
+          <View style={styles.modalBackdrop}>
+            <ScrollView contentContainerStyle={styles.modalScroll}>
+              <View style={styles.modalCardGlow}>
+                <Text style={styles.modalTitle}>[ SEAL TIME CAPSULE ]</Text>
+
+                <Text style={styles.modalLabel}>Capsule Title</Text>
+                <TextInput
+                  style={styles.modalInput}
+                  value={capsuleTitle}
+                  onChangeText={setCapsuleTitle}
+                  placeholder="Letter to Future Me"
+                  placeholderTextColor={SYSTEM_COLORS.textMuted}
+                />
+
+                <Text style={styles.modalLabel}>Message Body (Locked Until Date)</Text>
+                <TextInput
+                  style={[styles.modalInput, { minHeight: 80, textAlignVertical: 'top' }]}
+                  value={capsuleBody}
+                  onChangeText={setCapsuleBody}
+                  multiline
+                  placeholder="Where you stood today and what you refused to quit..."
+                  placeholderTextColor={SYSTEM_COLORS.textMuted}
+                />
+
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.modalLabel}>Days Until Unlock</Text>
+                    <TextInput
+                      style={styles.modalInput}
+                      value={capsuleDaysAhead}
+                      onChangeText={setCapsuleDaysAhead}
+                      keyboardType="numeric"
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.modalLabel}>Target Level (opt)</Text>
+                    <TextInput
+                      style={styles.modalInput}
+                      value={capsuleTargetLevel}
+                      onChangeText={setCapsuleTargetLevel}
+                      keyboardType="numeric"
+                      placeholder="e.g. 25"
+                      placeholderTextColor={SYSTEM_COLORS.textMuted}
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.modalBtnRow}>
+                  <TouchableOpacity
+                    style={styles.modalCancelBtn}
+                    onPress={() => setCapsuleModalVisible(false)}
+                  >
+                    <Text style={styles.modalCancelText}>CANCEL</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.modalSaveBtn}
+                    onPress={handleCreateCapsule}
+                  >
+                    <Text style={styles.modalSaveText}>SEAL CAPSULE</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </ScrollView>
+          </View>
+        </Modal>
     </CyberneticGridBackground>
   );
 }

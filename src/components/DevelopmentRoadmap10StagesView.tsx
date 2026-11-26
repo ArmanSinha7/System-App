@@ -5,10 +5,12 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
+  FlatList,
   TextInput,
   Modal,
   Alert,
 } from 'react-native';
+import { ModeTransitionView } from './common/ModeTransitionView.tsx';
 import { HologramCard } from './HologramCard.tsx';
 import { XpProgressBar } from './XpProgressBar.tsx';
 import {
@@ -24,6 +26,12 @@ import {
   ShimmerBadge,
   AnimatedManaParticles,
 } from './effects/index.ts';
+import {
+  RoadmapCategoryAccordion,
+  RoadmapProjectCard,
+  RoadmapRoleCard,
+  RoadmapTopicDetailModal,
+} from './roadmap/index.ts';
 import { SystemHaptics } from '../services/haptics/index.ts';
 import type {
   RoadmapStageRecord,
@@ -33,7 +41,14 @@ import type {
   PortfolioProjectRecord,
 } from '../types/roadmap10Stages.ts';
 
-export function DevelopmentRoadmap10StagesView() {
+export interface DevelopmentRoadmap10StagesViewProps {
+  nested?: boolean;
+}
+
+export const DevelopmentRoadmap10StagesView = React.memo(function DevelopmentRoadmap10StagesView({ nested = false }: DevelopmentRoadmap10StagesViewProps = {}) {
+  const ScrollContainer = nested ? View : ScrollView;
+  const scrollProps = nested ? {} : { showsVerticalScrollIndicator: false };
+
   const {
     state,
     devRoadmapRepo,
@@ -41,6 +56,11 @@ export function DevelopmentRoadmap10StagesView() {
     updateRoadmapTopicNotes,
     togglePortfolioProject,
     toggleTargetRole,
+    createCustomRoadmapTopic,
+    deleteRoadmapTopic,
+    createCustomPortfolioProject,
+    deletePortfolioProject,
+    openQuickQuestModal,
   } = useSystemState();
 
   const [activeTab, setActiveTab] = React.useState<'STAGES' | 'PROJECTS' | 'ROLES' | 'ANALYTICS'>('STAGES');
@@ -57,61 +77,84 @@ export function DevelopmentRoadmap10StagesView() {
   const [notesInput, setNotesInput] = React.useState<string>('');
   const [evidenceInput, setEvidenceInput] = React.useState<string>('');
 
-  // Project detail modal state
-  const [selectedProject, setSelectedProject] = React.useState<PortfolioProjectRecord | null>(null);
+  // Project filter state
   const [projectFilterTier, setProjectFilterTier] = React.useState<'ALL' | 'Micro' | 'Core' | 'Production' | 'Elite'>('ALL');
 
-  if (!state) return null;
+  // Add Custom Topic / Project Modal State
+  const [topicModalOpen, setTopicModalOpen] = React.useState(false);
+  const [newTopicTitle, setNewTopicTitle] = React.useState('');
+  const [newTopicDesc, setNewTopicDesc] = React.useState('');
+  const [newTopicXp, setNewTopicXp] = React.useState('25');
+  const [newTopicCategoryId, setNewTopicCategoryId] = React.useState<string>('');
 
-  const { roadmap10Stages, portfolioProjects, careerRoles, roadmap10Analytics } = state;
+  const [projectModalOpen, setProjectModalOpen] = React.useState(false);
+  const [newProjTitle, setNewProjTitle] = React.useState('');
+  const [newProjDesc, setNewProjDesc] = React.useState('');
+  const [newProjTier, setNewProjTier] = React.useState<'Micro' | 'Core' | 'Production' | 'Elite'>('Core');
+  const [newProjXp, setNewProjXp] = React.useState('80');
 
-  const currentStage = devRoadmapRepo
-    ? devRoadmapRepo.getStageDetails(selectedStageNumber)
-    : (roadmap10Stages.find((s) => s.stageNumber === selectedStageNumber) || roadmap10Stages[0]);
+  const roadmap10Stages = state?.roadmap10Stages ?? [];
+  const portfolioProjects = state?.portfolioProjects ?? [];
+  const careerRoles = state?.careerRoles ?? [];
+  const roadmap10Analytics = state?.roadmap10Analytics ?? null;
 
-  const toggleCategoryExpand = (catId: string) => {
+  const currentStage = React.useMemo(() => {
+    if (!state) return null;
+    return devRoadmapRepo
+      ? devRoadmapRepo.getStageDetails(selectedStageNumber)
+      : (roadmap10Stages.find((s) => s.stageNumber === selectedStageNumber) || roadmap10Stages[0] || null);
+  }, [state, devRoadmapRepo, selectedStageNumber, roadmap10Stages]);
+
+  const toggleCategoryExpand = React.useCallback((catId: string) => {
     SystemHaptics.tap();
     setExpandedCategories((prev) => ({
       ...prev,
       [catId]: !prev[catId],
     }));
-  };
+  }, []);
 
-  const handleOpenTopic = (topic: RoadmapTopicRecord) => {
+  const handleOpenTopic = React.useCallback((topic: RoadmapTopicRecord) => {
     SystemHaptics.tap();
     setSelectedTopic(topic);
     setNotesInput(topic.personalNotes || '');
     setEvidenceInput(topic.evidenceUrl || '');
-  };
+  }, []);
 
-  const handleToggleTopic = (topicId: string) => {
+  const handleToggleTopic = React.useCallback((topicId: string) => {
     try {
       const res = toggleRoadmapTopicCompletion(topicId, notesInput, evidenceInput);
       setSelectedTopic(res.topic);
     } catch (err: any) {
       Alert.alert('SYSTEM NOTICE', err.message);
     }
-  };
+  }, [toggleRoadmapTopicCompletion, notesInput, evidenceInput]);
 
-  const handleSaveNotes = () => {
-    if (!selectedTopic) return;
+  const handleSaveNotesFromModal = React.useCallback((topicId: string, notes: string, evidenceUrl: string) => {
     try {
-      updateRoadmapTopicNotes(selectedTopic.id, notesInput, evidenceInput);
+      updateRoadmapTopicNotes(topicId, notes, evidenceUrl);
       SystemHaptics.tap();
       Alert.alert('DIRECTIVE COMMITTED', 'Topic documentation and evidence URL committed to encrypted SQLite storage.');
     } catch (err: any) {
       Alert.alert('SYSTEM NOTICE', err.message);
     }
-  };
+  }, [updateRoadmapTopicNotes]);
 
-  const filteredProjects = portfolioProjects.filter((p) => {
-    if (projectFilterTier !== 'ALL' && p.tier !== projectFilterTier) return false;
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      return p.title.toLowerCase().includes(q) || p.description.toLowerCase().includes(q) || p.suggestedStack.some((s) => s.toLowerCase().includes(q));
-    }
-    return true;
-  });
+  const filteredProjects = React.useMemo(() => {
+    return portfolioProjects.filter((p) => {
+      if (projectFilterTier !== 'ALL' && p.tier !== projectFilterTier) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        return (
+          p.title.toLowerCase().includes(q) ||
+          p.description.toLowerCase().includes(q) ||
+          p.suggestedStack.some((s) => s.toLowerCase().includes(q))
+        );
+      }
+      return true;
+    });
+  }, [portfolioProjects, projectFilterTier, searchQuery]);
+
+  if (!state) return null;
 
   return (
     <View style={styles.container}>
@@ -174,7 +217,7 @@ export function DevelopmentRoadmap10StagesView() {
           style={[styles.modeTab, activeTab === 'STAGES' && styles.modeTabActive]}
           onPress={() => {
             SystemHaptics.tap();
-            setActiveTab('STAGES');
+            React.startTransition(() => setActiveTab('STAGES'));
           }}
         >
           <Text style={[styles.modeTabText, activeTab === 'STAGES' && styles.modeTabTextActive]}>
@@ -186,11 +229,11 @@ export function DevelopmentRoadmap10StagesView() {
           style={[styles.modeTab, activeTab === 'PROJECTS' && styles.modeTabActive]}
           onPress={() => {
             SystemHaptics.tap();
-            setActiveTab('PROJECTS');
+            React.startTransition(() => setActiveTab('PROJECTS'));
           }}
         >
           <Text style={[styles.modeTabText, activeTab === 'PROJECTS' && styles.modeTabTextActive]}>
-            PROJECTS (55)
+            PROJECTS ({portfolioProjects.length})
           </Text>
         </TouchableOpacity>
 
@@ -198,11 +241,11 @@ export function DevelopmentRoadmap10StagesView() {
           style={[styles.modeTab, activeTab === 'ROLES' && styles.modeTabActive]}
           onPress={() => {
             SystemHaptics.tap();
-            setActiveTab('ROLES');
+            React.startTransition(() => setActiveTab('ROLES'));
           }}
         >
           <Text style={[styles.modeTabText, activeTab === 'ROLES' && styles.modeTabTextActive]}>
-            ROLES (8)
+            ROLES ({careerRoles.length})
           </Text>
         </TouchableOpacity>
 
@@ -210,7 +253,7 @@ export function DevelopmentRoadmap10StagesView() {
           style={[styles.modeTab, activeTab === 'ANALYTICS' && styles.modeTabActive]}
           onPress={() => {
             SystemHaptics.tap();
-            setActiveTab('ANALYTICS');
+            React.startTransition(() => setActiveTab('ANALYTICS'));
           }}
         >
           <Text style={[styles.modeTabText, activeTab === 'ANALYTICS' && styles.modeTabTextActive]}>
@@ -219,9 +262,10 @@ export function DevelopmentRoadmap10StagesView() {
         </TouchableOpacity>
       </View>
 
+      <ModeTransitionView modeKey={`${activeTab}-${selectedStageNumber}`} style={{ flex: nested ? undefined : 1 }}>
       {/* VIEW MODE 1: 10 EXPLICIT STAGES */}
       {activeTab === 'STAGES' && (
-        <ScrollView style={styles.scrollArea} showsVerticalScrollIndicator={false}>
+        <ScrollContainer style={styles.scrollArea} {...scrollProps}>
           {/* Horizontal Stage Selector Rail */}
           <ScrollView
             horizontal
@@ -240,7 +284,7 @@ export function DevelopmentRoadmap10StagesView() {
                   activeOpacity={0.8}
                   onPress={() => {
                     SystemHaptics.tap();
-                    setSelectedStageNumber(stage.stageNumber);
+                    React.startTransition(() => setSelectedStageNumber(stage.stageNumber));
                   }}
                 >
                   <View style={styles.stageRailTopRow}>
@@ -320,113 +364,50 @@ export function DevelopmentRoadmap10StagesView() {
                 </TouchableOpacity>
               )}
             </View>
+            {currentStage && currentStage.categories && currentStage.categories.length > 0 && (
+              <TouchableOpacity
+                onPress={() => {
+                  SystemHaptics.tap();
+                  setNewTopicCategoryId(currentStage.categories![0].id);
+                  setTopicModalOpen(true);
+                }}
+                style={{
+                  marginTop: 8,
+                  paddingVertical: 9,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: 'rgba(56, 189, 248, 0.5)',
+                  backgroundColor: 'rgba(56, 189, 248, 0.14)',
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ color: '#38BDF8', fontSize: 11, fontWeight: '800', letterSpacing: 0.7 }}>
+                  + ADD CUSTOM TOPIC TO STAGE {currentStage.stageNumber}
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>
 
           {/* Categories and Topics Accordions */}
-          {currentStage?.categories?.map((cat) => {
-            const isExpanded = expandedCategories[cat.id] ?? false;
-            const categoryTopics = (cat.topics || []).filter((t) => {
-              if (filterStatus === 'COMPLETED' && !t.isCompleted) return false;
-              if (filterStatus === 'IN_PROGRESS' && (t.isCompleted || t.status === 'not_started')) return false;
-              if (filterStatus === 'NOT_STARTED' && (t.isCompleted || t.status !== 'not_started')) return false;
-              if (searchQuery.trim()) {
-                const q = searchQuery.toLowerCase();
-                return (
-                  t.title.toLowerCase().includes(q) ||
-                  t.description.toLowerCase().includes(q) ||
-                  t.concepts.some((c) => c.toLowerCase().includes(q)) ||
-                  t.librariesAndTools.some((l) => l.toLowerCase().includes(q))
-                );
-              }
-              return true;
-            });
-
-            return (
-              <View key={cat.id} style={styles.categoryCard}>
-                <TouchableOpacity
-                  style={styles.categoryHeader}
-                  activeOpacity={0.8}
-                  onPress={() => toggleCategoryExpand(cat.id)}
-                >
-                  <View style={styles.categoryHeaderLeft}>
-                    <Text style={styles.categoryIcon}>{cat.icon}</Text>
-                    <View style={styles.categoryTitleGroup}>
-                      <Text style={styles.categoryBadge}>CAT {cat.categoryNumber}</Text>
-                      <Text style={styles.categoryName}>{cat.name}</Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.categoryHeaderRight}>
-                    <View style={styles.catStatsGroup}>
-                      <Text style={styles.catPercentage}>{cat.percentage}%</Text>
-                      <Text style={styles.catTopicsCount}>
-                        {cat.completedTopicsCount}/{cat.topicsCount}
-                      </Text>
-                    </View>
-                    <Text style={styles.expandChevron}>{isExpanded ? '▲' : '▼'}</Text>
-                  </View>
-                </TouchableOpacity>
-
-                {isExpanded && (
-                  <View style={styles.categoryBody}>
-                    <Text style={styles.categoryDesc}>{cat.description}</Text>
-
-                    {/* Topic Cards List */}
-                    {categoryTopics.map((topic) => {
-                      return (
-                        <TouchableOpacity
-                          key={topic.id}
-                          style={[
-                            styles.topicRow,
-                            topic.isCompleted && styles.topicRowCompleted,
-                          ]}
-                          activeOpacity={0.75}
-                          onPress={() => handleOpenTopic(topic)}
-                        >
-                          <TouchableOpacity
-                            style={[
-                              styles.checkboxOrb,
-                              topic.isCompleted && styles.checkboxOrbChecked,
-                            ]}
-                            onPress={() => handleToggleTopic(topic.id)}
-                          >
-                            <Text style={styles.checkOrbGlyph}>{topic.isCompleted ? '✓' : ''}</Text>
-                          </TouchableOpacity>
-
-                          <View style={styles.topicMiddle}>
-                            <View style={styles.topicMetaRow}>
-                              <Text style={styles.topicIndex}>#{topic.topicNumber}</Text>
-                              <View style={[styles.importanceBadge, getImportanceStyle(topic.importance)]}>
-                                <Text style={styles.importanceText}>{topic.importance.toUpperCase()}</Text>
-                              </View>
-                              <Text style={styles.topicMinutes}>{topic.estimatedMinutes}m</Text>
-                            </View>
-                            <Text style={[styles.topicTitle, topic.isCompleted && styles.topicTitleCompleted]}>
-                              {topic.title}
-                            </Text>
-                            <Text numberOfLines={1} style={styles.topicShortDesc}>
-                              {topic.description}
-                            </Text>
-                          </View>
-
-                          <View style={styles.topicRight}>
-                            <Text style={styles.topicXpBadge}>+{topic.xpReward} XP</Text>
-                          </View>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                )}
-              </View>
-            );
-          })}
+          {currentStage?.categories?.map((cat) => (
+            <RoadmapCategoryAccordion
+              key={cat.id}
+              category={cat}
+              isExpanded={expandedCategories[cat.id] ?? false}
+              filterStatus={filterStatus}
+              searchQuery={searchQuery}
+              onToggleExpand={toggleCategoryExpand}
+              onToggleTopic={handleToggleTopic}
+              onOpenTopic={handleOpenTopic}
+            />
+          ))}
           <View style={{ height: 60 }} />
-        </ScrollView>
+        </ScrollContainer>
       )}
 
-      {/* VIEW MODE 2: 55 PORTFOLIO PROJECTS */}
+      {/* VIEW MODE 2: PORTFOLIO PROJECTS */}
       {activeTab === 'PROJECTS' && (
-        <ScrollView style={styles.scrollArea} showsVerticalScrollIndicator={false}>
+        <ScrollContainer style={styles.scrollArea} {...scrollProps}>
           {/* Tier Switcher Chips */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tierScroll}>
             {(['ALL', 'Micro', 'Core', 'Production', 'Elite'] as const).map((tier) => (
@@ -435,7 +416,7 @@ export function DevelopmentRoadmap10StagesView() {
                 style={[styles.tierChip, projectFilterTier === tier && styles.tierChipActive]}
                 onPress={() => {
                   SystemHaptics.tap();
-                  setProjectFilterTier(tier);
+                  React.startTransition(() => setProjectFilterTier(tier));
                 }}
               >
                 <Text style={[styles.tierChipText, projectFilterTier === tier && styles.tierChipTextActive]}>
@@ -445,64 +426,60 @@ export function DevelopmentRoadmap10StagesView() {
             ))}
           </ScrollView>
 
-          {/* Project Cards Grid */}
-          {filteredProjects.map((proj) => {
-            return (
-              <HologramCard key={proj.id} style={styles.projectCard}>
-                <View style={styles.projectTopRow}>
-                  <View style={styles.projectBadgeRow}>
-                    <View style={[styles.tierBadge, getTierStyle(proj.tier)]}>
-                      <Text style={styles.tierBadgeText}>{proj.tier.toUpperCase()}</Text>
-                    </View>
-                    <View style={styles.difficultyBadge}>
-                      <Text style={styles.diffBadgeText}>{proj.difficulty.toUpperCase()}</Text>
-                    </View>
-                    <Text style={styles.projectHours}>{proj.estimatedHours}h</Text>
-                  </View>
+          <TouchableOpacity
+            onPress={() => {
+              SystemHaptics.tap();
+              setProjectModalOpen(true);
+            }}
+            style={{
+              marginHorizontal: 16,
+              marginBottom: 10,
+              paddingVertical: 10,
+              borderRadius: 8,
+              borderWidth: 1,
+              borderColor: 'rgba(168, 85, 247, 0.5)',
+              backgroundColor: 'rgba(168, 85, 247, 0.15)',
+              alignItems: 'center',
+            }}
+          >
+            <Text style={{ color: '#C084FC', fontSize: 11, fontWeight: '900', letterSpacing: 0.7 }}>
+              + ADD CUSTOM PORTFOLIO PROJECT
+            </Text>
+          </TouchableOpacity>
 
-                  <TouchableOpacity
-                    style={[styles.projectCheckOrb, proj.isCompleted && styles.projectCheckOrbDone]}
-                    onPress={() => {
-                      togglePortfolioProject(proj.id);
-                    }}
-                  >
-                    <Text style={styles.checkOrbGlyph}>{proj.isCompleted ? '✓' : ''}</Text>
-                  </TouchableOpacity>
-                </View>
-
-                <Text style={styles.projTitle}>{proj.title}</Text>
-                <Text style={styles.projDesc}>{proj.description}</Text>
-
-                <View style={styles.projOutcomeBlock}>
-                  <Text style={styles.outcomeTitle}>DELIVERABLE / OUTCOME:</Text>
-                  <Text style={styles.outcomeText}>{proj.expectedOutcome}</Text>
-                </View>
-
-                {/* Suggested Stack Chips */}
-                <View style={styles.stackChipRow}>
-                  {proj.suggestedStack.map((tech, idx) => (
-                    <View key={idx} style={styles.techChip}>
-                      <Text style={styles.techChipText}>{tech}</Text>
-                    </View>
-                  ))}
-                </View>
-
-                <View style={styles.projectFooterRow}>
-                  <Text style={styles.projXpReward}>+{proj.xpReward} XP</Text>
-                  <Text style={[styles.projStatusText, proj.isCompleted && { color: '#22C55E' }]}>
-                    {proj.isCompleted ? '[ COMPLETED ]' : '[ IN PROGRESS ]'}
-                  </Text>
-                </View>
-              </HologramCard>
-            );
-          })}
+          <FlatList
+            data={filteredProjects}
+            keyExtractor={(proj) => proj.id}
+            scrollEnabled={false}
+            initialNumToRender={6}
+            maxToRenderPerBatch={6}
+            windowSize={5}
+            renderItem={({ item: proj }) => (
+              <RoadmapProjectCard
+                project={proj}
+                onToggle={togglePortfolioProject}
+                onDelete={deletePortfolioProject}
+                onCreateQuest={(p) =>
+                  openQuickQuestModal({
+                    title: p.title,
+                    description: p.description,
+                    category: 'Technology',
+                    branch: 'INT',
+                    difficulty: p.tier === 'Elite' ? 'Boss' : 'Hard',
+                    baseXp: p.xpReward,
+                    sourceLabel: 'Portfolio Project',
+                  })
+                }
+              />
+            )}
+          />
           <View style={{ height: 60 }} />
-        </ScrollView>
+        </ScrollContainer>
       )}
 
       {/* VIEW MODE 3: 8 CAREER ROLE TRACKS */}
       {activeTab === 'ROLES' && (
-        <ScrollView style={styles.scrollArea} showsVerticalScrollIndicator={false}>
+        <ScrollContainer style={styles.scrollArea} {...scrollProps}>
           <Text style={styles.roleSubHeader}>
             Informational Career Readiness. Select multiple target roles to track requirements simultaneously.
           </Text>
@@ -571,12 +548,12 @@ export function DevelopmentRoadmap10StagesView() {
             );
           })}
           <View style={{ height: 60 }} />
-        </ScrollView>
+        </ScrollContainer>
       )}
 
       {/* VIEW MODE 4: ROADMAP ANALYTICS */}
       {activeTab === 'ANALYTICS' && (
-        <ScrollView style={styles.scrollArea} showsVerticalScrollIndicator={false}>
+        <ScrollContainer style={styles.scrollArea} {...scrollProps}>
           {/* 10-Stage Progression Breakdown */}
           <HologramCard style={styles.analyticsCard}>
             <Text style={styles.analyticsCardTitle}>10-STAGE PROGRESSION CORRIDOR</Text>
@@ -631,149 +608,216 @@ export function DevelopmentRoadmap10StagesView() {
             )}
           </HologramCard>
           <View style={{ height: 60 }} />
-        </ScrollView>
+        </ScrollContainer>
       )}
+      </ModeTransitionView>
 
       {/* TOPIC DETAIL & STUDY DRAWER MODAL */}
-      <Modal
-        visible={!!selectedTopic}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => setSelectedTopic(null)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            {selectedTopic && (
-              <ScrollView showsVerticalScrollIndicator={false}>
-                {/* Modal Header */}
-                <View style={styles.modalHeader}>
-                  <View style={styles.modalMetaRow}>
-                    <Text style={styles.modalCategoryBadge}>{selectedTopic.categoryName || selectedTopic.categoryId}</Text>
-                    <View style={[styles.importanceBadge, getImportanceStyle(selectedTopic.importance)]}>
-                      <Text style={styles.importanceText}>{selectedTopic.importance.toUpperCase()}</Text>
-                    </View>
-                  </View>
-                  <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setSelectedTopic(null)}>
-                    <Text style={styles.modalCloseText}>✕</Text>
-                  </TouchableOpacity>
+      <RoadmapTopicDetailModal
+        topic={selectedTopic}
+        onClose={() => setSelectedTopic(null)}
+        onToggle={handleToggleTopic}
+        onSaveNotes={handleSaveNotesFromModal}
+        onDelete={deleteRoadmapTopic}
+        onCreateQuest={(topic) =>
+          openQuickQuestModal({
+            title: topic.title,
+            description: topic.description,
+            category: 'Technology',
+            branch: 'INT',
+            baseXp: topic.xpReward,
+            sourceLabel: '10-Stage Roadmap',
+          })
+        }
+      />
+
+      {/* ADD CUSTOM TOPIC MODAL */}
+      <Modal visible={topicModalOpen} transparent animationType="fade" onRequestClose={() => setTopicModalOpen(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(4,8,16,0.88)', justifyContent: 'center', padding: 16 }}>
+          <View style={{ backgroundColor: '#0D1526', borderRadius: SYSTEM_RADII.lg, borderWidth: 1.5, borderColor: '#38BDF8', padding: 16 }}>
+            <Text style={{ color: '#38BDF8', fontSize: 10, fontWeight: '800', letterSpacing: 1 }}>
+              STAGE {currentStage?.stageNumber ?? 0} // NEW LEARNING TOPIC
+            </Text>
+            <Text style={{ color: '#FFF', fontSize: 16, fontWeight: '900', marginBottom: 10 }}>ADD CUSTOM TOPIC</Text>
+
+            <TextInput
+              style={{ backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(56,189,248,0.35)', color: '#FFF', padding: 10, marginBottom: 8 }}
+              placeholder="Topic Title (e.g., LoRA Fine-Tuning)"
+              placeholderTextColor="#64748B"
+              value={newTopicTitle}
+              onChangeText={setNewTopicTitle}
+            />
+            <TextInput
+              style={{ backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(56,189,248,0.35)', color: '#FFF', padding: 10, marginBottom: 8, minHeight: 54 }}
+              placeholder="Topic description & practical outcome..."
+              placeholderTextColor="#64748B"
+              multiline
+              value={newTopicDesc}
+              onChangeText={setNewTopicDesc}
+            />
+            {currentStage?.categories && currentStage.categories.length > 0 && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  {currentStage.categories.map((c) => {
+                    const active = newTopicCategoryId === c.id;
+                    return (
+                      <TouchableOpacity
+                        key={c.id}
+                        onPress={() => setNewTopicCategoryId(c.id)}
+                        style={{
+                          paddingHorizontal: 10,
+                          paddingVertical: 6,
+                          borderRadius: 6,
+                          borderWidth: 1,
+                          borderColor: active ? '#38BDF8' : 'rgba(148,163,184,0.3)',
+                          backgroundColor: active ? 'rgba(56,189,248,0.18)' : '#070B14',
+                        }}
+                      >
+                        <Text style={{ color: active ? '#FFF' : '#94A3B8', fontSize: 10, fontWeight: '700' }}>
+                          {c.name}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </View>
-
-                <Text style={styles.modalTopicTitle}>{selectedTopic.title}</Text>
-                <Text style={styles.modalTopicDesc}>{selectedTopic.description}</Text>
-
-                {/* Why it matters */}
-                <View style={styles.whyMattersBox}>
-                  <Text style={styles.whyMattersTitle}>WHY THIS MATTERS IN PRODUCTION:</Text>
-                  <Text style={styles.whyMattersText}>{selectedTopic.whyItMatters}</Text>
-                </View>
-
-                {/* Core Concepts */}
-                <View style={styles.modalSection}>
-                  <Text style={styles.modalSectionTitle}>KEY CONCEPTS TO INTERNALIZE:</Text>
-                  {selectedTopic.concepts.map((c, i) => (
-                    <Text key={i} style={styles.modalBullet}>⚡ {c}</Text>
-                  ))}
-                </View>
-
-                {/* Practical Exercises */}
-                <View style={styles.modalSection}>
-                  <Text style={styles.modalSectionTitle}>PRACTICAL ENGINEERING ASSIGNMENTS:</Text>
-                  {selectedTopic.practicalAssignments.map((a, i) => (
-                    <Text key={i} style={styles.modalBullet}>🛠️ {a}</Text>
-                  ))}
-                </View>
-
-                {/* Tools & Libraries */}
-                <View style={styles.modalSection}>
-                  <Text style={styles.modalSectionTitle}>LIBRARIES & TOOLS:</Text>
-                  <View style={styles.toolChipRow}>
-                    {selectedTopic.librariesAndTools.map((tool, idx) => (
-                      <View key={idx} style={styles.toolChip}>
-                        <Text style={styles.toolChipText}>{tool}</Text>
-                      </View>
-                    ))}
-                  </View>
-                </View>
-
-                {/* Personal Notes Input */}
-                <View style={styles.modalSection}>
-                  <Text style={styles.modalSectionTitle}>CODEX NOTES & LEARNING LOG:</Text>
-                  <TextInput
-                    style={styles.modalTextInput}
-                    placeholder="Document your personal derivations, implementation notes, or key learnings..."
-                    placeholderTextColor="rgba(255,255,255,0.3)"
-                    multiline
-                    numberOfLines={4}
-                    value={notesInput}
-                    onChangeText={setNotesInput}
-                  />
-                </View>
-
-                {/* Evidence URL Input */}
-                <View style={styles.modalSection}>
-                  <Text style={styles.modalSectionTitle}>EVIDENCE / GITHUB REPO URL:</Text>
-                  <TextInput
-                    style={[styles.modalTextInput, { height: 44 }]}
-                    placeholder="https://github.com/username/project-repo"
-                    placeholderTextColor="rgba(255,255,255,0.3)"
-                    value={evidenceInput}
-                    onChangeText={setEvidenceInput}
-                  />
-                  <TouchableOpacity style={styles.saveNotesBtn} onPress={handleSaveNotes}>
-                    <Text style={styles.saveNotesBtnText}>COMMIT NOTES & EVIDENCE</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {/* Completion Toggle Button */}
-                <TouchableOpacity
-                  style={[
-                    styles.modalCompleteBtn,
-                    selectedTopic.isCompleted && styles.modalCompleteBtnActive,
-                  ]}
-                  onPress={() => handleToggleTopic(selectedTopic.id)}
-                >
-                  <Text style={styles.modalCompleteBtnText}>
-                    {selectedTopic.isCompleted
-                      ? '✓ TOPIC COMPLETED (TAP TO REVERT)'
-                      : `MARK COMPLETED (+${selectedTopic.xpReward} XP)`}
-                  </Text>
-                </TouchableOpacity>
-                <View style={{ height: 40 }} />
               </ScrollView>
             )}
+            <TextInput
+              style={{ backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(56,189,248,0.35)', color: '#FFF', padding: 10, marginBottom: 12 }}
+              placeholder="XP Reward (default 25)"
+              placeholderTextColor="#64748B"
+              keyboardType="numeric"
+              value={newTopicXp}
+              onChangeText={setNewTopicXp}
+            />
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <TouchableOpacity onPress={() => setTopicModalOpen(false)} style={{ flex: 1, padding: 11, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(148,163,184,0.35)', alignItems: 'center' }}>
+                <Text style={{ color: '#94A3B8', fontWeight: '800' }}>CANCEL</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  if (!newTopicTitle.trim() || !currentStage) {
+                    Alert.alert('Validation Error', 'Enter a topic title.');
+                    return;
+                  }
+                  const catId = newTopicCategoryId || currentStage.categories?.[0]?.id;
+                  if (!catId) return;
+                  createCustomRoadmapTopic({
+                    stageId: currentStage.id,
+                    categoryId: catId,
+                    title: newTopicTitle.trim(),
+                    description: newTopicDesc.trim() || newTopicTitle.trim(),
+                    xpReward: parseInt(newTopicXp, 10) || 25,
+                  });
+                  setNewTopicTitle('');
+                  setNewTopicDesc('');
+                  setTopicModalOpen(false);
+                }}
+                style={{ flex: 2, padding: 11, borderRadius: 8, backgroundColor: '#38BDF8', alignItems: 'center' }}
+              >
+                <Text style={{ color: '#050911', fontWeight: '900' }}>+ SAVE TOPIC</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ADD CUSTOM PROJECT MODAL */}
+      <Modal visible={projectModalOpen} transparent animationType="fade" onRequestClose={() => setProjectModalOpen(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(4,8,16,0.88)', justifyContent: 'center', padding: 16 }}>
+          <View style={{ backgroundColor: '#0D1526', borderRadius: SYSTEM_RADII.lg, borderWidth: 1.5, borderColor: '#A855F7', padding: 16 }}>
+            <Text style={{ color: '#A855F7', fontSize: 10, fontWeight: '800', letterSpacing: 1 }}>PORTFOLIO DIRECTORY</Text>
+            <Text style={{ color: '#FFF', fontSize: 16, fontWeight: '900', marginBottom: 10 }}>ADD CUSTOM PROJECT</Text>
+
+            <TextInput
+              style={{ backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(168,85,247,0.35)', color: '#FFF', padding: 10, marginBottom: 8 }}
+              placeholder="Project Title"
+              placeholderTextColor="#64748B"
+              value={newProjTitle}
+              onChangeText={setNewProjTitle}
+            />
+            <TextInput
+              style={{ backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(168,85,247,0.35)', color: '#FFF', padding: 10, marginBottom: 8, minHeight: 54 }}
+              placeholder="Deliverable & architecture description..."
+              placeholderTextColor="#64748B"
+              multiline
+              value={newProjDesc}
+              onChangeText={setNewProjDesc}
+            />
+            <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}>
+              {(['Micro', 'Core', 'Production', 'Elite'] as const).map((tier) => (
+                <TouchableOpacity
+                  key={tier}
+                  onPress={() => setNewProjTier(tier)}
+                  style={[styles.tierChip, newProjTier === tier && styles.tierChipActive]}
+                >
+                  <Text style={[styles.tierChipText, newProjTier === tier && styles.tierChipTextActive]}>{tier}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <TextInput
+              style={{ backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(168,85,247,0.35)', color: '#FFF', padding: 10, marginBottom: 12 }}
+              placeholder="XP Reward (default 80)"
+              placeholderTextColor="#64748B"
+              keyboardType="numeric"
+              value={newProjXp}
+              onChangeText={setNewProjXp}
+            />
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <TouchableOpacity onPress={() => setProjectModalOpen(false)} style={{ flex: 1, padding: 11, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(148,163,184,0.35)', alignItems: 'center' }}>
+                <Text style={{ color: '#94A3B8', fontWeight: '800' }}>CANCEL</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  if (!newProjTitle.trim()) {
+                    Alert.alert('Validation Error', 'Enter a project title.');
+                    return;
+                  }
+                  createCustomPortfolioProject({
+                    title: newProjTitle.trim(),
+                    description: newProjDesc.trim() || newProjTitle.trim(),
+                    tier: newProjTier,
+                    category: 'Custom AI/SE',
+                    difficulty: newProjTier === 'Elite' ? 'Expert' : newProjTier === 'Production' ? 'Advanced' : 'Intermediate',
+                    xpReward: parseInt(newProjXp, 10) || 80,
+                  });
+                  setNewProjTitle('');
+                  setNewProjDesc('');
+                  setProjectModalOpen(false);
+                }}
+                style={{ flex: 2, padding: 11, borderRadius: 8, backgroundColor: '#A855F7', alignItems: 'center' }}
+              >
+                <Text style={{ color: '#050911', fontWeight: '900' }}>+ SAVE PROJECT</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
     </View>
   );
-}
+});
+
+const STATIC_IMPORTANCE_STYLES = StyleSheet.create({
+  MajorProject: { backgroundColor: 'rgba(239, 68, 68, 0.2)', borderColor: '#EF4444' },
+  MajorPractical: { backgroundColor: 'rgba(245, 158, 11, 0.2)', borderColor: '#F59E0B' },
+  Complex: { backgroundColor: 'rgba(168, 85, 247, 0.2)', borderColor: '#A855F7' },
+  Important: { backgroundColor: 'rgba(56, 189, 248, 0.2)', borderColor: '#38BDF8' },
+  Default: { backgroundColor: 'rgba(148, 163, 184, 0.2)', borderColor: '#94A3B8' },
+});
 
 function getImportanceStyle(importance: string) {
-  switch (importance) {
-    case 'MajorProject':
-      return { backgroundColor: 'rgba(239, 68, 68, 0.2)', borderColor: '#EF4444' };
-    case 'MajorPractical':
-      return { backgroundColor: 'rgba(245, 158, 11, 0.2)', borderColor: '#F59E0B' };
-    case 'Complex':
-      return { backgroundColor: 'rgba(168, 85, 247, 0.2)', borderColor: '#A855F7' };
-    case 'Important':
-      return { backgroundColor: 'rgba(56, 189, 248, 0.2)', borderColor: '#38BDF8' };
-    default:
-      return { backgroundColor: 'rgba(148, 163, 184, 0.2)', borderColor: '#94A3B8' };
-  }
+  return STATIC_IMPORTANCE_STYLES[importance as keyof typeof STATIC_IMPORTANCE_STYLES] ?? STATIC_IMPORTANCE_STYLES.Default;
 }
 
+const STATIC_TIER_STYLES = StyleSheet.create({
+  Elite: { backgroundColor: 'rgba(239, 68, 68, 0.2)', borderColor: '#EF4444' },
+  Production: { backgroundColor: 'rgba(168, 85, 247, 0.2)', borderColor: '#A855F7' },
+  Core: { backgroundColor: 'rgba(56, 189, 248, 0.2)', borderColor: '#38BDF8' },
+  Default: { backgroundColor: 'rgba(45, 212, 191, 0.2)', borderColor: '#2DD4BF' },
+});
+
 function getTierStyle(tier: string) {
-  switch (tier) {
-    case 'Elite':
-      return { backgroundColor: 'rgba(239, 68, 68, 0.2)', borderColor: '#EF4444' };
-    case 'Production':
-      return { backgroundColor: 'rgba(168, 85, 247, 0.2)', borderColor: '#A855F7' };
-    case 'Core':
-      return { backgroundColor: 'rgba(56, 189, 248, 0.2)', borderColor: '#38BDF8' };
-    default:
-      return { backgroundColor: 'rgba(45, 212, 191, 0.2)', borderColor: '#2DD4BF' };
-  }
+  return STATIC_TIER_STYLES[tier as keyof typeof STATIC_TIER_STYLES] ?? STATIC_TIER_STYLES.Default;
 }
 
 const styles = StyleSheet.create({

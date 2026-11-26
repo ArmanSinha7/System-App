@@ -30,7 +30,7 @@ export default function PhotoPresentationScreen() {
   const slides =
     photos.length > 0
       ? photos.map((p, idx) => {
-          const baseTime = new Date(state?.profile.createdAt ?? Date.now()).getTime();
+          const baseTime = new Date(state?.profile?.createdAt ?? Date.now()).getTime();
           const photoTime = new Date(p.capturedAt).getTime();
           const day = Math.max(1, Math.round((photoTime - baseTime) / (1000 * 60 * 60 * 24)) + 1);
           return {

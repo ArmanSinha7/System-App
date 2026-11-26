@@ -5,6 +5,7 @@
 
 import type { SqlDatabaseDriver } from '../client.ts';
 import type { AttributeCode, SkillBranchRecord, SkillNodeRecord } from '../../types/domain.ts';
+import { calculateLevelProgress } from '../../services/xp-engine/index.ts';
 
 export class SkillRepository {
   private driver: SqlDatabaseDriver;
@@ -30,6 +31,17 @@ export class SkillRepository {
     }));
   }
 
+  public deleteSkillNode(nodeId: string): void {
+    this.driver.transaction(() => {
+      this.driver.run(
+        'DELETE FROM skill_node_prerequisites WHERE node_id = ? OR prerequisite_node_id = ?',
+        [nodeId, nodeId]
+      );
+      this.driver.run('DELETE FROM skill_progress WHERE node_id = ?', [nodeId]);
+      this.driver.run('DELETE FROM skill_nodes WHERE id = ?', [nodeId]);
+    });
+  }
+
   public listNodesByBranch(branchCode?: AttributeCode): SkillNodeRecord[] {
     const rows = branchCode
       ? this.driver.getAll<any>(
@@ -38,7 +50,17 @@ export class SkillRepository {
         )
       : this.driver.getAll<any>('SELECT * FROM skill_nodes ORDER BY branch_code ASC, required_xp ASC');
 
-    return rows.map((r) => this.mapNodeRow(r));
+    const prereqRows = this.driver.getAll<{ node_id: string; prerequisite_node_id: string }>(
+      'SELECT node_id, prerequisite_node_id FROM skill_node_prerequisites'
+    );
+    const prereqMap = new Map<string, string[]>();
+    for (const p of prereqRows) {
+      const list = prereqMap.get(p.node_id) ?? [];
+      list.push(p.prerequisite_node_id);
+      prereqMap.set(p.node_id, list);
+    }
+
+    return rows.map((r) => this.mapNodeRow(r, prereqMap));
   }
 
   public getNodeById(nodeId: string): SkillNodeRecord | null {
@@ -177,11 +199,33 @@ export class SkillRepository {
       const playerRow = this.driver.getFirst<any>('SELECT * FROM player_profile WHERE id = ?', ['player-1']);
       if (playerRow) {
         const newLifetimeXp = playerRow.lifetime_xp + awardedXp;
-        const newLevel = Math.floor(newLifetimeXp / 500) + 1;
+        const newLevel = calculateLevelProgress(newLifetimeXp).level;
         this.driver.run(
           `UPDATE player_profile SET lifetime_xp = ?, current_level = ?, updated_at = ? WHERE id = 'player-1'`,
           [newLifetimeXp, newLevel, now]
         );
+        const revKey = `skill_revision:${nodeId}:${currentCycle}`;
+        const existingRev = this.driver.getFirst<any>(
+          'SELECT id FROM xp_ledger WHERE idempotency_key = ?',
+          [revKey]
+        );
+        if (!existingRev && awardedXp > 0) {
+          this.driver.run(
+            `INSERT INTO xp_ledger (
+              id, source_type, source_id, idempotency_key, global_xp_awarded,
+              branch_allocations_json, calculation_inputs_json, created_at
+            ) VALUES (?, 'milestone', ?, ?, ?, ?, ?, ?)`,
+            [
+              `xpl-rev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              nodeId,
+              revKey,
+              awardedXp,
+              JSON.stringify([node.branchCode]),
+              JSON.stringify({ revisionCount: currentCycle }),
+              now,
+            ]
+          );
+        }
       }
 
       // If every 2nd revision, grant +1 stat point bonus to the branch attribute
@@ -288,18 +332,22 @@ export class SkillRepository {
     return this.getNodeById(id)!;
   }
 
-  private mapNodeRow(row: any): SkillNodeRecord {
-    const prereqs = this.driver.getAll<{ prerequisite_node_id: string }>(
-      'SELECT prerequisite_node_id FROM skill_node_prerequisites WHERE node_id = ?',
-      [row.id]
-    );
+  private mapNodeRow(row: any, prereqMap?: Map<string, string[]>): SkillNodeRecord {
+    const prereqIds = prereqMap
+      ? (prereqMap.get(row.id) ?? [])
+      : this.driver
+          .getAll<{ prerequisite_node_id: string }>(
+            'SELECT prerequisite_node_id FROM skill_node_prerequisites WHERE node_id = ?',
+            [row.id]
+          )
+          .map((p) => p.prerequisite_node_id);
     return {
       id: row.id,
       branchCode: row.branch_code as AttributeCode,
       name: row.name,
       description: row.description,
       parentNodeId: row.parent_node_id,
-      prerequisiteNodeIds: prereqs.map((p) => p.prerequisite_node_id),
+      prerequisiteNodeIds: prereqIds,
       requiredXp: row.required_xp,
       currentXp: row.current_xp,
       isUnlocked: Boolean(row.is_unlocked),

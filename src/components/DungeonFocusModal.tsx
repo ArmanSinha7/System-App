@@ -39,7 +39,7 @@ const PRESET_DURATIONS = [
   { label: '90M MONASTIC', minutes: 90, title: 'Monarch Flow State' },
 ];
 
-export function DungeonFocusModal({
+export const DungeonFocusModal = React.memo(function DungeonFocusModal({
   visible,
   onClose,
   defaultDurationMinutes = 45,
@@ -65,8 +65,9 @@ export function DungeonFocusModal({
   const pulseAnim = React.useRef(new Animated.Value(1)).current;
 
   React.useEffect(() => {
+    let anim: Animated.CompositeAnimation | null = null;
     if (isActive && !isPaused) {
-      Animated.loop(
+      anim = Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnim, {
             toValue: 1.05,
@@ -81,30 +82,32 @@ export function DungeonFocusModal({
             useNativeDriver: true,
           }),
         ])
-      ).start();
+      );
+      anim.start();
     } else {
       pulseAnim.setValue(1);
     }
+    return () => {
+      if (anim) anim.stop();
+    };
   }, [isActive, isPaused, pulseAnim]);
 
   // Countdown timer
   React.useEffect(() => {
-    let interval: NodeJS.Timeout | null = null;
-    if (isActive && !isPaused && secondsRemaining > 0) {
-      interval = setInterval(() => {
-        setSecondsRemaining((prev) => {
-          if (prev <= 1) {
-            handleCompleteSession();
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
+    if (!isActive || isPaused) return;
+
+    const interval = setInterval(() => {
+      setSecondsRemaining((prev) => Math.max(0, prev - 1));
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [isActive, isPaused]);
+
+  React.useEffect(() => {
+    if (isActive && secondsRemaining === 0) {
+      handleCompleteSession();
     }
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [isActive, isPaused, secondsRemaining]);
+  }, [isActive, secondsRemaining]);
 
   const handleStartSession = () => {
     if (!objective.trim()) {
@@ -405,7 +408,7 @@ export function DungeonFocusModal({
       </View>
     </Modal>
   );
-}
+});
 
 const styles = StyleSheet.create({
   modalOverlay: {

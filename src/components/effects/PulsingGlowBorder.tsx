@@ -14,6 +14,7 @@ import {
   SYSTEM_SPACING,
   SYSTEM_TYPOGRAPHY,
 } from '../../theme/tokens.ts';
+import { useSafeIsFocused } from '../../hooks/useSafeIsFocused.ts';
 
 export interface PulsingGlowBorderProps {
   color?: string;
@@ -27,7 +28,7 @@ export interface PulsingGlowBorderProps {
   contentStyle?: StyleProp<ViewStyle>;
 }
 
-export function PulsingGlowBorder({
+export const PulsingGlowBorder = React.memo(function PulsingGlowBorder({
   color = SYSTEM_COLORS.accentPrimary,
   pulse = true,
   cornerAccents = true,
@@ -39,9 +40,10 @@ export function PulsingGlowBorder({
   contentStyle,
 }: PulsingGlowBorderProps) {
   const pulseAnim = React.useRef(new Animated.Value(0)).current;
+  const isFocused = useSafeIsFocused();
 
   React.useEffect(() => {
-    if (!pulse) {
+    if (!pulse || !isFocused) {
       pulseAnim.setValue(0.5);
       return;
     }
@@ -69,7 +71,7 @@ export function PulsingGlowBorder({
     return () => {
       loop.stop();
     };
-  }, [pulse, pulseSpeed, pulseAnim]);
+  }, [pulse, isFocused, pulseSpeed, pulseAnim]);
 
   const glowOpacity = pulseAnim.interpolate({
     inputRange: [0, 1],
@@ -163,7 +165,7 @@ export function PulsingGlowBorder({
       <View style={[styles.body, contentStyle]}>{children}</View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {
@@ -177,9 +179,6 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     borderRadius: SYSTEM_RADII.lg,
     borderWidth: 1.5,
-    shadowOffset: { width: 0, height: 0 },
-    shadowRadius: 10,
-    elevation: 5,
   },
   body: {
     padding: SYSTEM_SPACING.cardPadding,

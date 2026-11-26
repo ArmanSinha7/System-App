@@ -12,3 +12,4 @@ export * from './HunterLicenseCard.tsx';
 export * from './GlitchText.tsx';
 export * from './SoundwaveVisualizer.tsx';
 export * from './HolographicAuraBurst.tsx';
+export * from './SystemHologramBackdrop.tsx';

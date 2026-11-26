@@ -16,7 +16,7 @@ export interface GlitchTextProps {
  * to simulate high-mana system output or critical emergency warnings.
  * Uses useNativeDriver: true for smooth 60fps performance without JS lag.
  */
-export function GlitchText({
+export const GlitchText = React.memo(function GlitchText({
   text,
   style,
   glitchColor = '#EF4444',
@@ -37,10 +37,13 @@ export function GlitchText({
 
     let isMounted = true;
 
+    let activeAnim: Animated.CompositeAnimation | null = null;
+    let timeoutId: NodeJS.Timeout | null = null;
+
     const triggerGlitch = () => {
       if (!isMounted) return;
 
-      Animated.sequence([
+      activeAnim = Animated.sequence([
         // Twitch 1
         Animated.parallel([
           Animated.timing(ghostOpacityAnim, { toValue: 0.75, duration: 35, useNativeDriver: true }),
@@ -58,18 +61,21 @@ export function GlitchText({
           Animated.timing(redOffsetAnim, { toValue: { x: 0, y: 0 }, duration: 45, useNativeDriver: true }),
           Animated.timing(cyanOffsetAnim, { toValue: { x: 0, y: 0 }, duration: 45, useNativeDriver: true }),
         ]),
-      ]).start(() => {
+      ]);
+
+      activeAnim.start(() => {
         if (!isMounted) return;
         const nextDelay = 3500 + Math.random() * 4000; // slower, more subtle glitch period
         timeoutId = setTimeout(triggerGlitch, nextDelay);
       });
     };
 
-    let timeoutId = setTimeout(triggerGlitch, 1200);
+    timeoutId = setTimeout(triggerGlitch, 1200);
 
     return () => {
       isMounted = false;
-      clearTimeout(timeoutId);
+      if (activeAnim) activeAnim.stop();
+      if (timeoutId) clearTimeout(timeoutId);
     };
   }, [active, redOffsetAnim, cyanOffsetAnim, ghostOpacityAnim]);
 
@@ -111,7 +117,7 @@ export function GlitchText({
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

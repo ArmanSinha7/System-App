@@ -1,6 +1,7 @@
 import * as React from 'react';
 import {
   ScrollView,
+  FlatList,
   View,
   Text,
   TextInput,
@@ -9,6 +10,7 @@ import {
   Alert,
   Modal,
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { HologramCard } from '../../src/components/HologramCard.tsx';
 import { DailyWorkoutQuestCard } from '../../src/components/DailyWorkoutQuestCard.tsx';
 import { ProjectPhaseStepper } from '../../src/components/ProjectPhaseStepper.tsx';
@@ -21,6 +23,10 @@ import { QuestCompletionToast } from '../../src/components/QuestCompletionToast.
 import { CreateCustomDungeonModal } from '../../src/components/CreateCustomDungeonModal.tsx';
 import { ContinuousRoadmapView } from '../../src/components/ContinuousRoadmapView.tsx';
 import { DevelopmentRoadmap10StagesView } from '../../src/components/DevelopmentRoadmap10StagesView.tsx';
+import { QuestDirectiveCard } from '../../src/components/quests/QuestDirectiveCard.tsx';
+import { ModeTransitionView } from '../../src/components/common/ModeTransitionView.tsx';
+import { MotivationalContextBanner } from '../../src/components/common/MotivationalContextBanner.tsx';
+import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../../src/theme/tokens.ts';
 import {
@@ -52,6 +58,7 @@ const DAYS_LONG = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRID
 
 export default function QuestsScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const {
     state,
     completeQuest,
@@ -67,6 +74,11 @@ export default function QuestsScreen() {
     togglePenaltyZone,
     toggleRoadmapItem,
     toggleRoadmapSubtask,
+    createCustomRoadmapItem,
+    deleteRoadmapItem,
+    deleteDungeonGate,
+    deleteFocusSession,
+    openQuickQuestModal,
     dungeonFocusRepo,
     refreshState,
   } = useSystemState();
@@ -322,7 +334,7 @@ export default function QuestsScreen() {
               style={[styles.filterPill, filterTab === tab && styles.filterPillActive]}
               onPress={() => {
                 SystemHaptics.tap();
-                setFilterTab(tab);
+                React.startTransition(() => setFilterTab(tab));
               }}
             >
               <Text style={[styles.filterPillText, filterTab === tab && styles.filterPillTextActive]}>
@@ -346,6 +358,22 @@ export default function QuestsScreen() {
           ))}
         </View>
 
+        <MotivationalContextBanner
+          context="focus_victory"
+          compact
+          onForgeQuest={(poster) =>
+            openQuickQuestModal({
+              title: poster.title,
+              description: poster.caption,
+              branch: 'DISC',
+              category: 'Discipline',
+              sourceLabel: 'Quest Archive',
+            })
+          }
+          style={{ marginBottom: SYSTEM_SPACING.md }}
+        />
+
+        <ModeTransitionView modeKey={`${filterTab}-${roadmapMode}`}>
         {/* Roadmap Switcher & Views */}
         {filterTab === 'ROADMAP' && (
           <View style={styles.roadmapModeSwitcher}>
@@ -357,7 +385,7 @@ export default function QuestsScreen() {
               ]}
               onPress={() => {
                 SystemHaptics.tap();
-                setRoadmapMode('10_STAGE_AIML');
+                React.startTransition(() => setRoadmapMode('10_STAGE_AIML'));
               }}
             >
               <Text
@@ -378,7 +406,7 @@ export default function QuestsScreen() {
               ]}
               onPress={() => {
                 SystemHaptics.tap();
-                setRoadmapMode('LIFE_CAREER');
+                React.startTransition(() => setRoadmapMode('LIFE_CAREER'));
               }}
             >
               <Text
@@ -394,7 +422,21 @@ export default function QuestsScreen() {
         )}
 
         {filterTab === 'ROADMAP' && roadmapMode === '10_STAGE_AIML' && (
-          <DevelopmentRoadmap10StagesView />
+          <>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              style={styles.fullscreenRoadmapBtn}
+              onPress={() => {
+                SystemHaptics.tap();
+                router.push('/roadmap');
+              }}
+            >
+              <Text style={styles.fullscreenRoadmapBtnText}>
+                EXPAND 10-STAGE ROADMAP TO FULLSCREEN VIEW ▸
+              </Text>
+            </TouchableOpacity>
+            <DevelopmentRoadmap10StagesView nested={true} />
+          </>
         )}
 
         {((filterTab === 'ROADMAP' && roadmapMode === 'LIFE_CAREER') || filterTab === 'ALL') && (
@@ -412,6 +454,18 @@ export default function QuestsScreen() {
             }
             onToggleItem={toggleRoadmapItem}
             onToggleSubtask={toggleRoadmapSubtask}
+            onCreateItem={createCustomRoadmapItem}
+            onDeleteItem={deleteRoadmapItem}
+            onCreateQuest={(item) =>
+              openQuickQuestModal({
+                title: item.title,
+                description: item.shortDescription,
+                category: 'Technology',
+                branch: 'INT',
+                baseXp: item.xpReward,
+                sourceLabel: 'Life Roadmap',
+              })
+            }
           />
         )}
 
@@ -420,6 +474,16 @@ export default function QuestsScreen() {
           <TacticalEisenhowerMatrix
             quests={quests}
             onCompleteQuest={handleExecute}
+            onDeleteQuest={deleteQuest}
+            onAddQuestForQuadrant={(quad) =>
+              openQuickQuestModal({
+                priority: quad === 'Q1' || quad === 'Q3' ? 'Critical' : 'High',
+                goalRelevance: quad === 'Q1' || quad === 'Q2' ? 'Core life goal' : 'General',
+                difficulty: quad === 'Q1' ? 'Boss' : 'Hard',
+                branch: 'DISC',
+                sourceLabel: `${quad} Matrix`,
+              })
+            }
           />
         )}
 
@@ -436,16 +500,57 @@ export default function QuestsScreen() {
 
         {/* Focus Chamber Pomodoro Timer (Multi-Phase + Distraction Interceptor) */}
         {(filterTab === 'ALL' || filterTab === 'FOCUS') && (
-          <PhasedFocusChamber
-            onLogSession={(durationMinutes, objective) =>
-              recordFocusSession({
-                objectiveTitle: objective,
-                durationMinutes,
-                branchCode: 'DISC',
-                notes: 'Completed from Phased Focus Chamber',
-              })
-            }
-          />
+          <>
+            <PhasedFocusChamber
+              onLogSession={(durationMinutes, objective) =>
+                recordFocusSession({
+                  objectiveTitle: objective,
+                  durationMinutes,
+                  branchCode: 'DISC',
+                  notes: 'Completed from Phased Focus Chamber',
+                })
+              }
+            />
+            {state.focusSessions.length > 0 && (
+              <HologramCard
+                title="RECENT FOCUS SPRINT LOGS"
+                subtitle="Logged deep-work blocks (purge obsolete logs anytime)"
+                badgeText={`${state.focusSessions.length} SESSIONS`}
+                accentColor={SYSTEM_COLORS.accentSecondary}
+              >
+                {state.focusSessions.slice(0, 8).map((fs) => (
+                  <View
+                    key={fs.id}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      paddingVertical: 8,
+                      borderBottomWidth: 1,
+                      borderBottomColor: 'rgba(148,163,184,0.12)',
+                      gap: 8,
+                    }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: '#F1F5F9', fontSize: 12, fontWeight: '700' }}>
+                        {fs.objectiveTitle}
+                      </Text>
+                      <Text style={{ color: '#94A3B8', fontSize: 10 }}>
+                        {fs.durationMinutes} min • +{fs.xpAwarded} XP • {fs.completedAt.slice(0, 10)}
+                      </Text>
+                    </View>
+                    <DeleteActionButton
+                      compact
+                      itemName={fs.objectiveTitle}
+                      confirmTitle="Delete Focus Log"
+                      confirmMessage={`Delete focus session "${fs.objectiveTitle}" from history?`}
+                      onConfirm={() => deleteFocusSession(fs.id)}
+                    />
+                  </View>
+                ))}
+              </HologramCard>
+            )}
+          </>
         )}
 
         {/* Active Quests List */}
@@ -467,129 +572,25 @@ export default function QuestsScreen() {
                 </Text>
               </View>
             ) : (
-              displayedQuests.map((q) => {
-                const breakdown = calculateWeightedXp({
-                  baseXp: q.baseXp,
-                  difficulty: q.difficulty,
-                  effort: q.effort,
-                  priority: q.priority,
-                  goalRelevance: q.goalRelevance,
-                });
-
-                const isCompleted = q.status === 'completed';
-                const rankTier: SystemRankTier =
-                  q.priority === 'Critical' || q.difficulty === 'Boss'
-                    ? 'S'
-                    : q.difficulty === 'Hard'
-                    ? 'A'
-                    : q.difficulty === 'Normal'
-                    ? 'C'
-                    : 'D';
-
-                return (
-                  <HologramCard
-                    key={q.id}
-                    title={q.title}
-                    subtitle={`${q.category} • Recurrence: ${q.recurrence.toUpperCase()}`}
-                    badgeText={`+${breakdown.finalXp} XP`}
-                    accentColor={isCompleted ? SYSTEM_COLORS.success : SYSTEM_COLORS.accentPrimary}
-                  >
-                    {/* Rank Tier & Priority Badges */}
-                    <View style={styles.questRankRow}>
-                      <ShimmerBadge
-                        label={`${q.difficulty.toUpperCase()} [RANK ${rankTier}]`}
-                        rank={rankTier}
-                        size="sm"
-                        variant="holo"
-                      />
-                      <ShimmerBadge
-                        label={q.priority.toUpperCase()}
-                        size="sm"
-                        variant="solid"
-                        color={
-                          q.priority === 'Critical'
-                            ? '#F43F5E'
-                            : q.priority === 'High'
-                            ? '#F5C66A'
-                            : '#42BFFF'
-                        }
-                        showRankIcon={false}
-                      />
-                    </View>
-                    {/* Schedule Badge */}
-                    <View style={styles.scheduleBadgeRow}>
-                      <View style={styles.scheduleBadge}>
-                        <Text style={styles.scheduleBadgeText}>{renderDaysBadge(q)}</Text>
-                      </View>
-                      {q.scheduledDaysOfWeek && q.scheduledDaysOfWeek.includes(todayIndex) && (
-                        <View style={styles.activeTodayPill}>
-                          <Text style={styles.activeTodayText}>ACTIVE TODAY</Text>
-                        </View>
-                      )}
-                    </View>
-
-                    {q.description ? (
-                      <Text style={styles.questDescText}>{q.description}</Text>
-                    ) : null}
-
-                    {/* Streamlined Cybernetic Telemetry Row (Zero cluttered raw arithmetic proofs) */}
-                    <View style={styles.telemetryTagRow}>
-                      <View style={styles.telemetryTagPill}>
-                        <Text style={styles.telemetryTagText}>BASE: {q.baseXp} XP</Text>
-                      </View>
-                      <View style={styles.telemetryTagPill}>
-                        <Text style={styles.telemetryTagText}>EFFORT: {q.effort.toUpperCase()}</Text>
-                      </View>
-                      <View style={styles.telemetryTagPill}>
-                        <Text style={styles.telemetryTagText}>NET: +{breakdown.finalXp} XP</Text>
-                      </View>
-                    </View>
-
-                    {/* Action Buttons Row: Tick / Claim / Revert + Edit + Delete */}
-                    <View style={styles.actionRow}>
-                      {!isCompleted ? (
-                        <TouchableOpacity
-                          style={styles.claimTickBtn}
-                          onPress={() => handleExecute(q.id, q.title)}
-                        >
-                          <View style={styles.tickOrb}>
-                            <Text style={styles.tickOrbGlyph}>✓</Text>
-                          </View>
-                          <Text style={styles.claimTickText}>
-                            CLAIM XP (+{breakdown.finalXp} XP)
-                          </Text>
-                        </TouchableOpacity>
-                      ) : (
-                        <TouchableOpacity
-                          style={styles.revertBtn}
-                          onPress={() => handleRevert(q.id, q.title)}
-                        >
-                          <Text style={styles.revertBtnText}>
-                            ↺ REVERT / UNDO (+{breakdown.finalXp} XP)
-                          </Text>
-                        </TouchableOpacity>
-                      )}
-
-                      <TouchableOpacity
-                        style={styles.editBtn}
-                        onPress={() => {
-                          SystemHaptics.tap();
-                          setEditingQuest(q);
-                        }}
-                      >
-                        <Text style={styles.editBtnText}>✏️ EDIT</Text>
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        style={styles.deleteIconBtn}
-                        onPress={() => handleDeleteQuestPrompt(q)}
-                      >
-                        <Text style={styles.deleteIconText}>🗑️</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </HologramCard>
-                );
-              })
+              <FlatList
+                data={displayedQuests}
+                keyExtractor={(item) => item.id}
+                scrollEnabled={false}
+                initialNumToRender={6}
+                maxToRenderPerBatch={6}
+                windowSize={5}
+                renderItem={({ item: q }) => (
+                  <QuestDirectiveCard
+                    quest={q}
+                    todayIndex={todayIndex}
+                    scheduleLabel={renderDaysBadge(q)}
+                    onExecute={handleExecute}
+                    onRevert={handleRevert}
+                    onEdit={setEditingQuest}
+                    onDelete={handleDeleteQuestPrompt}
+                  />
+                )}
+              />
             )}
           </>
         )}
@@ -613,19 +614,32 @@ export default function QuestsScreen() {
                   description={boss.description}
                   stages={boss.stages}
                   onDefeatStage={handleDefeatStage}
+                  onDeleteDungeon={() => deleteDungeonGate(boss.id)}
+                  onCreateQuest={() =>
+                    openQuickQuestModal({
+                      title: boss.title,
+                      description: boss.description,
+                      difficulty: 'Boss',
+                      branch: 'INT',
+                      category: 'Technology',
+                      sourceLabel: 'Project Dungeon',
+                    })
+                  }
                 />
               ))}
             </HologramCard>
           </>
         )}
+        </ModeTransitionView>
+      </ScrollView>
 
-        {/* Create Quest Modal */}
-        <Modal
-          visible={modalVisible}
-          transparent
-          animationType="slide"
-          onRequestClose={() => setModalVisible(false)}
-        >
+      {/* Create Quest Modal */}
+      <Modal
+        visible={modalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setModalVisible(false)}
+      >
           <View style={styles.modalBackdrop}>
             <View style={styles.modalBorderWrapper}>
               <PulsingGlowBorder
@@ -856,7 +870,6 @@ export default function QuestsScreen() {
             </View>
           </View>
         </Modal>
-      </ScrollView>
 
       {/* Quest Editor Modal */}
       <EditQuestModal
@@ -1376,5 +1389,23 @@ const styles = StyleSheet.create({
   },
   roadmapModeBtnTextActive: {
     color: '#38bdf8',
+  },
+  fullscreenRoadmapBtn: {
+    backgroundColor: 'rgba(66, 191, 255, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(66, 191, 255, 0.3)',
+    borderRadius: SYSTEM_RADII.sm,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: SYSTEM_SPACING.sm,
+  },
+  fullscreenRoadmapBtnText: {
+    color: '#42BFFF',
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.8,
   },
 });

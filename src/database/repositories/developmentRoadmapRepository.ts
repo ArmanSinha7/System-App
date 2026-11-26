@@ -40,27 +40,34 @@ export class DevelopmentRoadmapRepository {
     const stageRows = this.driver.getAll<any>(
       'SELECT * FROM roadmap_stages ORDER BY stage_number ASC'
     );
+    if (stageRows.length === 0) return [];
+
+    const topicStatsRows = this.driver.getAll<any>(
+      `SELECT stage_id,
+              COUNT(*) as total_topics,
+              SUM(CASE WHEN is_completed = 1 THEN 1 ELSE 0 END) as completed_topics,
+              SUM(weight) as total_weight,
+              SUM(CASE WHEN is_completed = 1 THEN weight ELSE 0 END) as completed_weight,
+              SUM(xp_reward) as total_xp,
+              SUM(CASE WHEN is_completed = 1 THEN xp_reward ELSE 0 END) as earned_xp
+       FROM roadmap_topics
+       GROUP BY stage_id`
+    );
+    const statsByStage = new Map<string, any>();
+    for (const r of topicStatsRows) {
+      statsByStage.set(r.stage_id, r);
+    }
+
+    const catCountRows = this.driver.getAll<any>(
+      'SELECT stage_id, COUNT(*) as cnt FROM roadmap_categories GROUP BY stage_id'
+    );
+    const catsByStage = new Map<string, number>();
+    for (const r of catCountRows) {
+      catsByStage.set(r.stage_id, Number(r.cnt ?? 0));
+    }
 
     return stageRows.map((s) => {
-      // Aggregate topic progress for this stage
-      const stats = this.driver.getFirst<any>(
-        `SELECT 
-           COUNT(*) as total_topics,
-           SUM(CASE WHEN is_completed = 1 THEN 1 ELSE 0 END) as completed_topics,
-           SUM(weight) as total_weight,
-           SUM(CASE WHEN is_completed = 1 THEN weight ELSE 0 END) as completed_weight,
-           SUM(xp_reward) as total_xp,
-           SUM(CASE WHEN is_completed = 1 THEN xp_reward ELSE 0 END) as earned_xp
-         FROM roadmap_topics
-         WHERE stage_id = ?`,
-        [s.id]
-      );
-
-      const catCount = this.driver.getFirst<any>(
-        'SELECT COUNT(*) as cnt FROM roadmap_categories WHERE stage_id = ?',
-        [s.id]
-      )?.cnt ?? 0;
-
+      const stats = statsByStage.get(s.id);
       const totalWeight = Number(stats?.total_weight ?? 0);
       const completedWeight = Number(stats?.completed_weight ?? 0);
       const percentage = totalWeight > 0 ? Math.round((completedWeight / totalWeight) * 100) : 0;
@@ -76,7 +83,7 @@ export class DevelopmentRoadmapRepository {
         completionChecklist: JSON.parse(s.completion_checklist_json || '[]'),
         accentColor: s.accent_color,
         coverImage: s.cover_image,
-        categoryCount: catCount,
+        categoryCount: catsByStage.get(s.id) ?? 0,
         totalTopicsCount: stats?.total_topics ?? 0,
         completedTopicsCount: stats?.completed_topics ?? 0,
         percentage,
@@ -97,12 +104,19 @@ export class DevelopmentRoadmapRepository {
       'SELECT * FROM roadmap_categories WHERE stage_id = ? ORDER BY category_number ASC',
       [stageRow.id]
     );
+    const allStageTopics = this.driver.getAll<any>(
+      'SELECT * FROM roadmap_topics WHERE stage_id = ? ORDER BY topic_number ASC',
+      [stageRow.id]
+    );
+    const topicsByCategory = new Map<string, any[]>();
+    for (const t of allStageTopics) {
+      const list = topicsByCategory.get(t.category_id) ?? [];
+      list.push(t);
+      topicsByCategory.set(t.category_id, list);
+    }
 
     const categoryRecords: RoadmapCategoryRecord[] = categories.map((c) => {
-      const topicRows = this.driver.getAll<any>(
-        'SELECT * FROM roadmap_topics WHERE category_id = ? ORDER BY topic_number ASC',
-        [c.id]
-      );
+      const topicRows = topicsByCategory.get(c.id) ?? [];
 
       let catTotalWeight = 0;
       let catCompletedWeight = 0;
@@ -309,6 +323,31 @@ export class DevelopmentRoadmapRepository {
           [now, topicId]
         );
 
+        // Revert associated skills earned XP
+        for (const skillName of topic.associatedSkills) {
+          try {
+            this.driver.run(
+              `UPDATE open_skills 
+               SET earned_xp = MAX(0, earned_xp - ?),
+                   updated_at = ?
+               WHERE LOWER(name) = LOWER(?)`,
+              [Math.round(revertedXp * 0.5), now, skillName]
+            );
+          } catch {}
+        }
+
+        // Revert allocated attribute point
+        try {
+          this.driver.run(
+            `UPDATE player_attribute_points
+             SET total_allocated_ap = MAX(50, total_allocated_ap - 1),
+                 int_allocated = MAX(10, int_allocated - 1),
+                 updated_at = ?
+             WHERE player_id = 'player_default'`,
+            [now]
+          );
+        } catch {}
+
         return {
           topic: this.getTopicById(topicId)!,
           action: 'reverted',
@@ -392,21 +431,28 @@ export class DevelopmentRoadmapRepository {
           [newLifetimeXp, newLevel, now, 'player-1']
         );
 
-        this.driver.run(
-          `INSERT INTO xp_ledger (
-            id, source_type, source_id, idempotency_key, global_xp_awarded,
-            branch_allocations_json, calculation_inputs_json, created_at
-          ) VALUES (?, 'milestone', ?, ?, ?, ?, ?, ?)`,
-          [
-            `xpl-proj-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            projectId,
-            `project_complete:${projectId}`,
-            awardedXp,
-            JSON.stringify(proj.linkedSkills),
-            JSON.stringify({ title: proj.title, tier: proj.tier }),
-            now,
-          ]
+        const idempotencyKey = `project_complete:${projectId}`;
+        const existingLedger = this.driver.getFirst<any>(
+          'SELECT id FROM xp_ledger WHERE idempotency_key = ?',
+          [idempotencyKey]
         );
+        if (!existingLedger && awardedXp > 0) {
+          this.driver.run(
+            `INSERT INTO xp_ledger (
+              id, source_type, source_id, idempotency_key, global_xp_awarded,
+              branch_allocations_json, calculation_inputs_json, created_at
+            ) VALUES (?, 'milestone', ?, ?, ?, ?, ?, ?)`,
+            [
+              `xpl-proj-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              projectId,
+              idempotencyKey,
+              awardedXp,
+              JSON.stringify(proj.linkedSkills),
+              JSON.stringify({ title: proj.title, tier: proj.tier }),
+              now,
+            ]
+          );
+        }
 
         this.driver.run(
           `UPDATE portfolio_projects
@@ -461,7 +507,17 @@ export class DevelopmentRoadmapRepository {
 
   public listCareerRoles(): CareerRoleRecord[] {
     const rows = this.driver.getAll<any>('SELECT * FROM career_roles ORDER BY title ASC');
-    return rows.map((r) => this.mapRoleRow(r));
+    if (rows.length === 0) return [];
+    const skillRows = this.driver.getAll<{ name: string }>(
+      "SELECT LOWER(name) as name FROM open_skills WHERE is_active = 1 OR status IN ('in_progress', 'completed')"
+    );
+    const activeSkillSet = new Set(skillRows.map((r) => r.name));
+    const projRows = this.driver.getAll<{ id: string }>(
+      'SELECT id FROM portfolio_projects WHERE is_completed = 1'
+    );
+    const completedProjSet = new Set(projRows.map((r) => r.id));
+
+    return rows.map((r) => this.mapRoleRow(r, activeSkillSet, completedProjSet));
   }
 
   public toggleTargetRole(roleId: string): CareerRoleRecord {
@@ -513,7 +569,13 @@ export class DevelopmentRoadmapRepository {
     sql += ' ORDER BY is_active DESC, group_name ASC, name ASC';
 
     const rows = this.driver.getAll<any>(sql, params);
-    return rows.map((r) => this.mapSkillRow(r));
+    if (rows.length === 0) return [];
+
+    const completedRows = this.driver.getAll<{ id: string }>(
+      'SELECT id FROM roadmap_topics WHERE is_completed = 1'
+    );
+    const completedTopicSet = new Set(completedRows.map((t) => t.id));
+    return rows.map((r) => this.mapSkillRow(r, completedTopicSet));
   }
 
   public toggleSkillActive(skillId: string): OpenSkillRecord {
@@ -580,7 +642,10 @@ export class DevelopmentRoadmapRepository {
   // ROADMAP ANALYTICS
   // ==========================================
 
-  public getRoadmapAnalytics(): RoadmapAnalyticsMetrics {
+  public getRoadmapAnalytics(preloaded?: {
+    stages?: RoadmapStageRecord[];
+    roles?: CareerRoleRecord[];
+  }): RoadmapAnalyticsMetrics {
     const topicStats = this.driver.getFirst<any>(
       `SELECT 
          COUNT(*) as total_topics,
@@ -597,7 +662,7 @@ export class DevelopmentRoadmapRepository {
     const completedWeight = Number(topicStats?.completed_weight ?? 0);
     const overallPercentage = totalWeight > 0 ? Math.round((completedWeight / totalWeight) * 100) : 0;
 
-    const stages = this.listStages();
+    const stages = preloaded?.stages ?? this.listStages();
     const stageBreakdown = stages.map((s) => ({
       stageNumber: s.stageNumber,
       title: s.title,
@@ -644,7 +709,8 @@ export class DevelopmentRoadmapRepository {
       'SELECT COUNT(*) as cnt FROM open_skills WHERE is_active = 1'
     )?.cnt ?? 0;
 
-    const targetRoles = this.listCareerRoles().filter((r) => r.isTarget);
+    const roles = preloaded?.roles ?? this.listCareerRoles();
+    const targetRoles = roles.filter((r) => r.isTarget);
 
     const recentCompletions = this.driver.getAll<any>(
       `SELECT t.id, t.title, t.completed_at, t.xp_reward, s.stage_number
@@ -687,6 +753,134 @@ export class DevelopmentRoadmapRepository {
       targetRoles,
       recentCompletions,
     };
+  }
+
+  public createCustomTopic(params: {
+    stageId: string;
+    categoryId: string;
+    title: string;
+    description: string;
+    whyItMatters?: string;
+    estimatedMinutes?: number;
+    xpReward?: number;
+    importance?: string;
+    associatedSkills?: string[];
+  }): RoadmapTopicRecord {
+    const id = `topic-custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const now = new Date().toISOString();
+    const maxNum =
+      this.driver.getFirst<{ mx: number }>(
+        'SELECT COALESCE(MAX(topic_number), 0) as mx FROM roadmap_topics WHERE category_id = ?',
+        [params.categoryId]
+      )?.mx ?? 0;
+
+    this.driver.run(
+      `INSERT INTO roadmap_topics (
+        id, stage_id, category_id, topic_number, title, description, why_it_matters,
+        concepts_json, practical_assignments_json, example_implementation,
+        libraries_and_tools_json, suggested_resources_json, related_projects_json,
+        associated_skills_json, estimated_minutes, importance, weight, xp_reward,
+        status, is_completed, completed_at, personal_notes, evidence_url, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, '[]', '[]', NULL, '[]', '[]', '[]', ?, ?, ?, 2.0, ?, 'not_started', 0, NULL, NULL, NULL, ?, ?)`,
+      [
+        id,
+        params.stageId,
+        params.categoryId,
+        maxNum + 1,
+        params.title.trim(),
+        params.description.trim(),
+        (params.whyItMatters || params.description).trim(),
+        JSON.stringify(params.associatedSkills ?? []),
+        Math.max(15, Math.round(params.estimatedMinutes ?? 60)),
+        params.importance || 'Core',
+        Math.max(5, Math.round(params.xpReward ?? 20)),
+        now,
+        now,
+      ]
+    );
+
+    return this.getTopicById(id)!;
+  }
+
+  public deleteTopic(topicId: string): void {
+    this.driver.run('DELETE FROM roadmap_topics WHERE id = ?', [topicId]);
+  }
+
+  public createCustomProject(params: {
+    title: string;
+    tier: 'Micro' | 'Core' | 'Production' | 'Elite';
+    category: string;
+    difficulty: 'Beginner' | 'Intermediate' | 'Advanced' | 'Expert';
+    description: string;
+    expectedOutcome?: string;
+    suggestedStack?: string[];
+    linkedSkills?: string[];
+    xpReward?: number;
+    estimatedHours?: number;
+  }): PortfolioProjectRecord {
+    const id = `proj-custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const now = new Date().toISOString();
+    this.driver.run(
+      `INSERT INTO portfolio_projects (
+        id, title, tier, category, difficulty, description, expected_outcome,
+        suggested_stack_json, linked_skills_json, checklist_json, xp_reward,
+        estimated_hours, status, is_completed, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, 'not_started', 0, ?, ?)`,
+      [
+        id,
+        params.title.trim(),
+        params.tier,
+        params.category.trim(),
+        params.difficulty,
+        params.description.trim(),
+        (params.expectedOutcome || params.description).trim(),
+        JSON.stringify(params.suggestedStack ?? []),
+        JSON.stringify(params.linkedSkills ?? []),
+        Math.max(15, Math.round(params.xpReward ?? 60)),
+        Math.max(1, Math.round(params.estimatedHours ?? 6)),
+        now,
+        now,
+      ]
+    );
+    return this.getProjectById(id)!;
+  }
+
+  public deleteProject(projectId: string): void {
+    this.driver.run('DELETE FROM portfolio_projects WHERE id = ?', [projectId]);
+  }
+
+  public createCustomOpenSkill(params: {
+    name: string;
+    groupName: string;
+    description: string;
+    icon?: string;
+    color?: string;
+  }): OpenSkillRecord {
+    const id = `skill-open-custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const now = new Date().toISOString();
+    this.driver.run(
+      `INSERT INTO open_skills (
+        id, name, group_name, description, icon, color, is_active, is_favorite,
+        status, practice_sessions_count, total_focus_minutes, earned_xp,
+        related_topic_ids_json, related_skill_ids_json, personal_notes, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, 1, 0, 'in_progress', 0, 0, 0, '[]', '[]', NULL, ?, ?)`,
+      [
+        id,
+        params.name.trim(),
+        params.groupName.trim(),
+        params.description.trim(),
+        params.icon || '⚡',
+        params.color || '#00A3FF',
+        now,
+        now,
+      ]
+    );
+    const created = this.driver.getFirst<any>('SELECT * FROM open_skills WHERE id = ?', [id]);
+    return this.mapSkillRow(created, new Set());
+  }
+
+  public deleteOpenSkill(skillId: string): void {
+    this.driver.run('DELETE FROM open_skills WHERE id = ?', [skillId]);
   }
 
   // ==========================================
@@ -750,7 +944,11 @@ export class DevelopmentRoadmapRepository {
     };
   }
 
-  private mapRoleRow(row: any): CareerRoleRecord {
+  private mapRoleRow(
+    row: any,
+    activeSkillSet?: Set<string>,
+    completedProjSet?: Set<string>
+  ): CareerRoleRecord {
     const requiredSkills: string[] = JSON.parse(row.required_skills_json || '[]');
     const recommendedProjects: string[] = JSON.parse(row.recommended_projects_json || '[]');
     const recommendedStages: number[] = JSON.parse(row.recommended_stages_json || '[]');
@@ -759,24 +957,32 @@ export class DevelopmentRoadmapRepository {
     // Calculate informational readiness score
     let matchedSkills = 0;
     if (requiredSkills.length > 0) {
-      const placeholders = requiredSkills.map(() => '?').join(',');
-      const count = this.driver.getFirst<any>(
-        `SELECT COUNT(*) as cnt FROM open_skills WHERE LOWER(name) IN (${placeholders}) AND (is_active = 1 OR status IN ('in_progress', 'completed'))`,
-        requiredSkills.map((s) => s.toLowerCase())
-      )?.cnt ?? 0;
-      matchedSkills = count;
+      if (activeSkillSet) {
+        matchedSkills = requiredSkills.filter((s) => activeSkillSet.has(s.toLowerCase())).length;
+      } else {
+        const placeholders = requiredSkills.map(() => '?').join(',');
+        const count = this.driver.getFirst<any>(
+          `SELECT COUNT(*) as cnt FROM open_skills WHERE LOWER(name) IN (${placeholders}) AND (is_active = 1 OR status IN ('in_progress', 'completed'))`,
+          requiredSkills.map((s) => s.toLowerCase())
+        )?.cnt ?? 0;
+        matchedSkills = count;
+      }
     }
 
     const skillScore = requiredSkills.length > 0 ? (matchedSkills / requiredSkills.length) * 60 : 30;
 
     let matchedProjects = 0;
     if (recommendedProjects.length > 0) {
-      const placeholders = recommendedProjects.map(() => '?').join(',');
-      const count = this.driver.getFirst<any>(
-        `SELECT COUNT(*) as cnt FROM portfolio_projects WHERE id IN (${placeholders}) AND is_completed = 1`,
-        recommendedProjects
-      )?.cnt ?? 0;
-      matchedProjects = count;
+      if (completedProjSet) {
+        matchedProjects = recommendedProjects.filter((id) => completedProjSet.has(id)).length;
+      } else {
+        const placeholders = recommendedProjects.map(() => '?').join(',');
+        const count = this.driver.getFirst<any>(
+          `SELECT COUNT(*) as cnt FROM portfolio_projects WHERE id IN (${placeholders}) AND is_completed = 1`,
+          recommendedProjects
+        )?.cnt ?? 0;
+        matchedProjects = count;
+      }
     }
 
     const projectScore = recommendedProjects.length > 0 ? (matchedProjects / recommendedProjects.length) * 40 : 20;
@@ -810,17 +1016,21 @@ export class DevelopmentRoadmapRepository {
     };
   }
 
-  private mapSkillRow(row: any): OpenSkillRecord {
+  private mapSkillRow(row: any, completedTopicSet?: Set<string>): OpenSkillRecord {
     const relatedTopicIds: string[] = JSON.parse(row.related_topic_ids_json || '[]');
 
     let completedTopicCount = 0;
     if (relatedTopicIds.length > 0) {
-      const placeholders = relatedTopicIds.map(() => '?').join(',');
-      const count = this.driver.getFirst<any>(
-        `SELECT COUNT(*) as cnt FROM roadmap_topics WHERE id IN (${placeholders}) AND is_completed = 1`,
-        relatedTopicIds
-      )?.cnt ?? 0;
-      completedTopicCount = count;
+      if (completedTopicSet) {
+        completedTopicCount = relatedTopicIds.filter((tid) => completedTopicSet.has(tid)).length;
+      } else {
+        const placeholders = relatedTopicIds.map(() => '?').join(',');
+        const count = this.driver.getFirst<any>(
+          `SELECT COUNT(*) as cnt FROM roadmap_topics WHERE id IN (${placeholders}) AND is_completed = 1`,
+          relatedTopicIds
+        )?.cnt ?? 0;
+        completedTopicCount = count;
+      }
     }
 
     const progressPercentage = relatedTopicIds.length > 0

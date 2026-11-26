@@ -12,6 +12,7 @@ import {
   TouchableOpacity,
   ScrollView,
   TextInput,
+  Modal,
   LayoutAnimation,
   Platform,
   UIManager,
@@ -22,6 +23,7 @@ import { HologramCard } from './HologramCard.tsx';
 import { AnimatedProgressBar } from './AnimatedProgressBar.tsx';
 import { ShimmerBadge } from './effects/ShimmerBadge.tsx';
 import { SystemHaptics } from '../services/haptics/index.ts';
+import { DeleteActionButton } from './common/DeleteActionButton.tsx';
 import type { ContinuousRoadmapItemRecord, RoadmapProgressMetrics } from '../database/repositories/roadmapRepository.ts';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -33,6 +35,17 @@ interface ContinuousRoadmapViewProps {
   metrics: RoadmapProgressMetrics;
   onToggleItem: (id: string, notes?: string, evidence?: string) => void;
   onToggleSubtask: (itemId: string, subtaskId: string) => void;
+  onCreateItem?: (params: {
+    title: string;
+    shortDescription: string;
+    category: string;
+    importance: 'Critical' | 'High' | 'Medium' | 'Foundational';
+    estimatedTime?: string;
+    associatedSkills?: string[];
+    xpReward?: number;
+  }) => void;
+  onDeleteItem?: (id: string) => void;
+  onCreateQuest?: (item: ContinuousRoadmapItemRecord) => void;
 }
 
 const CATEGORIES = [
@@ -52,16 +65,51 @@ const IMPORTANCE_COLORS: Record<string, string> = {
   Foundational: '#34D399',
 };
 
-export function ContinuousRoadmapView({
+export const ContinuousRoadmapView = React.memo(function ContinuousRoadmapView({
   items,
   metrics,
   onToggleItem,
   onToggleSubtask,
+  onCreateItem,
+  onDeleteItem,
+  onCreateQuest,
 }: ContinuousRoadmapViewProps) {
   const [selectedCategory, setSelectedCategory] = React.useState<string>('ALL');
   const [searchQuery, setSearchQuery] = React.useState<string>('');
   const [expandedItemId, setExpandedItemId] = React.useState<string | null>(null);
   const [collapsedCategories, setCollapsedCategories] = React.useState<Record<string, boolean>>({});
+
+  const [createVisible, setCreateVisible] = React.useState(false);
+  const [newTitle, setNewTitle] = React.useState('');
+  const [newDesc, setNewDesc] = React.useState('');
+  const [newCat, setNewCat] = React.useState(CATEGORIES[1]);
+  const [newImp, setNewImp] = React.useState<'Critical' | 'High' | 'Medium' | 'Foundational'>('High');
+  const [newTime, setNewTime] = React.useState('3 hours');
+  const [newXp, setNewXp] = React.useState('50');
+  const [newSkills, setNewSkills] = React.useState('');
+
+  const handleSaveNewItem = () => {
+    if (!newTitle.trim()) {
+      Alert.alert('Validation Error', 'Enter a roadmap node title.');
+      return;
+    }
+    onCreateItem?.({
+      title: newTitle.trim(),
+      shortDescription: newDesc.trim() || newTitle.trim(),
+      category: newCat,
+      importance: newImp,
+      estimatedTime: newTime.trim() || '2 hours',
+      xpReward: Math.max(10, parseInt(newXp, 10) || 50),
+      associatedSkills: newSkills
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    });
+    setNewTitle('');
+    setNewDesc('');
+    setNewSkills('');
+    setCreateVisible(false);
+  };
 
   const filteredItems = React.useMemo(() => {
     return items.filter((item) => {
@@ -189,6 +237,29 @@ export function ContinuousRoadmapView({
             </View>
           ))}
         </View>
+
+        {onCreateItem && (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => {
+              SystemHaptics.tap();
+              setCreateVisible(true);
+            }}
+            style={{
+              marginTop: 12,
+              backgroundColor: 'rgba(66, 191, 255, 0.16)',
+              borderWidth: 1,
+              borderColor: SYSTEM_COLORS.accentPrimary,
+              borderRadius: SYSTEM_RADII.sm,
+              paddingVertical: 10,
+              alignItems: 'center',
+            }}
+          >
+            <Text style={{ color: SYSTEM_COLORS.accentPrimary, fontSize: 11, fontWeight: '900', letterSpacing: 0.8 }}>
+              + ADD CUSTOM ROADMAP NODE
+            </Text>
+          </TouchableOpacity>
+        )}
       </HologramCard>
 
       {/* 2. Search & Category Filters */}
@@ -378,6 +449,38 @@ export function ContinuousRoadmapView({
                               {item.detailedExplanation}
                             </Text>
 
+                            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, marginBottom: 8 }}>
+                              {onCreateQuest && (
+                                <TouchableOpacity
+                                  onPress={() => {
+                                    SystemHaptics.tap();
+                                    onCreateQuest(item);
+                                  }}
+                                  style={{
+                                    paddingHorizontal: 10,
+                                    paddingVertical: 6,
+                                    borderRadius: 6,
+                                    borderWidth: 1,
+                                    borderColor: 'rgba(66, 191, 255, 0.45)',
+                                    backgroundColor: 'rgba(66, 191, 255, 0.12)',
+                                  }}
+                                >
+                                  <Text style={{ color: SYSTEM_COLORS.accentPrimary, fontSize: 10, fontWeight: '800' }}>
+                                    ⚔️ + CREATE QUEST
+                                  </Text>
+                                </TouchableOpacity>
+                              )}
+                              {onDeleteItem && (
+                                <DeleteActionButton
+                                  compact
+                                  itemName={item.title}
+                                  confirmTitle="Delete Roadmap Node"
+                                  confirmMessage={`Permanently delete "${item.title}" from the Continuous Roadmap?`}
+                                  onConfirm={() => onDeleteItem(item.id)}
+                                />
+                              )}
+                            </View>
+
                             <View style={styles.metaInfoRow}>
                               <Text style={styles.metaInfoText}>
                                 ⏱ ESTIMATED EFFORT: {item.estimatedTime}
@@ -453,9 +556,90 @@ export function ContinuousRoadmapView({
           );
         })
       )}
+
+      <Modal visible={createVisible} transparent animationType="fade" onRequestClose={() => setCreateVisible(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(4,8,16,0.88)', justifyContent: 'center', padding: 16 }}>
+          <View style={{ backgroundColor: '#0D1526', borderRadius: SYSTEM_RADII.lg, borderWidth: 1.5, borderColor: SYSTEM_COLORS.accentPrimary, padding: 16 }}>
+            <Text style={{ color: SYSTEM_COLORS.accentPrimary, fontSize: 10, fontWeight: '800', letterSpacing: 1 }}>CONTINUOUS ROADMAP</Text>
+            <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '900', marginBottom: 10 }}>ADD CUSTOM ROADMAP NODE</Text>
+
+            <TextInput
+              style={{ backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(66,191,255,0.3)', color: '#FFF', padding: 10, marginBottom: 8 }}
+              placeholder="Milestone / Topic Title"
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+              value={newTitle}
+              onChangeText={setNewTitle}
+            />
+            <TextInput
+              style={{ backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(66,191,255,0.3)', color: '#FFF', padding: 10, marginBottom: 8, minHeight: 54 }}
+              placeholder="Brief description & outcome..."
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+              multiline
+              value={newDesc}
+              onChangeText={setNewDesc}
+            />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {CATEGORIES.slice(1).map((cat) => (
+                  <TouchableOpacity
+                    key={cat}
+                    onPress={() => setNewCat(cat)}
+                    style={[styles.categoryPill, newCat === cat && styles.categoryPillActive]}
+                  >
+                    <Text style={[styles.categoryPillText, newCat === cat && styles.categoryPillTextActive]}>{cat}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </ScrollView>
+            <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+              {(['Critical', 'High', 'Medium', 'Foundational'] as const).map((imp) => (
+                <TouchableOpacity
+                  key={imp}
+                  onPress={() => setNewImp(imp)}
+                  style={[styles.categoryPill, newImp === imp && styles.categoryPillActive]}
+                >
+                  <Text style={[styles.categoryPillText, newImp === imp && styles.categoryPillTextActive]}>{imp}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+              <TextInput
+                style={{ flex: 1, backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(66,191,255,0.3)', color: '#FFF', padding: 10 }}
+                placeholder="Est. Time (2 hours)"
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+                value={newTime}
+                onChangeText={setNewTime}
+              />
+              <TextInput
+                style={{ flex: 1, backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(66,191,255,0.3)', color: '#FFF', padding: 10 }}
+                placeholder="XP Reward (50)"
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+                keyboardType="numeric"
+                value={newXp}
+                onChangeText={setNewXp}
+              />
+            </View>
+            <TextInput
+              style={{ backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(66,191,255,0.3)', color: '#FFF', padding: 10, marginBottom: 12 }}
+              placeholder="Skills (comma-separated)"
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+              value={newSkills}
+              onChangeText={setNewSkills}
+            />
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <TouchableOpacity onPress={() => setCreateVisible(false)} style={{ flex: 1, padding: 11, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(148,163,184,0.35)', alignItems: 'center' }}>
+                <Text style={{ color: '#94A3B8', fontWeight: '800' }}>CANCEL</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleSaveNewItem} style={{ flex: 2, padding: 11, borderRadius: 8, backgroundColor: SYSTEM_COLORS.accentPrimary, alignItems: 'center' }}>
+                <Text style={{ color: '#050911', fontWeight: '900' }}>+ SAVE NODE</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

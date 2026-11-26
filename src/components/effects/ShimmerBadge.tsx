@@ -15,6 +15,7 @@ import {
   SYSTEM_RADII,
   SYSTEM_TYPOGRAPHY,
 } from '../../theme/tokens.ts';
+import { useSafeIsFocused } from '../../hooks/useSafeIsFocused.ts';
 
 export type SystemRankTier = 'E' | 'D' | 'C' | 'B' | 'A' | 'S' | 'MONARCH';
 
@@ -45,7 +46,7 @@ export interface ShimmerBadgeProps {
   textStyle?: StyleProp<TextStyle>;
 }
 
-export function ShimmerBadge({
+export const ShimmerBadge = React.memo(function ShimmerBadge({
   label,
   text,
   rank,
@@ -60,6 +61,7 @@ export function ShimmerBadge({
 }: ShimmerBadgeProps) {
   const [badgeWidth, setBadgeWidth] = React.useState<number>(120);
   const shimmerAnim = React.useRef(new Animated.Value(0)).current;
+  const isFocused = useSafeIsFocused();
 
   const rankSpec = rank ? RANK_THEMES[rank] : undefined;
   const badgeColor = color ?? rankSpec?.color ?? SYSTEM_COLORS.accentPrimary;
@@ -67,6 +69,10 @@ export function ShimmerBadge({
   const badgeText = (text ?? label ?? '').toUpperCase();
 
   React.useEffect(() => {
+    if (!isFocused) {
+      shimmerAnim.setValue(0);
+      return;
+    }
     const sweepDuration = 700;
     const restDelay = Math.max(1000, shimmerInterval - sweepDuration);
 
@@ -92,7 +98,7 @@ export function ShimmerBadge({
     return () => {
       loop.stop();
     };
-  }, [shimmerInterval, shimmerAnim]);
+  }, [isFocused, shimmerInterval, shimmerAnim]);
 
   const handleLayout = (e: LayoutChangeEvent) => {
     const { width } = e.nativeEvent.layout;
@@ -183,7 +189,7 @@ export function ShimmerBadge({
       </Animated.View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   badge: {
@@ -195,9 +201,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.65,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowOpacity: 0.45,
+    shadowRadius: 5,
+    elevation: 2,
   },
   contentRow: {
     flexDirection: 'row',

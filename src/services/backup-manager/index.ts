@@ -76,6 +76,43 @@ const BACKUP_TABLES = [
   'habit_matrix_items',
   'habit_matrix_cells',
   'quest_chain_links',
+  // Solo Leveling Expansion (004)
+  'player_attribute_points',
+  'shadow_army_soldiers',
+  'player_inventory_items',
+  'daily_workout_quest_logs',
+  'hunter_titles',
+  // Regression Codex & Master RPG (005)
+  'player_master_attributes',
+  'regression_attempts',
+  'failure_analyses',
+  'repetition_training_sessions',
+  'codex_entries',
+  'reward_shop_items',
+  'reward_redemptions',
+  'companions',
+  'crafting_recipes',
+  'development_arcs',
+  // Continuous Roadmap, Habits & Fitness (006)
+  'continuous_roadmap_items',
+  'advanced_habits',
+  'habit_check_ins',
+  'fitness_training_profile',
+  'workout_sessions',
+  'workout_sets',
+  'running_sessions',
+  'nutrition_logs',
+  'supplement_logs',
+  'skincare_profile',
+  'skincare_products',
+  'exercise_library',
+  'workout_templates',
+  'recovery_logs',
+  // 10-Stage AI/ML Development Roadmap (007)
+  'roadmap_topics',
+  'portfolio_projects',
+  'open_skills',
+  'career_roles',
 ] as const;
 
 export class BackupManagerService {
@@ -101,7 +138,11 @@ export class BackupManagerService {
 
     const tablesData: Record<string, any[]> = {};
     for (const table of BACKUP_TABLES) {
-      tablesData[table] = this.driver.getAll(`SELECT * FROM ${table}`);
+      try {
+        tablesData[table] = this.driver.getAll(`SELECT * FROM ${table}`);
+      } catch {
+        // Table may not exist if database has only been migrated up to an earlier schema
+      }
     }
 
     const serializedTables = JSON.stringify(tablesData);
@@ -218,38 +259,50 @@ export class BackupManagerService {
     }
 
     // All validation passed before touching any existing rows! Now restore atomically:
-    this.driver.transaction(() => {
-      // Temporarily drop immutable xp_ledger delete trigger during full snapshot replacement, then recreate immediately
-      this.driver.exec('DROP TRIGGER IF EXISTS prevent_xp_ledger_delete;');
-      this.driver.exec('PRAGMA foreign_keys = OFF;');
+    // SQLite ignores PRAGMA foreign_keys changes inside an active transaction, so toggle outside.
+    this.driver.exec('PRAGMA foreign_keys = OFF;');
+    try {
+      this.driver.transaction(() => {
+        // Temporarily drop immutable xp_ledger delete trigger during full snapshot replacement, then recreate immediately
+        this.driver.exec('DROP TRIGGER IF EXISTS prevent_xp_ledger_delete;');
 
-      for (const table of [...BACKUP_TABLES].reverse()) {
-        this.driver.run(`DELETE FROM ${table}`);
-      }
-
-      for (const table of BACKUP_TABLES) {
-        const rows = payload.tables[table] ?? [];
-        for (const row of rows) {
-          const cols = Object.keys(row);
-          if (cols.length === 0) continue;
-          const placeholders = cols.map(() => '?').join(', ');
-          const values = cols.map((c) => row[c]);
-          this.driver.run(
-            `INSERT INTO ${table} (${cols.join(', ')}) VALUES (${placeholders})`,
-            values
-          );
+        for (const table of [...BACKUP_TABLES].reverse()) {
+          try {
+            this.driver.run(`DELETE FROM ${table}`);
+          } catch {
+            // Table may not exist if database has only been migrated up to an earlier schema
+          }
         }
-      }
 
+        for (const table of BACKUP_TABLES) {
+          const rows = payload.tables[table] ?? [];
+          for (const row of rows) {
+            const cols = Object.keys(row);
+            if (cols.length === 0) continue;
+            const placeholders = cols.map(() => '?').join(', ');
+            const values = cols.map((c) => row[c]);
+            try {
+              this.driver.run(
+                `INSERT INTO ${table} (${cols.join(', ')}) VALUES (${placeholders})`,
+                values
+              );
+            } catch {
+              // Table may not exist if database has only been migrated up to an earlier schema
+            }
+          }
+        }
+
+        this.driver.exec(`
+          CREATE TRIGGER IF NOT EXISTS prevent_xp_ledger_delete
+          BEFORE DELETE ON xp_ledger
+          BEGIN
+            SELECT RAISE(ABORT, 'xp_ledger is immutable and cannot be deleted');
+          END;
+        `);
+      });
+    } finally {
       this.driver.exec('PRAGMA foreign_keys = ON;');
-      this.driver.exec(`
-        CREATE TRIGGER IF NOT EXISTS prevent_xp_ledger_delete
-        BEFORE DELETE ON xp_ledger
-        BEGIN
-          SELECT RAISE(ABORT, 'xp_ledger is immutable and cannot be deleted');
-        END;
-      `);
-    });
+    }
 
     return {
       restoredTables: BACKUP_TABLES.length,

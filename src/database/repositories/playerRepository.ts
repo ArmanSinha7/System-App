@@ -458,6 +458,18 @@ export class PlayerRepository {
     }));
   }
 
+  public deletePersonalRecord(id: string): void {
+    this.driver.run('DELETE FROM personal_records WHERE id = ?', [id]);
+  }
+
+  public deleteAssessmentSession(id: string): void {
+    this.driver.transaction(() => {
+      this.driver.run('UPDATE metric_entries SET assessment_session_id = NULL WHERE assessment_session_id = ?', [id]);
+      this.driver.run('DELETE FROM weekly_reflections WHERE assessment_session_id = ?', [id]);
+      this.driver.run('DELETE FROM assessment_sessions WHERE id = ?', [id]);
+    });
+  }
+
   public addPersonalRecord(entry: Omit<PersonalRecordEntry, 'id'>): PersonalRecordEntry {
     const id = `pr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const now = new Date().toISOString();
@@ -474,7 +486,7 @@ export class PlayerRepository {
         entry.metricUnit,
         entry.recordedDate,
         entry.description,
-        entry.photoAssetId,
+        entry.photoAssetId ?? null,
         entry.verificationStatus,
         now,
       ]

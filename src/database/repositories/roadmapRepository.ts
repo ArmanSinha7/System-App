@@ -186,6 +186,20 @@ export class RoadmapRepository {
           [now, id]
         );
 
+        // Revert allocated attribute point
+        try {
+          this.driver.run(
+            `UPDATE player_attribute_points
+             SET total_allocated_ap = MAX(50, total_allocated_ap - 1),
+                 int_allocated = MAX(10, int_allocated - 1),
+                 updated_at = ?
+             WHERE player_id = 'player_default'`,
+            [now]
+          );
+        } catch {
+          // non-blocking
+        }
+
         return {
           item: this.getItemById(id)!,
           action: 'reverted',
@@ -219,8 +233,71 @@ export class RoadmapRepository {
     });
   }
 
-  public getProgressMetrics(): RoadmapProgressMetrics {
-    const items = this.listItems();
+  public createCustomRoadmapItem(params: {
+    title: string;
+    shortDescription: string;
+    detailedExplanation?: string;
+    category: string;
+    importance: 'Critical' | 'High' | 'Medium' | 'Foundational';
+    estimatedTime?: string;
+    associatedSkills?: string[];
+    xpReward?: number;
+  }): ContinuousRoadmapItemRecord {
+    const id = `road-custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const now = new Date().toISOString();
+    const weightMap = { Critical: 3.0, High: 2.0, Medium: 1.5, Foundational: 1.0 } as const;
+    const item: ContinuousRoadmapItemRecord = {
+      id,
+      title: params.title.trim(),
+      shortDescription: params.shortDescription.trim(),
+      detailedExplanation: (params.detailedExplanation || params.shortDescription).trim(),
+      category: params.category.trim(),
+      importance: params.importance,
+      weight: weightMap[params.importance] ?? 1.5,
+      estimatedTime: params.estimatedTime?.trim() || '2 hours',
+      associatedSkills: params.associatedSkills ?? [],
+      xpReward: Math.max(10, Math.round(params.xpReward ?? 50)),
+      isCompleted: false,
+      completedAt: null,
+      notes: null,
+      supportingEvidence: null,
+      subtasks: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    this.driver.run(
+      `INSERT INTO continuous_roadmap_items (
+        id, title, short_description, detailed_explanation, category,
+        importance, weight, estimated_time, associated_skills_json, xp_reward,
+        is_completed, completed_at, notes, supporting_evidence, subtasks_json,
+        created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, NULL, NULL, '[]', ?, ?)`,
+      [
+        item.id,
+        item.title,
+        item.shortDescription,
+        item.detailedExplanation,
+        item.category,
+        item.importance,
+        item.weight,
+        item.estimatedTime,
+        JSON.stringify(item.associatedSkills),
+        item.xpReward,
+        now,
+        now,
+      ]
+    );
+
+    return item;
+  }
+
+  public deleteRoadmapItem(id: string): void {
+    this.driver.run('DELETE FROM continuous_roadmap_items WHERE id = ?', [id]);
+  }
+
+  public getProgressMetrics(preloadedItems?: ContinuousRoadmapItemRecord[]): RoadmapProgressMetrics {
+    const items = preloadedItems ?? this.listItems();
     if (items.length === 0) {
       return {
         overallPercentage: 0,

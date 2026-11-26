@@ -540,6 +540,31 @@ export class AdvancedHabitRepository {
     });
   }
 
+  public deleteHabit(habitId: string): void {
+    this.driver.transaction(() => {
+      this.driver.run('DELETE FROM habit_check_ins WHERE habit_id = ?', [habitId]);
+      this.driver.run('DELETE FROM advanced_habits WHERE id = ?', [habitId]);
+    });
+  }
+
+  public getHeatmapHistory(days = 91): Record<string, number> {
+    const start = new Date();
+    start.setDate(start.getDate() - Math.max(1, days - 1));
+    const startDateStr = start.toISOString().slice(0, 10);
+    const rows = this.driver.getAll<{ check_in_date: string; cnt: number }>(
+      `SELECT check_in_date, COUNT(*) as cnt
+       FROM habit_check_ins
+       WHERE check_in_date >= ?
+       GROUP BY check_in_date`,
+      [startDateStr]
+    );
+    const counts: Record<string, number> = {};
+    for (const r of rows) {
+      counts[r.check_in_date] = Number(r.cnt ?? 0);
+    }
+    return counts;
+  }
+
   private mapRowToHabit(r: any): AdvancedHabitRecord {
     let weekdays: number[] = [0, 1, 2, 3, 4, 5, 6];
     try {

@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSystemState } from '../../src/providers/SystemStateProvider.tsx';
+import { useSafeIsFocused } from '../../src/hooks/useSafeIsFocused.ts';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../../src/theme/tokens.ts';
 import { SystemHaptics } from '../../src/services/haptics/index.ts';
 import { CyberneticGridBackground } from '../../src/components/effects/CyberneticGridBackground.tsx';
@@ -52,7 +53,8 @@ const QUICK_PROMPTS = [
 
 export default function AiAssistantScreen() {
   const router = useRouter();
-  const { state, createQuest, createCodexEntry } = useSystemState();
+  const isFocused = useSafeIsFocused();
+  const { state, createQuest, createCodexEntry, openQuickQuestModal } = useSystemState();
   const scrollViewRef = React.useRef<ScrollView>(null);
 
   const [inputQuery, setInputQuery] = React.useState('');
@@ -69,9 +71,9 @@ export default function AiAssistantScreen() {
     },
   ]);
 
-  // Typing animation loop
+  // Typing animation loop (pauses on screen blur)
   React.useEffect(() => {
-    if (!isTyping) return;
+    if (!isTyping || !isFocused) return;
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(typingPulseAnim, {
@@ -88,7 +90,7 @@ export default function AiAssistantScreen() {
     );
     loop.start();
     return () => loop.stop();
-  }, [isTyping, typingPulseAnim]);
+  }, [isTyping, isFocused, typingPulseAnim]);
 
   // Scroll to bottom helper
   const scrollToBottom = () => {
@@ -313,6 +315,23 @@ export default function AiAssistantScreen() {
                 <Text style={styles.promptPillText}>{prompt}</Text>
               </TouchableOpacity>
             ))}
+            <TouchableOpacity
+              style={[styles.promptPill, { borderColor: '#34D399', backgroundColor: 'rgba(52, 211, 153, 0.14)' }]}
+              onPress={() => {
+                SystemHaptics.tap();
+                openQuickQuestModal({
+                  title: 'AI Tactical Directive',
+                  category: 'Personal development',
+                  branch: 'INT',
+                  baseXp: 35,
+                  sourceLabel: 'System AI Core',
+                });
+              }}
+              activeOpacity={0.75}
+            >
+              <Text style={styles.promptPillIcon}>⚔️</Text>
+              <Text style={[styles.promptPillText, { color: '#34D399' }]}>+ ADD QUEST</Text>
+            </TouchableOpacity>
           </ScrollView>
         </View>
 
@@ -498,6 +517,32 @@ export default function AiAssistantScreen() {
                       <View style={styles.affirmationBox}>
                         <Text style={styles.affirmationText}>{msg.coachAdvice.hunterAffirmation}</Text>
                       </View>
+                      <TouchableOpacity
+                        style={{
+                          marginTop: 8,
+                          paddingVertical: 8,
+                          borderRadius: SYSTEM_RADII.sm,
+                          borderWidth: 1,
+                          borderColor: 'rgba(66, 191, 255, 0.45)',
+                          backgroundColor: 'rgba(66, 191, 255, 0.12)',
+                          alignItems: 'center',
+                        }}
+                        onPress={() => {
+                          SystemHaptics.tap();
+                          openQuickQuestModal({
+                            title: msg.coachAdvice?.tacticalRecommendations[0] || 'System Coach Directive',
+                            description: msg.coachAdvice?.tacticalDirective,
+                            category: 'Personal development',
+                            branch: 'INT',
+                            baseXp: 40,
+                            sourceLabel: 'System AI Coach',
+                          });
+                        }}
+                      >
+                        <Text style={{ color: '#42BFFF', fontSize: 10.5, fontWeight: '900', letterSpacing: 0.7 }}>
+                          + FORGE QUEST FROM ADVICE
+                        </Text>
+                      </TouchableOpacity>
                     </View>
                   )}
                 </View>

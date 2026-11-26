@@ -17,6 +17,7 @@ import {
   ShimmerBadge,
   PulsingGlowBorder,
 } from '../../src/components/effects/index.ts';
+import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
 import { useSystemState } from '../../src/hooks/useSystemState.ts';
 import { SystemHaptics } from '../../src/services/haptics/index.ts';
 import type { RewardShopItem, RewardRedemption } from '../../src/types/domain.ts';
@@ -37,7 +38,15 @@ const PRESET_EMOJIS = ['🍣', '🎮', '🥾', '☕', '📚', '🎬', '🍕', '�
 
 export default function RewardShopScreen() {
   const router = useRouter();
-  const { state, redeemReward, createCustomReward, awardCoins } = useSystemState();
+  const {
+    state,
+    redeemReward,
+    createCustomReward,
+    deleteRewardItem,
+    deleteRedemption,
+    awardCoins,
+    openQuickQuestModal,
+  } = useSystemState();
 
   const [selectedCategory, setSelectedCategory] = React.useState<FilterCategory>('ALL');
   const [isCreateModalVisible, setIsCreateModalVisible] = React.useState(false);
@@ -70,11 +79,12 @@ export default function RewardShopScreen() {
     );
   }
 
-  const { masterAttributes, rewardShopItems, rewardRedemptions } = state;
+  const { masterAttributes, rewardShopItems = [], rewardRedemptions = [] } = state;
   const currentCoinBalance = masterAttributes?.coinBalance ?? 0;
 
   // Filter rewards based on selected category tab
-  const filteredRewards = rewardShopItems.filter((item) => {
+  const itemsList = rewardShopItems || [];
+  const filteredRewards = itemsList.filter((item) => {
     if (selectedCategory === 'ALL') return true;
     if (selectedCategory === 'CUSTOM') return item.isCustom || item.category === 'custom';
     if (selectedCategory === 'TREATS') return item.category === 'treat';
@@ -267,6 +277,33 @@ export default function RewardShopScreen() {
           <Text style={styles.createActionArrow}>▶</Text>
         </TouchableOpacity>
 
+        <TouchableOpacity
+          style={{
+            marginBottom: 14,
+            paddingVertical: 10,
+            borderRadius: SYSTEM_RADII.sm,
+            borderWidth: 1,
+            borderColor: 'rgba(66, 191, 255, 0.45)',
+            backgroundColor: 'rgba(66, 191, 255, 0.1)',
+            alignItems: 'center',
+          }}
+          onPress={() => {
+            SystemHaptics.tap();
+            openQuickQuestModal({
+              title: 'Earn Discipline Coins',
+              description: 'Execute a focused objective to fund your real-life rewards.',
+              category: 'Discipline',
+              branch: 'DISC',
+              baseXp: 35,
+              sourceLabel: 'Reward Shop',
+            });
+          }}
+        >
+          <Text style={{ color: '#42BFFF', fontSize: 11, fontWeight: '900', letterSpacing: 0.8 }}>
+            ⚔️ + FORGE COIN-EARNING QUEST
+          </Text>
+        </TouchableOpacity>
+
         {/* Category Filter Tabs */}
         <View style={styles.categoryFilterSection}>
           <Text style={styles.sectionHeaderLabel}>MARKETPLACE CATALOG // CATEGORIES</Text>
@@ -277,7 +314,7 @@ export default function RewardShopScreen() {
           >
             {FILTER_TABS.map((tab) => {
               const isActive = selectedCategory === tab;
-              const count = rewardShopItems.filter((item) => {
+              const count = (rewardShopItems || []).filter((item) => {
                 if (tab === 'ALL') return true;
                 if (tab === 'CUSTOM') return item.isCustom || item.category === 'custom';
                 if (tab === 'TREATS') return item.category === 'treat';
@@ -348,6 +385,13 @@ export default function RewardShopScreen() {
                       <View style={styles.categoryBadge}>
                         <Text style={styles.categoryBadgeText}>{item.category.toUpperCase()}</Text>
                       </View>
+                      <DeleteActionButton
+                        compact
+                        itemName={item.title}
+                        confirmTitle="Delete Reward"
+                        confirmMessage={`Remove "${item.title}" from the Reward Shop?`}
+                        onConfirm={() => deleteRewardItem(item.id)}
+                      />
                     </View>
                   </View>
 
@@ -411,9 +455,18 @@ export default function RewardShopScreen() {
                       <Text style={styles.redemptionDate}>{formatDate(r.redeemedAt)}</Text>
                     </View>
                   </View>
-                  <View style={styles.redemptionCostBox}>
-                    <Text style={styles.redemptionCostText}>-{r.coinsSpent} COINS</Text>
-                    <Text style={styles.redemptionApprovedTag}>APPROVED</Text>
+                  <View style={[styles.redemptionCostBox, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text style={styles.redemptionCostText}>-{r.coinsSpent} COINS</Text>
+                      <Text style={styles.redemptionApprovedTag}>APPROVED</Text>
+                    </View>
+                    <DeleteActionButton
+                      compact
+                      itemName={r.rewardTitle}
+                      confirmTitle="Delete Redemption Log"
+                      confirmMessage={`Remove redemption record "${r.rewardTitle}"?`}
+                      onConfirm={() => deleteRedemption(r.id)}
+                    />
                   </View>
                 </View>
               ))}

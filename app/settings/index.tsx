@@ -123,7 +123,7 @@ export default function SettingsScreen() {
               </Text>
               <ShimmerBadge
                 rank="B"
-                text={`STREAK: ${state?.profile.currentStreakDays ?? 0}D`}
+                text={`STREAK: ${state?.profile?.currentStreakDays ?? 0}D`}
                 color="#34D399"
                 crest="▲"
                 size="sm"

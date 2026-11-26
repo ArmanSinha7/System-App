@@ -13,6 +13,7 @@ import {
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../theme/tokens.ts';
 import { PulsingGlowBorder, ShimmerBadge } from './effects/index.ts';
 import { SystemHaptics } from '../services/haptics/index.ts';
+import { useSystemState } from '../providers/SystemStateProvider.tsx';
 
 interface ProtocolItem {
   id: string;
@@ -35,10 +36,47 @@ const EVENING_ITEMS: ProtocolItem[] = [
   { id: 'pm_tomorrow', label: 'Define Tomorrow’s Top 3 Targets', category: 'PM', hint: 'Pre-commit goals to eliminate decision fatigue' },
 ];
 
-export function DailyProtocolChecklist() {
+export const DailyProtocolChecklist = React.memo(function DailyProtocolChecklist() {
+  const { driver } = useSystemState();
   const [completedIds, setCompletedIds] = React.useState<Set<string>>(new Set());
   const [activeTab, setActiveTab] = React.useState<'AM' | 'PM'>('AM');
   const [customItems, setCustomItems] = React.useState<ProtocolItem[]>([]);
+
+  // Load persisted custom protocol directives from SQLite app_settings
+  React.useEffect(() => {
+    if (!driver) return;
+    try {
+      const row = driver.getFirst<{ value_json: string }>(
+        'SELECT value_json FROM app_settings WHERE key = ?',
+        ['custom_protocol_items']
+      );
+      if (row?.value_json) {
+        const parsed = JSON.parse(row.value_json);
+        if (Array.isArray(parsed)) {
+          setCustomItems(parsed);
+        }
+      }
+    } catch {
+      // Non-blocking fallback to in-memory
+    }
+  }, [driver]);
+
+  const persistCustomItems = React.useCallback(
+    (nextItems: ProtocolItem[]) => {
+      if (!driver) return;
+      try {
+        driver.run(
+          `INSERT INTO app_settings (key, value_json, updated_at)
+           VALUES (?, ?, ?)
+           ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+          ['custom_protocol_items', JSON.stringify(nextItems), new Date().toISOString()]
+        );
+      } catch {
+        // Non-blocking fallback
+      }
+    },
+    [driver]
+  );
 
   // Add Item Modal State
   const [modalVisible, setModalVisible] = React.useState(false);
@@ -78,7 +116,11 @@ export function DailyProtocolChecklist() {
       hint: newHint.trim() || 'Custom user directive',
       category: newCategory,
     };
-    setCustomItems((prev) => [...prev, newItem]);
+    setCustomItems((prev) => {
+      const next = [...prev, newItem];
+      persistCustomItems(next);
+      return next;
+    });
     setNewTitle('');
     setNewHint('');
     setModalVisible(false);
@@ -87,6 +129,23 @@ export function DailyProtocolChecklist() {
       `[✓] Added "${newItem.label}" to the ${newCategory === 'AM' ? 'Morning Awakening' : 'Evening Shutdown'} Protocol.`
     );
   };
+
+  const handleDeleteCustomItem = React.useCallback(
+    (itemId: string) => {
+      SystemHaptics.tap();
+      setCustomItems((prev) => {
+        const next = prev.filter((item) => item.id !== itemId);
+        persistCustomItems(next);
+        return next;
+      });
+      setCompletedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(itemId);
+        return next;
+      });
+    },
+    [persistCustomItems]
+  );
 
   const handleClaimProtocolXp = () => {
     SystemHaptics.questComplete();
@@ -127,8 +186,7 @@ export function DailyProtocolChecklist() {
         <ImageBackground
           source={require('../../assets/images/rock_lee_effort.png')}
           style={styles.bannerImage}
-          blurRadius={10}
-          imageStyle={{ opacity: 0.3 }}
+          imageStyle={{ opacity: 0.24 }}
           resizeMode="cover"
         >
           <View style={styles.bannerOverlay}>
@@ -169,6 +227,7 @@ export function DailyProtocolChecklist() {
       <View style={styles.list}>
         {items.map((item) => {
           const isDone = completedIds.has(item.id);
+          const isCustom = item.id.startsWith('custom_protocol_');
           return (
             <TouchableOpacity
               key={item.id}
@@ -185,6 +244,15 @@ export function DailyProtocolChecklist() {
                 </Text>
                 <Text style={styles.itemHint}>{item.hint}</Text>
               </View>
+              {isCustom && (
+                <TouchableOpacity
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  onPress={() => handleDeleteCustomItem(item.id)}
+                  style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 4, borderWidth: 1, borderColor: 'rgba(248,113,113,0.4)', backgroundColor: 'rgba(248,113,113,0.1)' }}
+                >
+                  <Text style={{ color: SYSTEM_COLORS.danger, fontSize: 10, fontWeight: '800' }}>✕</Text>
+                </TouchableOpacity>
+              )}
             </TouchableOpacity>
           );
         })}
@@ -270,7 +338,7 @@ export function DailyProtocolChecklist() {
       </Modal>
     </PulsingGlowBorder>
   );
-}
+});
 
 const styles = StyleSheet.create({
   outerWrapper: {

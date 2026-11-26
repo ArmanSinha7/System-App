@@ -60,7 +60,7 @@ const TECH_SKILL_OPTIONS = [
   'Product Design',
 ];
 
-export function HunterAwakeningModal({
+export const HunterAwakeningModal = React.memo(function HunterAwakeningModal({
   visible,
   initialName = 'PLAYER ONE',
   onClose,
@@ -573,7 +573,7 @@ export function HunterAwakeningModal({
       </CyberneticGridBackground>
     </Modal>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

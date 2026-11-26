@@ -1,6 +1,8 @@
 import * as React from 'react';
 import {
   ScrollView,
+  FlatList,
+  Image,
   View,
   Text,
   TextInput,
@@ -9,6 +11,8 @@ import {
   Alert,
   Modal,
 } from 'react-native';
+import { ModeTransitionView } from '../../src/components/common/ModeTransitionView.tsx';
+import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
 import { HologramCard } from '../../src/components/HologramCard.tsx';
 import { XpProgressBar } from '../../src/components/XpProgressBar.tsx';
 import {
@@ -28,6 +32,7 @@ import {
   PulsingGlowBorder,
   ShimmerBadge,
 } from '../../src/components/effects/index.ts';
+import { OpenSkillCard } from '../../src/components/skills/index.ts';
 import { SystemHaptics } from '../../src/services/haptics/index.ts';
 
 const BRANCH_TABS: AttributeCode[] = ['INT', 'STR', 'END', 'DISC', 'VIT', 'GROWTH'];
@@ -61,6 +66,10 @@ export default function SkillsScreen() {
     toggleOpenSkillActive,
     toggleOpenSkillFavorite,
     recordSkillPractice,
+    createCustomOpenSkill,
+    deleteOpenSkill,
+    deleteSkillNode,
+    openQuickQuestModal,
   } = useSystemState();
 
   // Mode: Open Skill Directory (12 Groups) vs Legacy Attribute Tree
@@ -87,6 +96,66 @@ export default function SkillsScreen() {
   const [customXpStr, setCustomXpStr] = React.useState('250');
   const [selectedPrereqId, setSelectedPrereqId] = React.useState<string | null>(null);
 
+  // Custom Open Skill modal state
+  const [openSkillModalVisible, setOpenSkillModalVisible] = React.useState(false);
+  const [newOpenSkillName, setNewOpenSkillName] = React.useState('');
+  const [newOpenSkillGroup, setNewOpenSkillGroup] = React.useState<string>(SKILL_GROUPS[0]);
+  const [newOpenSkillDesc, setNewOpenSkillDesc] = React.useState('');
+
+  const openSkills = state?.openSkills ?? [];
+
+  // Open Skills filtering (always called before early return)
+  const filteredSkills = React.useMemo(() => {
+    return openSkills.filter((s) => {
+      if (selectedGroup !== 'ALL' && s.groupName !== selectedGroup) return false;
+      if (statusFilter === 'ACTIVE' && !s.isActive) return false;
+      if (statusFilter === 'FAVORITES' && !s.isFavorite) return false;
+      if (statusFilter === 'IN_PROGRESS' && s.status !== 'in_progress') return false;
+      if (statusFilter === 'COMPLETED' && s.status !== 'completed') return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const matchName = s.name.toLowerCase().includes(q);
+        const matchDesc = s.description.toLowerCase().includes(q);
+        const matchGroup = s.groupName.toLowerCase().includes(q);
+        if (!matchName && !matchDesc && !matchGroup) return false;
+      }
+      return true;
+    });
+  }, [openSkills, selectedGroup, statusFilter, searchQuery]);
+
+  // Single-pass summary & per-group counters (eliminates repeated .filter passes in JSX)
+  const skillsSummary = React.useMemo(() => {
+    let activeCount = 0;
+    let completedCount = 0;
+    let totalMinutes = 0;
+    let totalXp = 0;
+    const groupCounts: Record<string, number> = {};
+    for (const s of openSkills) {
+      if (s.isActive) activeCount++;
+      if (s.status === 'completed') completedCount++;
+      totalMinutes += s.totalFocusMinutes || 0;
+      totalXp += s.earnedXp || 0;
+      groupCounts[s.groupName] = (groupCounts[s.groupName] || 0) + 1;
+    }
+    return {
+      totalCount: openSkills.length,
+      activeCount,
+      completedCount,
+      totalMinutes,
+      totalXp,
+      groupCounts,
+    };
+  }, [openSkills]);
+
+  // Handle Practice Log (always called before early return)
+  const handleOpenPracticeModal = React.useCallback((skill: OpenSkillRecord) => {
+    SystemHaptics.tap();
+    setTargetSkill(skill);
+    setPracticeMinutes(30);
+    setPracticeNotes('');
+    setPracticeModalVisible(true);
+  }, []);
+
   if (!state) {
     return (
       <CyberneticGridBackground
@@ -103,40 +172,15 @@ export default function SkillsScreen() {
     );
   }
 
-  const { branches, nodes, openSkills = [] } = state;
-
-  // Open Skills filtering
-  const filteredSkills = openSkills.filter((s) => {
-    if (selectedGroup !== 'ALL' && s.groupName !== selectedGroup) return false;
-    if (statusFilter === 'ACTIVE' && !s.isActive) return false;
-    if (statusFilter === 'FAVORITES' && !s.isFavorite) return false;
-    if (statusFilter === 'IN_PROGRESS' && s.status !== 'in_progress') return false;
-    if (statusFilter === 'COMPLETED' && s.status !== 'completed') return false;
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const matchName = s.name.toLowerCase().includes(q);
-      const matchDesc = s.description.toLowerCase().includes(q);
-      const matchGroup = s.groupName.toLowerCase().includes(q);
-      if (!matchName && !matchDesc && !matchGroup) return false;
-    }
-    return true;
-  });
-
-  // Directory summary stats
-  const totalSkillsCount = openSkills.length;
-  const activeSkillsCount = openSkills.filter((s) => s.isActive).length;
-  const completedSkillsCount = openSkills.filter((s) => s.status === 'completed').length;
-  const totalMinutesInvested = openSkills.reduce((acc, s) => acc + (s.totalFocusMinutes || 0), 0);
-  const totalSkillXpEarned = openSkills.reduce((acc, s) => acc + (s.earnedXp || 0), 0);
-
-  // Handle Practice Log
-  const handleOpenPracticeModal = (skill: OpenSkillRecord) => {
-    SystemHaptics.tap();
-    setTargetSkill(skill);
-    setPracticeMinutes(30);
-    setPracticeNotes('');
-    setPracticeModalVisible(true);
-  };
+  const { branches, nodes } = state;
+  const {
+    totalCount: totalSkillsCount,
+    activeCount: activeSkillsCount,
+    completedCount: completedSkillsCount,
+    totalMinutes: totalMinutesInvested,
+    totalXp: totalSkillXpEarned,
+    groupCounts,
+  } = skillsSummary;
 
   const handleConfirmPractice = () => {
     if (!targetSkill) return;
@@ -234,21 +278,24 @@ export default function SkillsScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 84 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Mentor Motivation Quote Banner */}
-        <View style={styles.mentorBanner}>
-          <View style={styles.mentorReticleTL} />
-          <View style={styles.mentorReticleTR} />
-          <View style={styles.mentorReticleBL} />
-          <View style={styles.mentorReticleBR} />
-          <View style={styles.mentorHeader}>
-            <View style={styles.mentorBadge}>
-              <Text style={styles.mentorBadgeText}>[ SOVEREIGN MENTOR // ENCRID ]</Text>
+        {/* Mentor Motivation & Citadel of Knowledge Banner */}
+        <View style={[styles.mentorBanner, { overflow: 'hidden', padding: 0 }]}>
+          <Image
+            source={require('../../assets/images/banners/citadel_knowledge.jpg')}
+            resizeMode="cover"
+            style={{ width: '100%', height: 92 }}
+          />
+          <View style={{ padding: 14, backgroundColor: 'rgba(7, 11, 20, 0.86)' }}>
+            <View style={styles.mentorHeader}>
+              <View style={styles.mentorBadge}>
+                <Text style={styles.mentorBadgeText}>[ SOVEREIGN CITADEL // ENCRID ]</Text>
+              </View>
+              <Text style={styles.mentorRankText}>ZERO SKILL LOCKS</Text>
             </View>
-            <Text style={styles.mentorRankText}>IRON WILL ADVISOR</Text>
+            <Text style={styles.mentorQuote}>
+              "Skill mastery does not wait for permission. Study multiple disciplines simultaneously, combine techniques at will, and forge your sovereign domain."
+            </Text>
           </View>
-          <Text style={styles.mentorQuote}>
-            "Skill mastery does not wait for permission. Study multiple disciplines simultaneously, combine techniques at will, and forge your sovereign domain."
-          </Text>
         </View>
 
         {/* View Mode Switcher: Open 12-Group Directory vs Attribute Tree */}
@@ -261,7 +308,7 @@ export default function SkillsScreen() {
             ]}
             onPress={() => {
               SystemHaptics.tap();
-              setViewMode('OPEN_DIRECTORY');
+              React.startTransition(() => setViewMode('OPEN_DIRECTORY'));
             }}
           >
             <Text
@@ -270,7 +317,7 @@ export default function SkillsScreen() {
                 viewMode === 'OPEN_DIRECTORY' && styles.viewModeButtonTextActive,
               ]}
             >
-              12-GROUP OPEN DIRECTORY (90)
+              12-GROUP OPEN DIRECTORY ({totalSkillsCount})
             </Text>
           </TouchableOpacity>
 
@@ -282,7 +329,7 @@ export default function SkillsScreen() {
             ]}
             onPress={() => {
               SystemHaptics.tap();
-              setViewMode('ATTRIBUTE_TREE');
+              React.startTransition(() => setViewMode('ATTRIBUTE_TREE'));
             }}
           >
             <Text
@@ -295,6 +342,8 @@ export default function SkillsScreen() {
             </Text>
           </TouchableOpacity>
         </View>
+
+        <ModeTransitionView modeKey={`${viewMode}-${selectedBranch}`}>
 
         {/* ========================================================================= */}
         {/* MODE 1: OPEN SKILLS DIRECTORY (12 GROUPS, COMPLETELY UNLOCKED) */}
@@ -416,7 +465,7 @@ export default function SkillsScreen() {
 
                 {SKILL_GROUPS.map((grp) => {
                   const isActive = selectedGroup === grp;
-                  const groupCount = openSkills.filter((s) => s.groupName === grp).length;
+                  const groupCount = groupCounts[grp] || 0;
                   return (
                     <TouchableOpacity
                       key={grp}
@@ -443,7 +492,55 @@ export default function SkillsScreen() {
               </ScrollView>
             </View>
 
-            {/* Skill Cards Directory */}
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  SystemHaptics.tap();
+                  setNewOpenSkillGroup(selectedGroup === 'ALL' ? SKILL_GROUPS[0] : selectedGroup);
+                  setOpenSkillModalVisible(true);
+                }}
+                style={{
+                  flex: 1,
+                  paddingVertical: 10,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: 'rgba(56, 189, 248, 0.5)',
+                  backgroundColor: 'rgba(56, 189, 248, 0.14)',
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ color: '#38BDF8', fontSize: 11, fontWeight: '900' }}>
+                  + ADD CUSTOM SKILL
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  SystemHaptics.tap();
+                  openQuickQuestModal({
+                    branch: 'INT',
+                    category: 'Technology',
+                    sourceLabel: 'Skill Directory',
+                  });
+                }}
+                style={{
+                  flex: 1,
+                  paddingVertical: 10,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: 'rgba(167, 139, 250, 0.5)',
+                  backgroundColor: 'rgba(167, 139, 250, 0.14)',
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ color: '#A78BFA', fontSize: 11, fontWeight: '900' }}>
+                  ⚔️ + ADD QUEST
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Skill Cards Directory (Virtualized via FlatList) */}
             <View style={styles.skillsListContainer}>
               <View style={styles.skillsCountHeader}>
                 <Text style={styles.skillsCountTitle}>
@@ -461,150 +558,33 @@ export default function SkillsScreen() {
                   </Text>
                 </View>
               ) : (
-                filteredSkills.map((skill) => {
-                  const statusColors: Record<string, string> = {
-                    not_started: '#64748B',
-                    in_progress: '#38bdf8',
-                    completed: '#34D399',
-                    needs_review: '#F5C66A',
-                  };
-                  const statusBorder = statusColors[skill.status] || '#64748B';
-
-                  return (
-                    <View key={skill.id} style={styles.skillCardWrapper}>
-                      <PulsingGlowBorder
-                        color={skill.isActive ? '#38bdf8' : skill.status === 'completed' ? '#34D399' : '#1e293b'}
-                        statusTag={
-                          skill.status === 'completed'
-                            ? '[MASTERED]'
-                            : skill.isActive
-                            ? '[LEARNING ACTIVE]'
-                            : skill.status === 'in_progress'
-                            ? '[IN PROGRESS]'
-                            : '[AVAILABLE]'
-                        }
-                        pulse={skill.isActive}
-                        cornerAccents={true}
-                        showStatusTag={true}
-                        pulseSpeed={2400}
-                      >
-                        <View style={styles.skillCardInner}>
-                          {/* Top Row: Icon, Title, Group, Star */}
-                          <View style={styles.skillHeaderRow}>
-                            <View style={styles.skillTitleGroup}>
-                              <View style={styles.skillTitleWithIcon}>
-                                <Text style={styles.skillNameText}>{skill.name}</Text>
-                                {skill.isActive && (
-                                  <View style={styles.activeDotBadge}>
-                                    <View style={styles.activeDot} />
-                                    <Text style={styles.activeDotText}>ACTIVE</Text>
-                                  </View>
-                                )}
-                              </View>
-                              <Text style={styles.skillGroupTag}>
-                                {skill.groupName.toUpperCase()}
-                              </Text>
-                            </View>
-
-                            <View style={styles.headerRightActions}>
-                              <TouchableOpacity
-                                onPress={() => {
-                                  SystemHaptics.tap();
-                                  toggleOpenSkillFavorite(skill.id);
-                                }}
-                                style={styles.favoriteButton}
-                              >
-                                <Text style={styles.favoriteButtonText}>
-                                  {skill.isFavorite ? '★' : '☆'}
-                                </Text>
-                              </TouchableOpacity>
-                            </View>
-                          </View>
-
-                          {/* Description */}
-                          <Text style={styles.skillDescText}>{skill.description}</Text>
-
-                          {/* Related Skills Tags (Clickable for Discovery) */}
-                          {skill.relatedSkillIds && skill.relatedSkillIds.length > 0 && (
-                            <View style={styles.relatedSkillsSection}>
-                              <Text style={styles.relatedSectionLabel}>RELATED SKILLS:</Text>
-                              <View style={styles.relatedTagsRow}>
-                                {skill.relatedSkillIds.map((relName, idx) => (
-                                  <TouchableOpacity
-                                    key={idx}
-                                    onPress={() => {
-                                      SystemHaptics.tap();
-                                      setSearchQuery(relName);
-                                    }}
-                                    style={styles.relatedTag}
-                                  >
-                                    <Text style={styles.relatedTagText}>{relName}</Text>
-                                  </TouchableOpacity>
-                                ))}
-                              </View>
-                            </View>
-                          )}
-
-                          {/* Focus & Practice Stats */}
-                          <View style={styles.skillStatsBar}>
-                            <View style={styles.skillStatItem}>
-                              <Text style={styles.skillStatLabel}>PRACTICE SESSIONS</Text>
-                              <Text style={styles.skillStatValue}>
-                                {skill.practiceSessionsCount || 0}
-                              </Text>
-                            </View>
-                            <View style={styles.skillStatItem}>
-                              <Text style={styles.skillStatLabel}>FOCUS TIME</Text>
-                              <Text style={styles.skillStatValue}>
-                                {skill.totalFocusMinutes || 0} min
-                              </Text>
-                            </View>
-                            <View style={styles.skillStatItem}>
-                              <Text style={styles.skillStatLabel}>EARNED XP</Text>
-                              <Text style={[styles.skillStatValue, { color: '#38bdf8' }]}>
-                                +{skill.earnedXp || 0} XP
-                              </Text>
-                            </View>
-                          </View>
-
-                          {/* Action Buttons Row */}
-                          <View style={styles.skillActionsRow}>
-                            {/* Start Learning / Active Toggle */}
-                            <TouchableOpacity
-                              activeOpacity={0.8}
-                              onPress={() => {
-                                SystemHaptics.tap();
-                                toggleOpenSkillActive(skill.id);
-                              }}
-                              style={[
-                                styles.toggleActiveBtn,
-                                skill.isActive && styles.toggleActiveBtnOn,
-                              ]}
-                            >
-                              <Text
-                                style={[
-                                  styles.toggleActiveBtnText,
-                                  skill.isActive && styles.toggleActiveBtnTextOn,
-                                ]}
-                              >
-                                {skill.isActive ? '✓ ACTIVE IN FOCUS' : '+ START LEARNING'}
-                              </Text>
-                            </TouchableOpacity>
-
-                            {/* Deliberate Practice Button */}
-                            <TouchableOpacity
-                              activeOpacity={0.8}
-                              onPress={() => handleOpenPracticeModal(skill)}
-                              style={styles.logPracticeBtn}
-                            >
-                              <Text style={styles.logPracticeBtnText}>⚡ LOG PRACTICE</Text>
-                            </TouchableOpacity>
-                          </View>
-                        </View>
-                      </PulsingGlowBorder>
-                    </View>
-                  );
-                })
+                <FlatList
+                  data={filteredSkills}
+                  keyExtractor={(skill) => skill.id}
+                  scrollEnabled={false}
+                  initialNumToRender={6}
+                  maxToRenderPerBatch={6}
+                  windowSize={5}
+                  renderItem={({ item: skill }) => (
+                    <OpenSkillCard
+                      skill={skill}
+                      onToggleFavorite={toggleOpenSkillFavorite}
+                      onToggleActive={toggleOpenSkillActive}
+                      onOpenPractice={handleOpenPracticeModal}
+                      onSelectRelatedSkill={setSearchQuery}
+                      onDeleteSkill={deleteOpenSkill}
+                      onCreateQuestFromSkill={(s) =>
+                        openQuickQuestModal({
+                          title: `Practice ${s.name}`,
+                          description: s.description,
+                          category: 'Technology',
+                          branch: 'INT',
+                          sourceLabel: 'Open Skill',
+                        })
+                      }
+                    />
+                  )}
+                />
               )}
             </View>
           </View>
@@ -879,6 +859,37 @@ export default function SkillsScreen() {
                             </TouchableOpacity>
                           </View>
                         )}
+
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(148,163,184,0.14)' }}>
+                          <TouchableOpacity
+                            onPress={() =>
+                              openQuickQuestModal({
+                                title: `${node.name} Training Quest`,
+                                description: node.description,
+                                branch: selectedBranch,
+                                category: selectedBranch === 'STR' || selectedBranch === 'VIT' || selectedBranch === 'END' ? 'Physical' : 'Technology',
+                                sourceLabel: `${selectedBranch} Skill Tree`,
+                              })
+                            }
+                            style={{
+                              paddingHorizontal: 10,
+                              paddingVertical: 5,
+                              borderRadius: 6,
+                              borderWidth: 1,
+                              borderColor: 'rgba(66, 191, 255, 0.45)',
+                              backgroundColor: 'rgba(66, 191, 255, 0.12)',
+                            }}
+                          >
+                            <Text style={{ color: '#42BFFF', fontSize: 10, fontWeight: '800' }}>⚔️ + ADD QUEST</Text>
+                          </TouchableOpacity>
+                          <DeleteActionButton
+                            compact
+                            itemName={node.name}
+                            confirmTitle="Delete Skill Node"
+                            confirmMessage={`Permanently delete skill node "${node.name}" from ${selectedBranch}?`}
+                            onConfirm={() => deleteSkillNode(node.id)}
+                          />
+                        </View>
                       </View>
                     </PulsingGlowBorder>
                   </View>
@@ -887,9 +898,120 @@ export default function SkillsScreen() {
             )}
           </View>
         )}
+        </ModeTransitionView>
 
         <View style={styles.bottomSpacer} />
       </ScrollView>
+
+      {/* Add Custom Open Skill Modal */}
+      <Modal
+        visible={openSkillModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setOpenSkillModalVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>+ ADD CUSTOM OPEN SKILL</Text>
+            <Text style={styles.modalSubtitle}>Add any domain, framework, language, or craft (unlocked Day 1).</Text>
+
+            <Text style={styles.modalLabel}>SKILL NAME</Text>
+            <TextInput
+              style={{
+                backgroundColor: '#070B14',
+                borderRadius: 8,
+                borderWidth: 1,
+                borderColor: 'rgba(66,191,255,0.35)',
+                color: '#F8FAFC',
+                padding: 10,
+                marginBottom: 10,
+              }}
+              value={newOpenSkillName}
+              onChangeText={setNewOpenSkillName}
+              placeholder="e.g. CUDA Kernel Optimization"
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+            />
+
+            <Text style={styles.modalLabel}>SKILL DESCRIPTION</Text>
+            <TextInput
+              style={{
+                backgroundColor: '#070B14',
+                borderRadius: 8,
+                borderWidth: 1,
+                borderColor: 'rgba(66,191,255,0.35)',
+                color: '#F8FAFC',
+                padding: 10,
+                marginBottom: 10,
+                minHeight: 54,
+              }}
+              value={newOpenSkillDesc}
+              onChangeText={setNewOpenSkillDesc}
+              multiline
+              placeholder="Core mastery outcomes & applications..."
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+            />
+
+            <Text style={styles.modalLabel}>GROUP</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {SKILL_GROUPS.map((g) => {
+                  const active = newOpenSkillGroup === g;
+                  return (
+                    <TouchableOpacity
+                      key={g}
+                      onPress={() => setNewOpenSkillGroup(g)}
+                      style={[styles.groupPill, active && styles.groupPillActive]}
+                    >
+                      <Text style={[styles.groupPillText, active && styles.groupPillTextActive]}>{g}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </ScrollView>
+
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <TouchableOpacity
+                onPress={() => setOpenSkillModalVisible(false)}
+                style={{
+                  flex: 1,
+                  paddingVertical: 11,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: 'rgba(148,163,184,0.35)',
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ color: '#94A3B8', fontWeight: '800' }}>CANCEL</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  if (!newOpenSkillName.trim()) {
+                    Alert.alert('Validation Error', 'Enter a skill name.');
+                    return;
+                  }
+                  createCustomOpenSkill({
+                    name: newOpenSkillName.trim(),
+                    groupName: newOpenSkillGroup,
+                    description: newOpenSkillDesc.trim() || `${newOpenSkillGroup} specialization`,
+                  });
+                  setNewOpenSkillName('');
+                  setNewOpenSkillDesc('');
+                  setOpenSkillModalVisible(false);
+                }}
+                style={{
+                  flex: 2,
+                  paddingVertical: 11,
+                  borderRadius: 8,
+                  backgroundColor: '#38BDF8',
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ color: '#050911', fontWeight: '900' }}>+ ENROLL SKILL</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* Deliberate Practice Modal */}
       <Modal

@@ -254,6 +254,11 @@ export class SoloLevelingRepository {
   }
 
   private ensureDefaultShadowsSeeded(): void {
+    const seededFlag = this.db.getFirst<{ value_json: string }>(
+      `SELECT value_json FROM app_settings WHERE key = 'solo_default_shadows_seeded';`
+    );
+    if (seededFlag) return;
+
     const defaultShadows = [
       {
         id: 'shadow_igris',
@@ -345,6 +350,12 @@ export class SoloLevelingRepository {
         );
       }
     }
+
+    this.db.run(
+      `INSERT OR REPLACE INTO app_settings (key, value_json, updated_at)
+       VALUES ('solo_default_shadows_seeded', 'true', ?);`,
+      [new Date().toISOString()]
+    );
   }
 
   // -------------------------------------------------------------
@@ -445,49 +456,56 @@ export class SoloLevelingRepository {
   }
 
   buyPenaltyImmunityCard(coinCost = 50): { success: boolean; balanceRemaining: number } {
-    const coinRow = this.db.getFirst<any>(
-      `SELECT coin_balance FROM player_master_attributes WHERE player_id = 'player-1';`
-    );
-    const balance = coinRow?.coin_balance ?? 100;
-    if (balance < coinCost) {
-      throw new Error(`Insufficient Hunter Coins. Required: ${coinCost}, available: ${balance}`);
-    }
-
-    const newBalance = balance - coinCost;
-    const now = new Date().toISOString();
-    this.db.run(
-      `UPDATE player_master_attributes SET coin_balance = ?, updated_at = ? WHERE player_id = 'player-1';`,
-      [newBalance, now]
-    );
-
-    const existing = this.db.getFirst<any>(
-      `SELECT id, quantity FROM player_inventory_items WHERE item_code = 'penalty_immunity_card';`
-    );
-    if (existing) {
-      this.db.run(
-        `UPDATE player_inventory_items SET quantity = quantity + 1 WHERE id = ?;`,
-        [existing.id]
+    return this.db.transaction(() => {
+      const coinRow = this.db.getFirst<any>(
+        `SELECT coin_balance FROM player_master_attributes WHERE player_id = 'player-1';`
       );
-    } else {
-      const id = `item_penalty_${Date.now()}`;
-      this.db.run(
-        `INSERT INTO player_inventory_items (
-          id, item_code, name, korean_name, item_type, tier,
-          description, perk_effect, is_equipped, quantity, unlocked_at
-        ) VALUES (?, 'penalty_immunity_card', 'Penalty Zone Exemption Card', 'Penalty Exemption', 'consumable', 'A',
-          'Official System pardon token granting immediate safe passage out of the Penalty Zone.',
-          'Instantly deactivates active Penalty Zone and certifies daily survival', 0, 1, ?);`,
-        [id, now]
-      );
-    }
+      const balance = coinRow?.coin_balance ?? 100;
+      if (balance < coinCost) {
+        throw new Error(`Insufficient Hunter Coins. Required: ${coinCost}, available: ${balance}`);
+      }
 
-    return {
-      success: true,
-      balanceRemaining: newBalance,
-    };
+      const newBalance = balance - coinCost;
+      const now = new Date().toISOString();
+      this.db.run(
+        `UPDATE player_master_attributes SET coin_balance = ?, updated_at = ? WHERE player_id = 'player-1';`,
+        [newBalance, now]
+      );
+
+      const existing = this.db.getFirst<any>(
+        `SELECT id, quantity FROM player_inventory_items WHERE item_code = 'penalty_immunity_card';`
+      );
+      if (existing) {
+        this.db.run(
+          `UPDATE player_inventory_items SET quantity = quantity + 1 WHERE id = ?;`,
+          [existing.id]
+        );
+      } else {
+        const id = `item_penalty_${Date.now()}`;
+        this.db.run(
+          `INSERT INTO player_inventory_items (
+            id, item_code, name, korean_name, item_type, tier,
+            description, perk_effect, is_equipped, quantity, unlocked_at
+          ) VALUES (?, 'penalty_immunity_card', 'Penalty Zone Exemption Card', 'Penalty Exemption', 'consumable', 'A',
+            'Official System pardon token granting immediate safe passage out of the Penalty Zone.',
+            'Instantly deactivates active Penalty Zone and certifies daily survival', 0, 1, ?);`,
+          [id, now]
+        );
+      }
+
+      return {
+        success: true,
+        balanceRemaining: newBalance,
+      };
+    });
   }
 
   private ensureDefaultInventorySeeded(): void {
+    const seededFlag = this.db.getFirst<{ value_json: string }>(
+      `SELECT value_json FROM app_settings WHERE key = 'solo_default_inventory_seeded';`
+    );
+    if (seededFlag) return;
+
     const defaultItems = [
       {
         id: 'item_kasaka_fang',
@@ -600,6 +618,12 @@ export class SoloLevelingRepository {
         );
       }
     }
+
+    this.db.run(
+      `INSERT OR REPLACE INTO app_settings (key, value_json, updated_at)
+       VALUES ('solo_default_inventory_seeded', 'true', ?);`,
+      [new Date().toISOString()]
+    );
   }
 
   // -------------------------------------------------------------
@@ -747,6 +771,14 @@ export class SoloLevelingRepository {
   // -------------------------------------------------------------
   // 5. Hunter Titles
   // -------------------------------------------------------------
+
+  deleteShadowSoldier(shadowId: string): void {
+    this.db.run('DELETE FROM shadow_army_soldiers WHERE id = ?', [shadowId]);
+  }
+
+  deleteInventoryItem(itemId: string): void {
+    this.db.run('DELETE FROM player_inventory_items WHERE id = ?', [itemId]);
+  }
 
   getAvailableHunterTitles(level: number): HunterTitleOption[] {
     const allTitles: HunterTitleOption[] = [

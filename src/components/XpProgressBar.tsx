@@ -23,17 +23,19 @@ export const XpProgressBar = React.memo(function XpProgressBar({
   const [trackWidth, setTrackWidth] = React.useState<number>(0);
 
   React.useEffect(() => {
-    Animated.timing(fillAnim, {
+    const anim = Animated.timing(fillAnim, {
       toValue: pct,
       duration: 600,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
-    }).start();
+    });
+    anim.start();
+    return () => anim.stop();
   }, [pct, fillAnim]);
 
   const handleTrackLayout = (e: LayoutChangeEvent) => {
     const width = e.nativeEvent.layout.width;
-    if (width > 0 && Math.abs(width - trackWidth) > 1) {
+    if (width > 0 && Math.abs(width - trackWidth) > 2) {
       setTrackWidth(width);
     }
   };

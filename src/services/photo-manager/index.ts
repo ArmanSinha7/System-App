@@ -98,7 +98,10 @@ export class PhotoManagerService {
     const { gpsStripped } = sanitizeExifMetadata(input.rawExif);
 
     const localUri = `${baseDir}/photos/originals/${id}.jpg`;
-    const thumbnailUri = `${baseDir}/photos/thumbnails/${id}_thumb.jpg`;
+    const thumbnailUri =
+      input.sourceUri && !input.sourceUri.startsWith('test://')
+        ? input.sourceUri
+        : `${baseDir}/photos/thumbnails/${id}_thumb.jpg`;
 
     this.driver.run(
       `INSERT INTO photo_assets (

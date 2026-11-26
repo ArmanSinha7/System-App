@@ -23,6 +23,7 @@ import {
   SoundwaveVisualizer,
   HolographicAuraBurst,
 } from '../../src/components/effects/index.ts';
+import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
 import { useSystemState } from '../../src/hooks/useSystemState.ts';
 import { SystemHaptics } from '../../src/services/haptics/index.ts';
 import type { ShadowRankTier } from '../../src/types/domain.ts';
@@ -99,7 +100,14 @@ const EXPEDITIONS: ShadowExpedition[] = [
 export default function ShadowArmyScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { state, extractShadow, toggleShadowFavorite, recordFocusSession } = useSystemState();
+  const {
+    state,
+    extractShadow,
+    toggleShadowFavorite,
+    deleteShadowSoldier,
+    recordFocusSession,
+    openQuickQuestModal,
+  } = useSystemState();
 
   const [extractMode, setExtractMode] = React.useState(false);
   const [name, setName] = React.useState('');
@@ -469,17 +477,26 @@ export default function ShadowArmyScreen() {
                         <Text numberOfLines={1} ellipsizeMode="tail" style={styles.soldierAlias}>[{s.koreanName}]</Text>
                       </View>
                     </View>
-                    <TouchableOpacity
-                      style={styles.favBtn}
-                      onPress={() => {
-                        SystemHaptics.tap();
-                        toggleShadowFavorite(s.id);
-                      }}
-                    >
-                      <Text style={[styles.favText, s.isFavorite && styles.favTextActive]}>
-                        {s.isFavorite ? '★ FAVORITE' : '☆'}
-                      </Text>
-                    </TouchableOpacity>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <TouchableOpacity
+                        style={styles.favBtn}
+                        onPress={() => {
+                          SystemHaptics.tap();
+                          toggleShadowFavorite(s.id);
+                        }}
+                      >
+                        <Text style={[styles.favText, s.isFavorite && styles.favTextActive]}>
+                          {s.isFavorite ? '★ FAVORITE' : '☆'}
+                        </Text>
+                      </TouchableOpacity>
+                      <DeleteActionButton
+                        compact
+                        itemName={s.name}
+                        confirmTitle="Release Shadow"
+                        confirmMessage={`Release "${s.name}" from the Shadow Army?`}
+                        onConfirm={() => deleteShadowSoldier(s.id)}
+                      />
+                    </View>
                   </View>
 
                   <View style={styles.metaRow}>
@@ -514,6 +531,33 @@ export default function ShadowArmyScreen() {
           <Text style={styles.expeditionsSubtext}>
             Dispatch your shadow vanguard on real-world deep work patrols. Complete focus sessions to earn XP and rare hunter artifacts.
           </Text>
+
+          <TouchableOpacity
+            style={{
+              marginBottom: 12,
+              paddingVertical: 9,
+              borderRadius: SYSTEM_RADII.sm,
+              borderWidth: 1,
+              borderColor: 'rgba(167, 139, 250, 0.45)',
+              backgroundColor: 'rgba(167, 139, 250, 0.12)',
+              alignItems: 'center',
+            }}
+            onPress={() => {
+              SystemHaptics.tap();
+              openQuickQuestModal({
+                title: 'Conquer Boss & Extract Shadow',
+                description: 'Execute a challenging boss objective worthy of a new Shadow Soldier extraction.',
+                category: 'Discipline',
+                branch: 'DISC',
+                baseXp: 50,
+                sourceLabel: 'Shadow Army',
+              });
+            }}
+          >
+            <Text style={{ color: '#A78BFA', fontSize: 10.5, fontWeight: '900', letterSpacing: 0.8 }}>
+              ⚔️ + FORGE SHADOW EXTRACTION QUEST
+            </Text>
+          </TouchableOpacity>
 
           {showAuraBurst && (
             <View style={styles.auraBurstCenter}>

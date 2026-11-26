@@ -24,6 +24,8 @@ import {
   GlitchText,
 } from '../../src/components/effects/index.ts';
 import { HologramCard } from '../../src/components/HologramCard.tsx';
+import { MotivationalContextBanner } from '../../src/components/common/MotivationalContextBanner.tsx';
+import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
 import { useSystemState } from '../../src/hooks/useSystemState.ts';
 import { SystemHaptics } from '../../src/services/haptics/index.ts';
 import type { RegressionAttempt, FailureAnalysis } from '../../src/types/domain.ts';
@@ -87,7 +89,14 @@ const INITIAL_ATTEMPT_FORM: AttemptFormState = {
 
 export default function RegressionArchiveScreen() {
   const router = useRouter();
-  const { state, recordRegressionAttempt, recordFailureAnalysis } = useSystemState();
+  const {
+    state,
+    recordRegressionAttempt,
+    recordFailureAnalysis,
+    deleteRegressionAttempt,
+    deleteFailureAnalysis,
+    openQuickQuestModal,
+  } = useSystemState();
 
   // Filter & Search
   const [selectedActivity, setSelectedActivity] = React.useState<string>('ALL');
@@ -378,6 +387,22 @@ export default function RegressionArchiveScreen() {
           </View>
         </PulsingGlowBorder>
 
+        {/* Contextual Dark-Frame Regression Mindset Banner */}
+        <MotivationalContextBanner
+          context="regression_retry"
+          style={{ marginBottom: 14 }}
+          onForgeQuest={(poster) =>
+            openQuickQuestModal({
+              title: poster.title,
+              description: poster.caption,
+              category: 'Discipline',
+              branch: 'DISC',
+              baseXp: 35,
+              sourceLabel: 'Regression Codex',
+            })
+          }
+        />
+
         {/* Action Trigger Toolbar */}
         <View style={styles.actionToolbar}>
           <TouchableOpacity
@@ -408,6 +433,35 @@ export default function RegressionArchiveScreen() {
             </View>
           </TouchableOpacity>
         </View>
+
+        <TouchableOpacity
+          style={{
+            marginBottom: 14,
+            paddingVertical: 10,
+            paddingHorizontal: 14,
+            borderRadius: SYSTEM_RADII.sm,
+            borderWidth: 1,
+            borderColor: 'rgba(66, 191, 255, 0.45)',
+            backgroundColor: 'rgba(66, 191, 255, 0.12)',
+            alignItems: 'center',
+          }}
+          onPress={() => {
+            SystemHaptics.tap();
+            openQuickQuestModal({
+              title: selectedActivity !== 'ALL' ? `Overcome: ${selectedActivity}` : 'Regression Breakthrough Quest',
+              description: 'Execute deliberate countermeasure from Regression Codex.',
+              category: 'Discipline',
+              branch: 'DISC',
+              baseXp: 40,
+              sourceLabel: 'Regression Archive',
+            });
+          }}
+          activeOpacity={0.8}
+        >
+          <Text style={{ color: '#42BFFF', fontSize: 11, fontWeight: '900', letterSpacing: 0.9 }}>
+            ⚔️ + FORGE REGRESSION QUEST
+          </Text>
+        </TouchableOpacity>
 
         {/* Activity Filter & Search */}
         <View style={styles.filterSection}>
@@ -754,6 +808,13 @@ export default function RegressionArchiveScreen() {
                           {attempt.independentSolvedCount}/{attempt.totalProblemsCount || 1}
                         </Text>
                       </View>
+                      <DeleteActionButton
+                        compact
+                        itemName={`Attempt #${attempt.attemptNumber}`}
+                        confirmTitle="Delete Regression Attempt"
+                        confirmMessage={`Delete attempt #${attempt.attemptNumber} (${attempt.activityName})?`}
+                        onConfirm={() => deleteRegressionAttempt(attempt.id)}
+                      />
                       <Text style={styles.expandChevron}>{isExpanded ? '▲' : '▼'}</Text>
                     </View>
                   </TouchableOpacity>
@@ -822,6 +883,25 @@ export default function RegressionArchiveScreen() {
                           ⚔️ LAUNCH ATTEMPT #{attempt.attemptNumber + 1} ON THIS OBJECTIVE
                         </Text>
                       </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.cardIterateBtn, { marginTop: 8, borderColor: '#42BFFF', backgroundColor: 'rgba(66, 191, 255, 0.1)' }]}
+                        onPress={() => {
+                          SystemHaptics.tap();
+                          openQuickQuestModal({
+                            title: `Retry: ${attempt.activityName}`,
+                            description: attempt.suggestedNextAttempt || attempt.lessonsLearned,
+                            category: 'Discipline',
+                            branch: 'DISC',
+                            baseXp: 40,
+                            sourceLabel: 'Regression Attempt',
+                          });
+                        }}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={[styles.cardIterateBtnText, { color: '#42BFFF' }]}>
+                          + FORGE QUEST FROM LESSONS
+                        </Text>
+                      </TouchableOpacity>
                     </View>
                   )}
                 </View>
@@ -845,14 +925,23 @@ export default function RegressionArchiveScreen() {
             {allFailureAnalyses.map((fa) => (
               <View key={fa.id} style={styles.failureCard}>
                 <View style={styles.failureCardTop}>
-                  <View>
+                  <View style={{ flex: 1, marginRight: 8 }}>
                     <Text style={styles.failureCardTitle}>{fa.missionTitle}</Text>
                     <Text style={styles.failureCardMeta}>
                       TYPE: {fa.missionType.toUpperCase()} • DIFFICULTY: {'★'.repeat(fa.difficultyRating)} • LACKING: {fa.lackingArea.toUpperCase()}
                     </Text>
                   </View>
-                  <View style={styles.failureStatusBadge}>
-                    <Text style={styles.failureStatusText}>{fa.status.toUpperCase()}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <View style={styles.failureStatusBadge}>
+                      <Text style={styles.failureStatusText}>{fa.status.toUpperCase()}</Text>
+                    </View>
+                    <DeleteActionButton
+                      compact
+                      itemName={fa.missionTitle}
+                      confirmTitle="Delete Failure Audit"
+                      confirmMessage={`Delete Failure Analysis "${fa.missionTitle}"?`}
+                      onConfirm={() => deleteFailureAnalysis(fa.id)}
+                    />
                   </View>
                 </View>
 
@@ -872,6 +961,33 @@ export default function RegressionArchiveScreen() {
                     "{fa.systemEncouragement}"
                   </Text>
                 </View>
+
+                <TouchableOpacity
+                  style={{
+                    marginTop: 8,
+                    paddingVertical: 8,
+                    borderRadius: SYSTEM_RADII.sm,
+                    borderWidth: 1,
+                    borderColor: 'rgba(66, 191, 255, 0.45)',
+                    backgroundColor: 'rgba(66, 191, 255, 0.12)',
+                    alignItems: 'center',
+                  }}
+                  onPress={() => {
+                    SystemHaptics.tap();
+                    openQuickQuestModal({
+                      title: `Countermeasure: ${fa.missionTitle}`,
+                      description: fa.adjustmentsForNextAttempt,
+                      category: 'Discipline',
+                      branch: 'INT',
+                      baseXp: 45,
+                      sourceLabel: 'Failure Analysis',
+                    });
+                  }}
+                >
+                  <Text style={{ color: '#42BFFF', fontSize: 10.5, fontWeight: '900', letterSpacing: 0.8 }}>
+                    ⚔️ + FORGE COUNTERMEASURE QUEST
+                  </Text>
+                </TouchableOpacity>
               </View>
             ))}
           </View>

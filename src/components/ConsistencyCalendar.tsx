@@ -81,7 +81,7 @@ function resolveLevel(xp: number, quests: number): 0 | 1 | 2 | 3 | 4 {
   return 1;
 }
 
-export function ConsistencyCalendar({
+export const ConsistencyCalendar = React.memo(function ConsistencyCalendar({
   year,
   activityData,
   onSelectDay,
@@ -160,7 +160,7 @@ export function ConsistencyCalendar({
     }
 
     // 2. Synthesize baseline streak activity if DB entries are minimal so the UI is richly populated
-    const currentStreak = state?.profile.currentStreakDays ?? 12;
+    const currentStreak = state?.profile?.currentStreakDays ?? 12;
     const now = new Date();
     for (let i = 0; i < currentStreak; i++) {
       const d = new Date(now);
@@ -194,7 +194,7 @@ export function ConsistencyCalendar({
     }
 
     return map;
-  }, [driver, state?.profile.currentStreakDays, activityData]);
+  }, [driver, state?.profile?.currentStreakDays, activityData]);
 
   // Construct 52/53-week columns of 7 days (Sunday - Saturday)
   const { weeks, activeDaysCount, totalXpThisYear } = React.useMemo(() => {
@@ -313,8 +313,8 @@ export function ConsistencyCalendar({
     }
   };
 
-  const streakDays = state?.profile.currentStreakDays ?? 12;
-  const longestStreak = state?.profile.longestStreakDays ?? 28;
+  const streakDays = state?.profile?.currentStreakDays ?? 12;
+  const longestStreak = state?.profile?.longestStreakDays ?? 28;
 
   return (
     <View style={[styles.container, style]}>
@@ -504,7 +504,7 @@ export function ConsistencyCalendar({
       </View>
     </View>
   );
-}
+});
 
 function getCellColor(level: 0 | 1 | 2 | 3 | 4, isFuture: boolean): string {
   if (isFuture) return '#0D1322';

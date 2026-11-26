@@ -35,6 +35,11 @@ export class SystemDatabase {
    * - temp_store = MEMORY (avoids disk I/O for temporary sort/index tables)
    */
   public configureAndroidPerformancePragmas(): void {
+    try {
+      this.driver.exec('PRAGMA journal_mode = WAL;');
+    } catch {
+      // Some in-memory or restricted SQLite drivers reject journal_mode changes
+    }
     this.driver.exec(`
       PRAGMA foreign_keys = ON;
       PRAGMA synchronous = NORMAL;

@@ -4,6 +4,8 @@ import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '
 import { PulsingGlowBorder, ShimmerBadge } from './effects/index.ts';
 import { DungeonRaidModal } from './DungeonRaidModal.tsx';
 import { SystemHaptics } from '../services/haptics/index.ts';
+import { useSafeIsFocused } from '../hooks/useSafeIsFocused.ts';
+import { DeleteActionButton } from './common/DeleteActionButton.tsx';
 import type { BossStageRecord } from '../types/domain.ts';
 
 interface ProjectPhaseStepperProps {
@@ -13,6 +15,8 @@ interface ProjectPhaseStepperProps {
   description: string;
   stages: BossStageRecord[];
   onDefeatStage: (stageId: string, stageTitle: string) => void;
+  onDeleteDungeon?: () => void;
+  onCreateQuest?: () => void;
 }
 
 export function ProjectPhaseStepper({
@@ -22,11 +26,18 @@ export function ProjectPhaseStepper({
   description,
   stages,
   onDefeatStage,
+  onDeleteDungeon,
+  onCreateQuest,
 }: ProjectPhaseStepperProps) {
   const [raidModalVisible, setRaidModalVisible] = React.useState(false);
   const pulseAnim = React.useRef(new Animated.Value(0.4)).current;
+  const isFocused = useSafeIsFocused();
 
   React.useEffect(() => {
+    if (!isFocused) {
+      pulseAnim.setValue(0.6);
+      return;
+    }
     const pulse = Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
@@ -43,7 +54,7 @@ export function ProjectPhaseStepper({
     );
     pulse.start();
     return () => pulse.stop();
-  }, [pulseAnim]);
+  }, [isFocused, pulseAnim]);
 
   const completedCount = stages.filter((s) => s.isCompleted).length;
   const isFullyConquered = completedCount === stages.length && stages.length > 0;
@@ -78,6 +89,25 @@ export function ProjectPhaseStepper({
             </View>
             <Text style={styles.projectTitle}>{projectTitle}</Text>
             <Text style={styles.rewardText}>Target Perk: [{rewardTitle}]</Text>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+            {onCreateQuest && (
+              <TouchableOpacity
+                onPress={onCreateQuest}
+                style={{ paddingHorizontal: 8, paddingVertical: 5, borderRadius: 5, borderWidth: 1, borderColor: 'rgba(66,191,255,0.45)', backgroundColor: 'rgba(66,191,255,0.12)' }}
+              >
+                <Text style={{ color: '#42BFFF', fontSize: 10, fontWeight: '800' }}>⚔️ +QUEST</Text>
+              </TouchableOpacity>
+            )}
+            {onDeleteDungeon && (
+              <DeleteActionButton
+                compact
+                itemName={projectTitle}
+                confirmTitle="Close Dungeon Gate"
+                confirmMessage={`Permanently delete Project Dungeon "${projectTitle}" and its stages?`}
+                onConfirm={onDeleteDungeon}
+              />
+            )}
           </View>
         </View>
 

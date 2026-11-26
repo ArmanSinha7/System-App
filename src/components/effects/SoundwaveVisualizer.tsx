@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
 import { SYSTEM_COLORS } from '../../theme/tokens.ts';
+import { useSafeIsFocused } from '../../hooks/useSafeIsFocused.ts';
 
 export interface SoundwaveVisualizerProps {
   barCount?: number;
@@ -17,7 +18,7 @@ export interface SoundwaveVisualizerProps {
  * mana resonance, or bio-telemetry rhythm.
  * Uses 60fps native scaleY transform loops with randomized harmonic phase timings.
  */
-export function SoundwaveVisualizer({
+export const SoundwaveVisualizer = React.memo(function SoundwaveVisualizer({
   barCount = 7,
   color = '#42BFFF',
   height = 22,
@@ -35,8 +36,10 @@ export function SoundwaveVisualizer({
     }));
   }, [barCount]);
 
+  const isFocused = useSafeIsFocused();
+
   React.useEffect(() => {
-    if (!active) {
+    if (!active || !isFocused) {
       bars.forEach((b) => b.anim.setValue(0.2));
       return;
     }
@@ -63,7 +66,7 @@ export function SoundwaveVisualizer({
     return () => {
       loops.forEach((l) => l.stop());
     };
-  }, [active, bars]);
+  }, [active, isFocused, bars]);
 
   return (
     <View style={styles.container}>
@@ -87,7 +90,7 @@ export function SoundwaveVisualizer({
       ) : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

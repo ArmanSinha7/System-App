@@ -43,7 +43,7 @@ const BARCODE_PATTERN = [
   4, 1, 2, 3, 1, 2,
 ];
 
-export function HunterLicenseCard({
+export const HunterLicenseCard = React.memo(function HunterLicenseCard({
   hunterName,
   designation = 'SYSTEM AWAKENED HUNTER',
   rank = 'S',
@@ -394,7 +394,7 @@ export function HunterLicenseCard({
       </Pressable>
     </Animated.View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   outerContainer: {
