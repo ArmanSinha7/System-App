@@ -179,18 +179,23 @@ const styles = StyleSheet.create({
   titleTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    gap: 8,
     marginBottom: SYSTEM_SPACING.xs,
   },
   titleIdentity: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: SYSTEM_SPACING.xs,
+    gap: 4,
+    flex: 1,
+    minWidth: 0,
   },
   titleName: {
     color: SYSTEM_COLORS.textMain,
     fontSize: SYSTEM_TYPOGRAPHY.sizes.sm,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.bold,
+    flexShrink: 1,
   },
   titleNameEquipped: {
     color: SYSTEM_COLORS.achievementGold,

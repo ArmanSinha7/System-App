@@ -7,8 +7,10 @@ import {
   Animated,
   Easing,
   Modal,
-  Dimensions,
+  ScrollView,
+  useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   SYSTEM_COLORS,
   SYSTEM_RADII,
@@ -34,8 +36,6 @@ interface AnimatedLevelUpOverlayProps {
   onDismiss: () => void;
 }
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
 export const AnimatedLevelUpOverlay = React.memo(function AnimatedLevelUpOverlay({
   visible,
   previousLevel,
@@ -43,6 +43,9 @@ export const AnimatedLevelUpOverlay = React.memo(function AnimatedLevelUpOverlay
   unlockedTitle,
   onDismiss,
 }: AnimatedLevelUpOverlayProps) {
+  const insets = useSafeAreaInsets();
+  const { width: screenWidth } = useWindowDimensions();
+  const auraDiameter = Math.min(screenWidth * 0.72, 340);
   const auraScale1 = React.useRef(new Animated.Value(0.4)).current;
   const auraOpacity1 = React.useRef(new Animated.Value(0.85)).current;
   const auraScale2 = React.useRef(new Animated.Value(0.4)).current;
@@ -204,6 +207,9 @@ export const AnimatedLevelUpOverlay = React.memo(function AnimatedLevelUpOverlay
             style={[
               styles.auraRing,
               {
+                width: auraDiameter,
+                height: auraDiameter,
+                borderRadius: auraDiameter / 2,
                 borderColor: accentColor,
                 transform: [{ scale: auraScale1 }],
                 opacity: auraOpacity1,
@@ -214,6 +220,9 @@ export const AnimatedLevelUpOverlay = React.memo(function AnimatedLevelUpOverlay
             style={[
               styles.auraRing,
               {
+                width: auraDiameter,
+                height: auraDiameter,
+                borderRadius: auraDiameter / 2,
                 borderColor: accentColor,
                 transform: [{ scale: auraScale2 }],
                 opacity: auraOpacity2,
@@ -224,6 +233,9 @@ export const AnimatedLevelUpOverlay = React.memo(function AnimatedLevelUpOverlay
             style={[
               styles.auraRing,
               {
+                width: auraDiameter,
+                height: auraDiameter,
+                borderRadius: auraDiameter / 2,
                 borderColor: accentColor,
                 transform: [{ scale: auraScale3 }],
                 opacity: auraOpacity3,
@@ -233,6 +245,17 @@ export const AnimatedLevelUpOverlay = React.memo(function AnimatedLevelUpOverlay
         </View>
 
         {/* Awakening HUD Modal Container */}
+        <ScrollView
+          style={{ width: '100%', zIndex: 10 }}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingTop: Math.max(insets.top + 16, 28),
+              paddingBottom: Math.max(insets.bottom + 16, 28),
+            },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
         <Animated.View style={[styles.contentWrapper, { opacity: contentFade }]}>
           <PulsingGlowBorder
             color={accentColor}
@@ -348,6 +371,7 @@ export const AnimatedLevelUpOverlay = React.memo(function AnimatedLevelUpOverlay
             </View>
           </PulsingGlowBorder>
         </Animated.View>
+        </ScrollView>
       </View>
     </Modal>
   );
@@ -357,9 +381,12 @@ const styles = StyleSheet.create({
   fullscreenBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(3, 7, 18, 0.94)',
+  },
+  scrollContent: {
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: SYSTEM_SPACING.lg,
+    paddingHorizontal: SYSTEM_SPACING.md,
   },
   auraCenter: {
     position: 'absolute',
@@ -373,9 +400,6 @@ const styles = StyleSheet.create({
   },
   auraRing: {
     position: 'absolute',
-    width: SCREEN_WIDTH * 0.72,
-    height: SCREEN_WIDTH * 0.72,
-    borderRadius: (SCREEN_WIDTH * 0.72) / 2,
     borderWidth: 2,
   },
   contentWrapper: {

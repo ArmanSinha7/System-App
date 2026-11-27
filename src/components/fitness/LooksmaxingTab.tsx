@@ -6,7 +6,10 @@ import {
   TouchableOpacity,
   Modal,
   Alert,
+  ScrollView,
   StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { HologramCard } from '../HologramCard.tsx';
 import { DeleteActionButton } from '../common/DeleteActionButton.tsx';
@@ -53,20 +56,24 @@ export const LooksmaxingTab = React.memo(function LooksmaxingTab({
       Alert.alert('Validation Error', 'Enter a product name.');
       return;
     }
-    onAddProduct({
-      productName: prodName.trim(),
-      category: prodCat.trim() || 'Treatment',
-      brand: prodBrand.trim() || undefined,
-      keyIngredients: prodIngredients
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
-      routinePhase: prodPhase,
-    });
-    setProdName('');
-    setProdBrand('');
-    setProdIngredients('');
-    setProductModalOpen(false);
+    try {
+      onAddProduct({
+        productName: prodName.trim(),
+        category: prodCat.trim() || 'Treatment',
+        brand: prodBrand.trim() || undefined,
+        keyIngredients: prodIngredients
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        routinePhase: prodPhase,
+      });
+      setProdName('');
+      setProdBrand('');
+      setProdIngredients('');
+      setProductModalOpen(false);
+    } catch (err: any) {
+      Alert.alert('SYSTEM NOTICE', err?.message || 'Unable to add skincare product.');
+    }
   };
 
   return (
@@ -164,7 +171,7 @@ export const LooksmaxingTab = React.memo(function LooksmaxingTab({
         ) : (
           skincareProducts.map((p) => (
             <View key={p.id} style={styles.prodRow}>
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.prodTitle}>
                   {p.productName} {p.brand ? `(${p.brand})` : ''}
                 </Text>
@@ -200,50 +207,58 @@ export const LooksmaxingTab = React.memo(function LooksmaxingTab({
       </HologramCard>
 
       <Modal visible={productModalOpen} transparent animationType="fade" onRequestClose={() => setProductModalOpen(false)}>
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalBackdrop}
+        >
           <View style={styles.modalCard}>
-            <Text style={{ color: '#A78BFA', fontSize: 10, fontWeight: '800' }}>SKINCARE INVENTORY</Text>
-            <Text style={{ color: '#FFF', fontSize: 16, fontWeight: '900', marginBottom: 10 }}>ADD PRODUCT</Text>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              <Text style={{ color: '#A78BFA', fontSize: 10, fontWeight: '800' }}>SKINCARE INVENTORY</Text>
+              <Text style={{ color: '#FFF', fontSize: 16, fontWeight: '900', marginBottom: 10 }}>ADD PRODUCT</Text>
 
-            <TextInput
-              style={styles.modalInput}
-              placeholder="Product Name (e.g., Niacinamide 5% Serum)"
-              placeholderTextColor="#64748B"
-              value={prodName}
-              onChangeText={setProdName}
-            />
-            <TextInput
-              style={[styles.modalInput, { marginTop: 8 }]}
-              placeholder="Brand (optional)"
-              placeholderTextColor="#64748B"
-              value={prodBrand}
-              onChangeText={setProdBrand}
-            />
-            <TextInput
-              style={[styles.modalInput, { marginTop: 8 }]}
-              placeholder="Category (Cleanser / Sunscreen / Retinoid)"
-              placeholderTextColor="#64748B"
-              value={prodCat}
-              onChangeText={setProdCat}
-            />
-            <TextInput
-              style={[styles.modalInput, { marginTop: 8 }]}
-              placeholder="Key Actives (comma-separated)"
-              placeholderTextColor="#64748B"
-              value={prodIngredients}
-              onChangeText={setProdIngredients}
-            />
-            <View style={{ flexDirection: 'row', gap: 6, marginTop: 10 }}>
-              {(['am', 'pm', 'both', 'weekly'] as const).map((ph) => (
-                <TouchableOpacity
-                  key={ph}
-                  onPress={() => setProdPhase(ph)}
-                  style={[styles.phasePill, prodPhase === ph && styles.phasePillActive]}
-                >
-                  <Text style={[styles.phaseText, prodPhase === ph && { color: '#FFF' }]}>{ph.toUpperCase()}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+              <TextInput
+                style={styles.modalInput}
+                placeholder="Product Name (e.g., Niacinamide 5% Serum)"
+                placeholderTextColor="#64748B"
+                value={prodName}
+                onChangeText={setProdName}
+              />
+              <TextInput
+                style={[styles.modalInput, { marginTop: 8 }]}
+                placeholder="Brand (optional)"
+                placeholderTextColor="#64748B"
+                value={prodBrand}
+                onChangeText={setProdBrand}
+              />
+              <TextInput
+                style={[styles.modalInput, { marginTop: 8 }]}
+                placeholder="Category (Cleanser / Sunscreen / Retinoid)"
+                placeholderTextColor="#64748B"
+                value={prodCat}
+                onChangeText={setProdCat}
+              />
+              <TextInput
+                style={[styles.modalInput, { marginTop: 8 }]}
+                placeholder="Key Actives (comma-separated)"
+                placeholderTextColor="#64748B"
+                value={prodIngredients}
+                onChangeText={setProdIngredients}
+              />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+                {(['am', 'pm', 'both', 'weekly'] as const).map((ph) => (
+                  <TouchableOpacity
+                    key={ph}
+                    onPress={() => setProdPhase(ph)}
+                    style={[styles.phasePill, prodPhase === ph && styles.phasePillActive]}
+                  >
+                    <Text style={[styles.phaseText, prodPhase === ph && { color: '#FFF' }]}>{ph.toUpperCase()}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </ScrollView>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
               <TouchableOpacity onPress={() => setProductModalOpen(false)} style={{ flex: 1, padding: 11, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(148,163,184,0.35)', alignItems: 'center' }}>
                 <Text style={{ color: '#94A3B8', fontWeight: '800' }}>CANCEL</Text>
@@ -253,7 +268,7 @@ export const LooksmaxingTab = React.memo(function LooksmaxingTab({
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -307,7 +322,7 @@ const styles = StyleSheet.create({
   guideText: { color: '#CBD5E1', fontSize: 12, lineHeight: 18, marginBottom: 8 },
   guideBullet: { color: '#94A3B8', fontSize: 11, lineHeight: 17, marginBottom: 4 },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(4,8,16,0.88)', justifyContent: 'center', padding: 16 },
-  modalCard: { backgroundColor: '#0D1526', borderRadius: 14, borderWidth: 1.5, borderColor: '#A78BFA', padding: 16 },
+  modalCard: { backgroundColor: '#0D1526', borderRadius: 14, borderWidth: 1.5, borderColor: '#A78BFA', padding: 16, maxHeight: '88%' },
   modalInput: {
     backgroundColor: '#070B14',
     borderRadius: 8,

@@ -239,18 +239,22 @@ const styles = StyleSheet.create({
   },
   forecastRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
-    marginBottom: 5,
+    gap: 6,
+    marginBottom: 6,
   },
   forecastLabel: {
     color: SYSTEM_COLORS.textSecondary,
     fontSize: 11,
+    flexShrink: 1,
   },
   forecastVal: {
     color: SYSTEM_COLORS.textMain,
     fontSize: 11,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.semibold,
     fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    flexShrink: 1,
   },
   entropyFootnote: {
     color: SYSTEM_COLORS.achievementGold,

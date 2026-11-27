@@ -5,6 +5,7 @@ import { MIGRATION_004_UP } from './004_solo_leveling_systems_expansion.ts';
 import { MIGRATION_005_UP } from './005_regression_codex_and_rpg_expansion.ts';
 import { MIGRATION_006_UP } from './006_continuous_roadmap_habits_fitness_looksmaxing.ts';
 import { MIGRATION_007_UP } from './007_explicit_10_stage_roadmap_and_unlocked_skills.ts';
+import { MIGRATION_008_UP } from './008_performance_indexes_and_hardening.ts';
 
 export interface MigrationDefinition {
   version: number;
@@ -47,5 +48,10 @@ export const ALL_MIGRATIONS: MigrationDefinition[] = [
     version: 7,
     name: '007_explicit_10_stage_roadmap_and_unlocked_skills',
     upSql: MIGRATION_007_UP,
+  },
+  {
+    version: 8,
+    name: '008_performance_indexes_and_hardening',
+    upSql: MIGRATION_008_UP,
   },
 ];

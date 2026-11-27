@@ -8,8 +8,11 @@ import {
   TextInput,
   Modal,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../../src/theme/tokens.ts';
 import {
   CyberneticGridBackground,
@@ -38,8 +41,10 @@ const PRESET_EMOJIS = ['🍣', '🎮', '🥾', '☕', '📚', '🎬', '🍕', '�
 
 export default function RewardShopScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const {
     state,
+    driver,
     redeemReward,
     createCustomReward,
     deleteRewardItem,
@@ -160,14 +165,48 @@ export default function RewardShopScreen() {
   };
 
   const handleClaimDailyStipend = () => {
-    SystemHaptics.levelUp();
-    awardCoins(25);
-    Alert.alert('DAILY STIPEND ACCREDITED', '+25 Discipline Coins added to your sovereign vault.');
+    const now = new Date();
+    const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    if (driver) {
+      try {
+        const lastRow = driver.getFirst<{ value_json: string }>(
+          `SELECT value_json FROM app_settings WHERE key = 'daily_stipend_last_date'`
+        );
+        if (lastRow?.value_json === todayLocal) {
+          Alert.alert(
+            'DAILY STIPEND ALREADY CLAIMED',
+            'Your +25 Discipline Coins stipend for today has already been accredited. Return tomorrow!'
+          );
+          return;
+        }
+      } catch {
+        // Proceed if setting missing
+      }
+    }
+    try {
+      SystemHaptics.levelUp();
+      awardCoins(25);
+      if (driver) {
+        try {
+          driver.run(
+            `INSERT INTO app_settings (key, value_json, updated_at) VALUES (?, ?, ?)
+             ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+            ['daily_stipend_last_date', todayLocal, now.toISOString()]
+          );
+        } catch {
+          // Non-fatal
+        }
+      }
+      Alert.alert('DAILY STIPEND ACCREDITED', '+25 Discipline Coins added to your sovereign vault.');
+    } catch (err: any) {
+      Alert.alert('STIPEND ERROR', err?.message || 'Unable to accredit stipend.');
+    }
   };
 
   const formatDate = (dateIso: string) => {
     try {
       const d = new Date(dateIso);
+      if (Number.isNaN(d.getTime())) return (dateIso || '').slice(0, 10) || 'Recent';
       return d.toLocaleDateString('en-US', {
         month: 'short',
         day: 'numeric',
@@ -175,16 +214,16 @@ export default function RewardShopScreen() {
         minute: '2-digit',
       });
     } catch {
-      return dateIso;
+      return (dateIso || '').slice(0, 10) || 'Recent';
     }
   };
 
   return (
     <CyberneticGridBackground style={styles.screen} lineColor="rgba(245, 198, 106, 0.08)">
-      <AnimatedManaParticles count={14} particleColor="#F5C66A" speed="slow" />
+      <AnimatedManaParticles count={6} particleColor="#F5C66A" speed="slow" />
 
       {/* Screen Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top + 8, 24) }]}>
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => {
@@ -198,8 +237,12 @@ export default function RewardShopScreen() {
         </TouchableOpacity>
 
         <View style={styles.headerTitleContainer}>
-          <Text style={styles.headerSubtitle}>// SYSTEM COMMERCE PROTOCOL</Text>
-          <Text style={styles.headerTitle}>REAL-LIFE REWARD SHOP</Text>
+          <Text numberOfLines={1} ellipsizeMode="tail" style={styles.headerSubtitle}>
+            // SYSTEM COMMERCE PROTOCOL
+          </Text>
+          <Text numberOfLines={1} ellipsizeMode="tail" style={styles.headerTitle}>
+            REAL-LIFE REWARD SHOP
+          </Text>
         </View>
 
         <TouchableOpacity
@@ -216,7 +259,10 @@ export default function RewardShopScreen() {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom + 24, 60) },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {/* Golden Coin Balance Banner */}
@@ -484,7 +530,10 @@ export default function RewardShopScreen() {
         animationType="fade"
         onRequestClose={() => setIsCreateModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalOverlay}
+        >
           <View style={styles.modalContainer}>
             <View style={styles.modalHeader}>
               <View>
@@ -632,7 +681,7 @@ export default function RewardShopScreen() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* REWARD APPROVED DIALOG MODAL */}
@@ -646,6 +695,7 @@ export default function RewardShopScreen() {
           <PulsingGlowBorder
             color={SYSTEM_COLORS.achievementGold}
             statusTag="REWARD SANCTIONED"
+            pulse={false}
             style={styles.approvalModalBox}
           >
             <View style={styles.approvalContent}>
@@ -704,7 +754,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: SYSTEM_SPACING.lg,
+    gap: 8,
+    paddingHorizontal: SYSTEM_SPACING.md,
     paddingTop: 56,
     paddingBottom: SYSTEM_SPACING.md,
     borderBottomWidth: 1,
@@ -735,6 +786,8 @@ const styles = StyleSheet.create({
   },
   headerTitleContainer: {
     alignItems: 'center',
+    flex: 1,
+    minWidth: 0,
   },
   headerSubtitle: {
     color: SYSTEM_COLORS.achievementGold,

@@ -196,12 +196,21 @@ export const OpenSkillCard = React.memo(
   (prev, next) => {
     return (
       prev.skill.id === next.skill.id &&
+      prev.skill.name === next.skill.name &&
+      prev.skill.description === next.skill.description &&
+      prev.skill.groupName === next.skill.groupName &&
       prev.skill.isFavorite === next.skill.isFavorite &&
       prev.skill.isActive === next.skill.isActive &&
       prev.skill.status === next.skill.status &&
       prev.skill.totalFocusMinutes === next.skill.totalFocusMinutes &&
       prev.skill.practiceSessionsCount === next.skill.practiceSessionsCount &&
-      prev.skill.earnedXp === next.skill.earnedXp
+      prev.skill.earnedXp === next.skill.earnedXp &&
+      prev.onToggleFavorite === next.onToggleFavorite &&
+      prev.onToggleActive === next.onToggleActive &&
+      prev.onOpenPractice === next.onOpenPractice &&
+      prev.onSelectRelatedSkill === next.onSelectRelatedSkill &&
+      prev.onDeleteSkill === next.onDeleteSkill &&
+      prev.onCreateQuestFromSkill === next.onCreateQuestFromSkill
     );
   }
 );
@@ -375,12 +384,14 @@ const styles = StyleSheet.create({
   },
   skillActionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   toggleActiveBtn: {
     flex: 1,
+    minWidth: 120,
     paddingVertical: 9,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     borderRadius: 6,
     borderWidth: 1,
     borderColor: 'rgba(56, 189, 248, 0.3)',
@@ -394,10 +405,11 @@ const styles = StyleSheet.create({
   },
   toggleActiveBtnText: {
     color: '#38bdf8',
-    fontSize: 11,
+    fontSize: 10.5,
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
     fontWeight: '800',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
+    textAlign: 'center',
   },
   toggleActiveBtnTextOn: {
     color: '#F8FAFC',

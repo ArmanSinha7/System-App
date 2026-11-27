@@ -5,6 +5,8 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
+  KeyboardAvoidingView,
+  Platform,
   StyleSheet,
   Alert,
 } from 'react-native';
@@ -37,13 +39,13 @@ export const CustomizeConditioningModal = React.memo(function CustomizeCondition
   const [runningKm, setRunningKm] = React.useState(10.0);
 
   React.useEffect(() => {
-    if (workout) {
+    if (visible && workout) {
       setPushups(workout.pushupsTarget || 100);
       setSitups(workout.situpsTarget || 100);
       setSquats(workout.squatsTarget || 100);
       setRunningKm(workout.runningTargetKm || 10.0);
     }
-  }, [workout]);
+  }, [visible, workout]);
 
   const applyPreset = (p: number, s: number, sq: number, r: number) => {
     SystemHaptics.tap();
@@ -69,8 +71,11 @@ export const CustomizeConditioningModal = React.memo(function CustomizeCondition
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
-      <View style={styles.modalBackdrop}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.modalBackdrop}
+      >
         <View style={styles.modalContainer}>
           {/* Header */}
           <View style={styles.header}>
@@ -323,7 +328,7 @@ export const CustomizeConditioningModal = React.memo(function CustomizeCondition
             <View style={{ height: 40 }} />
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 });
@@ -442,14 +447,18 @@ const styles = StyleSheet.create({
   },
   stepperLabelRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginBottom: SYSTEM_SPACING.xs,
   },
   stepperName: {
     color: SYSTEM_COLORS.textMain,
     fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.bold,
+    flex: 1,
+    minWidth: 130,
   },
   stepperValue: {
     color: SYSTEM_COLORS.achievementGold,

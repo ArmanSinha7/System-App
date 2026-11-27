@@ -34,7 +34,7 @@ export const PhysiqueArchetypeCard = React.memo(
       <View style={styles.cardContainer}>
         <PulsingGlowBorder
           color={isActiveTarget ? archetype.accentColor : 'rgba(255, 255, 255, 0.12)'}
-          pulse={isActiveTarget}
+          pulse={false}
           cornerAccents={true}
           showStatusTag={true}
           statusTag={isActiveTarget ? '[ACTIVE TARGET PHYSIQUE]' : '[STANDARD ARCHETYPE]'}
@@ -46,6 +46,7 @@ export const PhysiqueArchetypeCard = React.memo(
               <Image
                 source={archetype.imageSource}
                 style={styles.characterImage}
+                fadeDuration={0}
                 resizeMode="cover"
               />
               <View style={styles.imageOverlayGradient}>
@@ -347,6 +348,7 @@ const styles = StyleSheet.create({
   },
   actionRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 14,

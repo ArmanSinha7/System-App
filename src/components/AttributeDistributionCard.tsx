@@ -130,7 +130,7 @@ export const AttributeDistributionCard = React.memo(function AttributeDistributi
       <View style={styles.cardContainer}>
         {/* Header telemetry */}
         <View style={styles.headerRow}>
-          <View>
+          <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
             <Text style={styles.systemBadge}>[ ATTRIBUTE DISTRIBUTION // STATUS POINTS ]</Text>
             <Text style={styles.cardTitle}>HUNTER ATTRIBUTE ALLOCATION</Text>
           </View>
@@ -231,8 +231,10 @@ const styles = StyleSheet.create({
   },
   headerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: 8,
     marginBottom: SYSTEM_SPACING.xs,
   },
   systemBadge: {

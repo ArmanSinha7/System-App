@@ -9,6 +9,8 @@ import {
   Alert,
   ImageBackground,
   Image,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,7 +23,6 @@ import {
   PulsingGlowBorder,
   SystemRankTier,
   SoundwaveVisualizer,
-  HolographicAuraBurst,
 } from '../../src/components/effects/index.ts';
 import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
 import { useSystemState } from '../../src/hooks/useSystemState.ts';
@@ -47,7 +48,7 @@ const EXPEDITIONS: ShadowExpedition[] = [
     id: 'exp_patrol',
     title: 'RED GATE VANGUARD PATROL',
     assignedSoldier: 'Blood-Red Commander Igris',
-    avatarSource: require('../../assets/images/igris_shadow_knight.png'),
+    avatarSource: require('../../assets/images/igris_shadow_knight.webp'),
     durationMinutes: 25,
     xpYield: 150,
     relicYield: 'Obsidian Greatsword Shard',
@@ -60,7 +61,7 @@ const EXPEDITIONS: ShadowExpedition[] = [
     id: 'exp_archive',
     title: 'ARCHIVIST VAULT EXTRACTION',
     assignedSoldier: 'Ant Monarch Beru',
-    avatarSource: require('../../assets/images/beru_shadow_general.png'),
+    avatarSource: require('../../assets/images/beru_shadow_general.webp'),
     durationMinutes: 45,
     xpYield: 280,
     relicYield: 'Ancient Logic Cipher Core',
@@ -73,7 +74,7 @@ const EXPEDITIONS: ShadowExpedition[] = [
     id: 'exp_recon',
     title: 'STRATOSPHERIC SKYWAY RECON',
     assignedSoldier: 'Shadow Wyvern Kaisel',
-    avatarSource: require('../../assets/images/kaisel_wyvern.png'),
+    avatarSource: require('../../assets/images/kaisel_wyvern.webp'),
     durationMinutes: 15,
     xpYield: 100,
     relicYield: 'Skybound Dragon Scale',
@@ -86,7 +87,7 @@ const EXPEDITIONS: ShadowExpedition[] = [
     id: 'exp_crucible',
     title: 'COSMIC MONARCH CRUCIBLE',
     assignedSoldier: 'Grand Marshal Bellion',
-    avatarSource: require('../../assets/images/bellion_marshal.png'),
+    avatarSource: require('../../assets/images/bellion_marshal.webp'),
     durationMinutes: 60,
     xpYield: 400,
     relicYield: 'Monarch World-Tree Essence',
@@ -121,27 +122,31 @@ export default function ShadowArmyScreen() {
   const [activeExpeditionId, setActiveExpeditionId] = React.useState<string | null>(null);
   const [secondsRemaining, setSecondsRemaining] = React.useState<number>(0);
   const [completedExpeditionId, setCompletedExpeditionId] = React.useState<string | null>(null);
-  const [showAuraBurst, setShowAuraBurst] = React.useState(false);
+  const expeditionEndRef = React.useRef<number | null>(null);
 
-  // Countdown timer for active expedition
+  // Timestamp-calibrated countdown for active expedition (no per-second interval churn)
   React.useEffect(() => {
-    if (!activeExpeditionId || secondsRemaining <= 0) return;
+    if (!activeExpeditionId) {
+      expeditionEndRef.current = null;
+      return;
+    }
 
     const interval = setInterval(() => {
-      setSecondsRemaining((prev) => {
-        if (prev <= 1) {
-          clearInterval(interval);
-          setCompletedExpeditionId(activeExpeditionId);
-          setActiveExpeditionId(null);
-          setShowAuraBurst(true);
-          SystemHaptics.levelUp();
-          return 0;
-        }
-        return prev - 1;
-      });
+      if (!expeditionEndRef.current) return;
+      const remaining = Math.max(0, Math.ceil((expeditionEndRef.current - Date.now()) / 1000));
+      setSecondsRemaining(remaining);
     }, 1000);
 
     return () => clearInterval(interval);
+  }, [activeExpeditionId]);
+
+  React.useEffect(() => {
+    if (activeExpeditionId && secondsRemaining === 0 && expeditionEndRef.current !== null) {
+      expeditionEndRef.current = null;
+      setCompletedExpeditionId(activeExpeditionId);
+      setActiveExpeditionId(null);
+      SystemHaptics.levelUp();
+    }
   }, [activeExpeditionId, secondsRemaining]);
 
   const handleLaunchExpedition = (exp: ShadowExpedition) => {
@@ -150,8 +155,10 @@ export default function ShadowArmyScreen() {
       return;
     }
     SystemHaptics.levelUp();
+    const secs = exp.durationMinutes * 60;
+    expeditionEndRef.current = Date.now() + secs * 1000;
     setActiveExpeditionId(exp.id);
-    setSecondsRemaining(exp.durationMinutes * 60);
+    setSecondsRemaining(secs);
     setCompletedExpeditionId(null);
     Alert.alert(
       'SHADOW EXPEDITION DISPATCHED',
@@ -161,6 +168,7 @@ export default function ShadowArmyScreen() {
 
   const handleTurboSimulate = (exp: ShadowExpedition) => {
     SystemHaptics.tap();
+    expeditionEndRef.current = Date.now() + 5000;
     setActiveExpeditionId(exp.id);
     setSecondsRemaining(5); // Rapid 5s test simulation for inspection
     setCompletedExpeditionId(null);
@@ -168,22 +176,26 @@ export default function ShadowArmyScreen() {
 
   const handleClaimExpeditionRewards = (exp: ShadowExpedition) => {
     SystemHaptics.levelUp();
+    const mappedBranch =
+      exp.attributeTarget === 'AGI'
+        ? 'END'
+        : exp.attributeTarget === 'MONARCH'
+        ? 'INT'
+        : exp.attributeTarget;
     try {
-      recordFocusSession({
+      const res = recordFocusSession({
         objectiveTitle: `Shadow Expedition: ${exp.title}`,
         durationMinutes: exp.durationMinutes,
-        branchCode: exp.attributeTarget === 'MONARCH' ? 'INT' : (exp.attributeTarget as any),
+        branchCode: mappedBranch,
         notes: `Autonomous vanguard deployment with ${exp.assignedSoldier}. Spoils obtained: ${exp.relicYield}`,
       });
-      setShowAuraBurst(true);
       setCompletedExpeditionId(null);
       Alert.alert(
         'EXPEDITION SPOILS SECURED',
-        `[ARISE PROTOCOL SUCCESS]\n\n+${exp.xpYield} Focus XP awarded to Ledger!\nRelic Acquired: ${exp.relicYield}\n\n${exp.assignedSoldier} has returned to the Shadow Vault with honor.`
+        `[ARISE PROTOCOL SUCCESS]\n\n+${res.xpAwarded} Focus XP awarded to Ledger!\nRelic Acquired: ${exp.relicYield}\n\n${exp.assignedSoldier} has returned to the Shadow Vault with honor.`
       );
     } catch (e: any) {
-      Alert.alert('CLAIM VERIFIED', `+${exp.xpYield} XP logged to your progression ledger.`);
-      setCompletedExpeditionId(null);
+      Alert.alert('EXPEDITION CLAIM ERROR', e?.message || 'Unable to commit expedition rewards to SQLite.');
     }
   };
 
@@ -210,53 +222,58 @@ export default function ShadowArmyScreen() {
       return;
     }
 
-    SystemHaptics.levelUp();
-    extractShadow({
-      name: name.trim(),
-      koreanName: alias.trim() || 'Shadow Soldier',
-      originType: 'boss_defeat',
-      originTitle: originTitle.trim(),
-      rankTier,
-      specialPerk: specialPerk.trim() || '+15% Focus session durability',
-      combatPower:
-        rankTier === 'Grand Marshal' ? 2500 : rankTier === 'Marshal' ? 1500 : rankTier === 'Commander' ? 950 : 500,
-    });
+    try {
+      const savedName = name.trim();
+      SystemHaptics.levelUp();
+      extractShadow({
+        name: savedName,
+        koreanName: alias.trim() || 'Shadow Soldier',
+        originType: 'boss_defeat',
+        originTitle: originTitle.trim(),
+        rankTier,
+        specialPerk: specialPerk.trim() || '+15% Focus session durability',
+        combatPower:
+          rankTier === 'Grand Marshal' ? 2500 : rankTier === 'Marshal' ? 1500 : rankTier === 'Commander' ? 950 : 500,
+      });
 
-    setName('');
-    setAlias('');
-    setOriginTitle('');
-    setSpecialPerk('');
-    setExtractMode(false);
-    Alert.alert('SHADOW EXTRACTION SUCCESSFUL', `[ARISE]\n\n${name} has answered your command.`);
+      setName('');
+      setAlias('');
+      setOriginTitle('');
+      setSpecialPerk('');
+      setExtractMode(false);
+      Alert.alert('SHADOW EXTRACTION SUCCESSFUL', `[ARISE]\n\n${savedName} has answered your command.`);
+    } catch (err: any) {
+      Alert.alert('EXTRACTION ERROR', err?.message || 'Unable to extract shadow unit.');
+    }
   };
 
   const getSoldierAvatar = (name: string, alias: string) => {
     const lower = `${name} ${alias}`.toLowerCase();
     if (lower.includes('bellion') || lower.includes('grand marshal')) {
-      return require('../../assets/images/bellion_marshal.png');
+      return require('../../assets/images/bellion_marshal.webp');
     }
     if (lower.includes('kaisel') || lower.includes('wyvern') || lower.includes('dragon')) {
-      return require('../../assets/images/kaisel_wyvern.png');
+      return require('../../assets/images/kaisel_wyvern.webp');
     }
     if (lower.includes('kamish')) {
-      return require('../../assets/images/kamish_dragon.png');
+      return require('../../assets/images/kamish_dragon.webp');
     }
     if (lower.includes('igris') || lower.includes('bloodred') || lower.includes('red knight')) {
-      return require('../../assets/images/igris_shadow_knight.png');
+      return require('../../assets/images/igris_shadow_knight.webp');
     }
     if (lower.includes('beru') || lower.includes('ant') || lower.includes('general')) {
-      return require('../../assets/images/beru_shadow_general.png');
+      return require('../../assets/images/beru_shadow_general.webp');
     }
     if (lower.includes('tank') || lower.includes('bear')) {
-      return require('../../assets/images/tank_bear.png');
+      return require('../../assets/images/tank_bear.webp');
     }
     if (lower.includes('iron') || lower.includes('guard') || lower.includes('shield')) {
-      return require('../../assets/images/iron_knight.png');
+      return require('../../assets/images/iron_knight.webp');
     }
     if (lower.includes('cha') || lower.includes('haein') || lower.includes('sword saint')) {
-      return require('../../assets/images/cha_haein.png');
+      return require('../../assets/images/cha_haein.webp');
     }
-    return require('../../assets/images/arise_monarch.png');
+    return require('../../assets/images/arise_monarch.webp');
   };
 
   const mapShadowTierToRank = (tier: ShadowRankTier): SystemRankTier => {
@@ -285,11 +302,15 @@ export default function ShadowArmyScreen() {
       animatedGrid={true}
     >
       <AnimatedManaParticles
-        count={18}
+        count={6}
         particleColor="#A78BFA"
         speed="slow"
       />
 
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}
+      >
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={[
@@ -297,6 +318,7 @@ export default function ShadowArmyScreen() {
           { paddingBottom: Math.max(insets.bottom, 24) + 80 },
         ]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         {/* Top Navigation */}
         <View style={[styles.navRow, { paddingTop: Math.max(insets.top, 16) }]}>
@@ -315,10 +337,10 @@ export default function ShadowArmyScreen() {
         {/* Hero Banner with Arise Manhwa Artwork */}
         <View style={styles.heroBannerWrapper}>
           <ImageBackground
-            source={require('../../assets/images/arise_monarch.png')}
+            source={require('../../assets/images/arise_monarch.webp')}
             style={styles.heroBannerBg}
             imageStyle={{ opacity: 0.35, borderRadius: SYSTEM_RADII.lg }}
-            blurRadius={2}
+            fadeDuration={0}
             resizeMode="cover"
           >
             <View style={styles.heroBanner}>
@@ -458,7 +480,7 @@ export default function ShadowArmyScreen() {
               <PulsingGlowBorder
                 key={s.id}
                 color={s.isFavorite ? SYSTEM_COLORS.achievementGold : '#818CF8'}
-                pulse={s.isFavorite}
+                pulse={false}
                 statusTag={s.isFavorite ? '★ MONARCH FAVORITE' : `[ CORPS // ${s.rankTier.toUpperCase()} ]`}
                 style={styles.soldierCardWrapper}
               >
@@ -469,6 +491,7 @@ export default function ShadowArmyScreen() {
                         <Image
                           source={getSoldierAvatar(s.name, s.koreanName)}
                           style={styles.soldierAvatar}
+                          fadeDuration={0}
                           resizeMode="cover"
                         />
                       </View>
@@ -559,12 +582,6 @@ export default function ShadowArmyScreen() {
             </Text>
           </TouchableOpacity>
 
-          {showAuraBurst && (
-            <View style={styles.auraBurstCenter}>
-              <HolographicAuraBurst color="#A78BFA" size={260} duration={1500} />
-            </View>
-          )}
-
           {EXPEDITIONS.map((exp) => {
             const isActive = activeExpeditionId === exp.id;
             const isCompleted = completedExpeditionId === exp.id;
@@ -573,7 +590,7 @@ export default function ShadowArmyScreen() {
               <PulsingGlowBorder
                 key={exp.id}
                 color={exp.color}
-                pulse={isActive || isCompleted}
+                pulse={false}
                 pulseSpeed={isActive ? 1600 : 2800}
                 statusTag={
                   isCompleted
@@ -587,7 +604,7 @@ export default function ShadowArmyScreen() {
                 <View style={styles.expeditionCardInner}>
                   <View style={styles.expeditionTopRow}>
                     <View style={styles.expeditionAvatarFrame}>
-                      <Image source={exp.avatarSource} style={styles.expeditionAvatar} resizeMode="cover" />
+                      <Image source={exp.avatarSource} style={styles.expeditionAvatar} fadeDuration={0} resizeMode="cover" />
                     </View>
                     <View style={styles.expeditionMetaCol}>
                       <Text style={styles.expeditionTitleText}>{exp.title}</Text>
@@ -639,14 +656,15 @@ export default function ShadowArmyScreen() {
                         <Text style={styles.claimButtonText}>★ CLAIM SPOILS [ARISE] (+{exp.xpYield} XP)</Text>
                       </TouchableOpacity>
                     ) : isActive ? (
-                      <TouchableOpacity
-                        style={styles.cancelExpeditionBtn}
-                        onPress={() => {
-                          SystemHaptics.tap();
-                          setActiveExpeditionId(null);
-                          setSecondsRemaining(0);
-                        }}
-                      >
+                        <TouchableOpacity
+                          style={styles.cancelExpeditionBtn}
+                          onPress={() => {
+                            SystemHaptics.tap();
+                            expeditionEndRef.current = null;
+                            setActiveExpeditionId(null);
+                            setSecondsRemaining(0);
+                          }}
+                        >
                         <Text style={styles.cancelExpeditionText}>ABORT EXPEDITION</Text>
                       </TouchableOpacity>
                     ) : (
@@ -660,13 +678,15 @@ export default function ShadowArmyScreen() {
                             DISPATCH UNIT ({exp.durationMinutes}m)
                           </Text>
                         </TouchableOpacity>
-                        <TouchableOpacity
-                          style={styles.turboSimButton}
-                          onPress={() => handleTurboSimulate(exp)}
-                          activeOpacity={0.8}
-                        >
-                          <Text style={styles.turboSimText}>⚡ 5S TEST</Text>
-                        </TouchableOpacity>
+                        {__DEV__ && (
+                          <TouchableOpacity
+                            style={styles.turboSimButton}
+                            onPress={() => handleTurboSimulate(exp)}
+                            activeOpacity={0.8}
+                          >
+                            <Text style={styles.turboSimText}>⚡ 5S TEST</Text>
+                          </TouchableOpacity>
+                        )}
                       </View>
                     )}
                   </View>
@@ -676,6 +696,7 @@ export default function ShadowArmyScreen() {
           })}
         </View>
       </ScrollView>
+      </KeyboardAvoidingView>
     </CyberneticGridBackground>
   );
 }

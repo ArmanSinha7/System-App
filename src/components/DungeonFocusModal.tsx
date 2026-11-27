@@ -10,11 +10,14 @@ import {
   Animated,
   Easing,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../theme/tokens.ts';
 import { ShimmerBadge, PulsingGlowBorder, SoundwaveVisualizer } from './effects/index.ts';
 import { SystemHaptics } from '../services/haptics/index.ts';
 import { useSystemState } from '../hooks/useSystemState.ts';
+import { useSafeIsFocused } from '../hooks/useSafeIsFocused.ts';
 
 interface DungeonFocusModalProps {
   visible: boolean;
@@ -39,13 +42,21 @@ const PRESET_DURATIONS = [
   { label: '90M MONASTIC', minutes: 90, title: 'Monarch Flow State' },
 ];
 
-export const DungeonFocusModal = React.memo(function DungeonFocusModal({
+export const DungeonFocusModal = React.memo(function DungeonFocusModal(
+  props: DungeonFocusModalProps
+) {
+  if (!props.visible) return null;
+  return <DungeonFocusModalContent {...props} />;
+});
+
+function DungeonFocusModalContent({
   visible,
   onClose,
   defaultDurationMinutes = 45,
   linkedBossId = null,
 }: DungeonFocusModalProps) {
   const { recordFocusSession, awardCoins, state } = useSystemState();
+  const isFocused = useSafeIsFocused();
 
   const [selectedDuration, setSelectedDuration] = React.useState(defaultDurationMinutes);
   const [selectedAmbience, setSelectedAmbience] = React.useState<AmbienceTrack>('gamma_40hz');
@@ -60,13 +71,14 @@ export const DungeonFocusModal = React.memo(function DungeonFocusModal({
   const [showDebrief, setShowDebrief] = React.useState(false);
   const [debriefXp, setDebriefXp] = React.useState(0);
   const [debriefCoins, setDebriefCoins] = React.useState(0);
+  const endTimestampRef = React.useRef<number | null>(null);
 
   // Animated pulse
   const pulseAnim = React.useRef(new Animated.Value(1)).current;
 
   React.useEffect(() => {
     let anim: Animated.CompositeAnimation | null = null;
-    if (isActive && !isPaused) {
+    if (isActive && !isPaused && isFocused) {
       anim = Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnim, {
@@ -90,22 +102,71 @@ export const DungeonFocusModal = React.memo(function DungeonFocusModal({
     return () => {
       if (anim) anim.stop();
     };
-  }, [isActive, isPaused, pulseAnim]);
+  }, [isActive, isPaused, isFocused, pulseAnim]);
 
-  // Countdown timer
+  // Timestamp-calibrated countdown timer (immune to background/JS stalls)
   React.useEffect(() => {
-    if (!isActive || isPaused) return;
+    if (!isActive || isPaused) {
+      endTimestampRef.current = null;
+      return;
+    }
+    endTimestampRef.current = Date.now() + secondsRemaining * 1000;
 
     const interval = setInterval(() => {
-      setSecondsRemaining((prev) => Math.max(0, prev - 1));
+      if (endTimestampRef.current === null) return;
+      const remaining = Math.max(0, Math.ceil((endTimestampRef.current - Date.now()) / 1000));
+      setSecondsRemaining(remaining);
     }, 1000);
 
     return () => clearInterval(interval);
   }, [isActive, isPaused]);
 
+  const handleCompleteSession = React.useCallback(() => {
+    const actualDurationMinutes = Math.max(1, Math.round((selectedDuration * 60 - secondsRemaining) / 60));
+    const matchedNode = selectedSkillId ? state?.nodes.find((n) => n.id === selectedSkillId) : undefined;
+    const earnedCoins = Math.round(actualDurationMinutes * 0.5) + (distractionsShielded >= 3 ? 10 : 5);
+    try {
+      const result = recordFocusSession({
+        durationMinutes: actualDurationMinutes,
+        objectiveTitle: objective.trim() || 'Monastic Focus Sprint',
+        branchCode: matchedNode?.branchCode ?? 'INT',
+        notes: `Ambience: ${selectedAmbience}${matchedNode ? ` • Skill: ${matchedNode.name}` : ''}. Distractions Shielded: ${distractionsShielded}.`,
+      });
+
+      awardCoins(earnedCoins);
+
+      endTimestampRef.current = null;
+      setIsActive(false);
+      setIsPaused(false);
+      SystemHaptics.focusComplete();
+      setDebriefXp(result.xpAwarded);
+      setDebriefCoins(earnedCoins);
+      setShowDebrief(true);
+    } catch (err: any) {
+      setIsActive(false);
+      setIsPaused(false);
+      Alert.alert('FOCUS LOG ERROR', err?.message || 'Unable to record focus session to SQLite.');
+    }
+  }, [
+    selectedDuration,
+    secondsRemaining,
+    selectedSkillId,
+    state?.nodes,
+    recordFocusSession,
+    objective,
+    selectedAmbience,
+    distractionsShielded,
+    awardCoins,
+  ]);
+
+  const completeSessionRef = React.useRef(handleCompleteSession);
+  React.useEffect(() => {
+    completeSessionRef.current = handleCompleteSession;
+  }, [handleCompleteSession]);
+
   React.useEffect(() => {
     if (isActive && secondsRemaining === 0) {
-      handleCompleteSession();
+      completeSessionRef.current();
     }
   }, [isActive, secondsRemaining]);
 
@@ -129,26 +190,6 @@ export const DungeonFocusModal = React.memo(function DungeonFocusModal({
   const handleShieldDistraction = () => {
     SystemHaptics.tap();
     setDistractionsShielded((prev) => prev + 1);
-  };
-
-  const handleCompleteSession = () => {
-    setIsActive(false);
-    setIsPaused(false);
-    SystemHaptics.focusComplete();
-
-    const actualDurationMinutes = Math.max(1, Math.round((selectedDuration * 60 - secondsRemaining) / 60));
-    const result = recordFocusSession({
-      durationMinutes: actualDurationMinutes,
-      objectiveTitle: objective.trim(),
-      notes: `Ambience: ${selectedAmbience}. Distractions Shielded: ${distractionsShielded}.`,
-    });
-
-    const earnedCoins = Math.round(actualDurationMinutes * 0.5) + (distractionsShielded >= 3 ? 10 : 5);
-    awardCoins(earnedCoins);
-
-    setDebriefXp(result.xpAwarded);
-    setDebriefCoins(earnedCoins);
-    setShowDebrief(true);
   };
 
   const handleAbortSession = () => {
@@ -185,17 +226,22 @@ export const DungeonFocusModal = React.memo(function DungeonFocusModal({
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
-  const progressPercent = Math.round(
-    ((selectedDuration * 60 - secondsRemaining) / (selectedDuration * 60)) * 100
+  const totalSeconds = Math.max(60, (Number.isFinite(selectedDuration) && selectedDuration > 0 ? selectedDuration : 25) * 60);
+  const progressPercent = Math.min(
+    100,
+    Math.max(0, Math.round(((totalSeconds - secondsRemaining) / totalSeconds) * 100))
   );
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={handleCloseAll}>
-      <View style={styles.modalOverlay}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.modalOverlay}
+      >
         <View style={styles.modalContainer}>
           {/* Header */}
           <View style={styles.header}>
-            <View>
+            <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
               <Text style={styles.headerEyebrow}>SYSTEM // FOCUS CHAMBER</Text>
               <Text style={styles.headerTitle}>DUNGEON INCURSION</Text>
             </View>
@@ -206,7 +252,8 @@ export const DungeonFocusModal = React.memo(function DungeonFocusModal({
 
           {/* ACTIVE IN-SESSION VIEW */}
           {isActive ? (
-            <View style={styles.activeSessionContainer}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <View style={styles.activeSessionContainer}>
               <View style={styles.timerWrapper}>
                 <Animated.View style={[styles.timerRing, { transform: [{ scale: pulseAnim }] }]}>
                   <Text style={styles.timerDigits}>{formatTime(secondsRemaining)}</Text>
@@ -263,10 +310,12 @@ export const DungeonFocusModal = React.memo(function DungeonFocusModal({
                   <Text style={styles.abortButtonText}>✕ ABORT</Text>
                 </TouchableOpacity>
               </View>
-            </View>
+              </View>
+            </ScrollView>
           ) : showDebrief ? (
             /* DEBRIEF VIEW */
-            <View style={styles.debriefContainer}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <View style={styles.debriefContainer}>
               <ShimmerBadge text="DUNGEON CLEARED // INCURSION SUCCESS" variant="solid" color="#34D399" size="sm" />
               <Text style={styles.debriefTitle}>EXPERIENCE SECURED</Text>
               <Text style={styles.debriefObjective}>{objective}</Text>
@@ -293,10 +342,11 @@ export const DungeonFocusModal = React.memo(function DungeonFocusModal({
               <TouchableOpacity onPress={handleCloseAll} style={styles.debriefDoneButton}>
                 <Text style={styles.debriefDoneText}>RETURN TO SYSTEM</Text>
               </TouchableOpacity>
-            </View>
+              </View>
+            </ScrollView>
           ) : (
             /* CONFIGURATION / PRE-SESSION VIEW */
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.configScroll}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.configScroll}>
               {/* Objective Input */}
               <Text style={styles.sectionLabel}>MISSION OBJECTIVE</Text>
               <TextInput
@@ -398,17 +448,17 @@ export const DungeonFocusModal = React.memo(function DungeonFocusModal({
 
               {/* ENTER DUNGEON CTA */}
               <TouchableOpacity onPress={handleStartSession} style={styles.startDungeonButton}>
-                <PulsingGlowBorder color="#42BFFF" style={styles.startDungeonInner}>
+                <PulsingGlowBorder color="#42BFFF" pulse={false} style={styles.startDungeonInner}>
                   <Text style={styles.startDungeonText}>⚡ ENTER DUNGEON // START FOCUS</Text>
                 </PulsingGlowBorder>
               </TouchableOpacity>
             </ScrollView>
           )}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
-});
+}
 
 const styles = StyleSheet.create({
   modalOverlay: {

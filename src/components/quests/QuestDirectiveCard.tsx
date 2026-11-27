@@ -1,7 +1,8 @@
 import * as React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { HologramCard } from '../HologramCard.tsx';
 import { ShimmerBadge, type SystemRankTier } from '../effects/index.ts';
+import { SystemPressable } from '../common/SystemPressable.tsx';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../../theme/tokens.ts';
 import { calculateWeightedXp } from '../../services/xp-engine/index.ts';
 import { SystemHaptics } from '../../services/haptics/index.ts';
@@ -11,6 +12,7 @@ export interface QuestDirectiveCardProps {
   quest: QuestRecord;
   todayIndex: number;
   scheduleLabel: string;
+  isCompletedToday?: boolean;
   onExecute: (questId: string, title?: string) => void;
   onRevert: (questId: string, title?: string) => void;
   onEdit: (quest: QuestRecord) => void;
@@ -21,6 +23,7 @@ export const QuestDirectiveCard = React.memo(function QuestDirectiveCard({
   quest: q,
   todayIndex,
   scheduleLabel,
+  isCompletedToday,
   onExecute,
   onRevert,
   onEdit,
@@ -38,7 +41,7 @@ export const QuestDirectiveCard = React.memo(function QuestDirectiveCard({
     [q.baseXp, q.difficulty, q.effort, q.priority, q.goalRelevance]
   );
 
-  const isCompleted = q.status === 'completed';
+  const isCompleted = isCompletedToday ?? (q.status === 'completed');
   const rankTier: SystemRankTier =
     q.priority === 'Critical' || q.difficulty === 'Boss'
       ? 'S'
@@ -106,37 +109,40 @@ export const QuestDirectiveCard = React.memo(function QuestDirectiveCard({
 
       <View style={styles.actionRow}>
         {!isCompleted ? (
-          <TouchableOpacity
+          <SystemPressable
             style={styles.claimTickBtn}
+            scaleTo={0.97}
             onPress={() => onExecute(q.id, q.title)}
           >
             <View style={styles.tickOrb}>
               <Text style={styles.tickOrbGlyph}>✓</Text>
             </View>
             <Text style={styles.claimTickText}>CLAIM XP (+{breakdown.finalXp} XP)</Text>
-          </TouchableOpacity>
+          </SystemPressable>
         ) : (
-          <TouchableOpacity
+          <SystemPressable
             style={styles.revertBtn}
+            scaleTo={0.97}
             onPress={() => onRevert(q.id, q.title)}
           >
             <Text style={styles.revertBtnText}>↺ REVERT / UNDO (+{breakdown.finalXp} XP)</Text>
-          </TouchableOpacity>
+          </SystemPressable>
         )}
 
-        <TouchableOpacity
+        <SystemPressable
           style={styles.editBtn}
+          scaleTo={0.95}
           onPress={() => {
             SystemHaptics.tap();
             onEdit(q);
           }}
         >
           <Text style={styles.editBtnText}>✏️ EDIT</Text>
-        </TouchableOpacity>
+        </SystemPressable>
 
-        <TouchableOpacity style={styles.deleteIconBtn} onPress={() => onDelete(q)}>
+        <SystemPressable style={styles.deleteIconBtn} scaleTo={0.94} onPress={() => onDelete(q)}>
           <Text style={styles.deleteIconText}>🗑️</Text>
-        </TouchableOpacity>
+        </SystemPressable>
       </View>
     </HologramCard>
   );
@@ -145,11 +151,13 @@ export const QuestDirectiveCard = React.memo(function QuestDirectiveCard({
 const styles = StyleSheet.create({
   questRankRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 6,
     marginBottom: SYSTEM_SPACING.xs,
   },
   scheduleBadgeRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: SYSTEM_SPACING.xs,
     marginBottom: SYSTEM_SPACING.xs,
@@ -188,7 +196,8 @@ const styles = StyleSheet.create({
   },
   telemetryTagRow: {
     flexDirection: 'row',
-    gap: 8,
+    flexWrap: 'wrap',
+    gap: 6,
     marginVertical: SYSTEM_SPACING.xs,
   },
   telemetryTagPill: {
@@ -204,19 +213,22 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    includeFontPadding: false,
   },
   actionRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     marginTop: SYSTEM_SPACING.xs,
     alignItems: 'center',
   },
   claimTickBtn: {
     flex: 1,
+    minWidth: 145,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(52, 211, 153, 0.15)',
-    borderWidth: 1.5,
+    backgroundColor: 'rgba(52, 211, 153, 0.16)',
+    borderWidth: 1,
     borderColor: SYSTEM_COLORS.success,
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 9,
@@ -242,11 +254,14 @@ const styles = StyleSheet.create({
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
     letterSpacing: 0.6,
+    includeFontPadding: false,
+    flexShrink: 1,
   },
   revertBtn: {
     flex: 1,
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
-    borderWidth: 1.5,
+    minWidth: 145,
+    backgroundColor: 'rgba(239, 68, 68, 0.16)',
+    borderWidth: 1,
     borderColor: '#EF4444',
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 10,
@@ -260,6 +275,8 @@ const styles = StyleSheet.create({
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
     letterSpacing: 0.5,
+    includeFontPadding: false,
+    textAlign: 'center',
   },
   editBtn: {
     borderWidth: 1,

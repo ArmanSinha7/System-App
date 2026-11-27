@@ -41,6 +41,7 @@ export interface ShimmerBadgeProps {
   size?: 'sm' | 'md' | 'lg';
   variant?: 'holo' | 'solid' | 'outline';
   showRankIcon?: boolean;
+  animated?: boolean;
   shimmerInterval?: number;
   style?: StyleProp<ViewStyle>;
   textStyle?: StyleProp<TextStyle>;
@@ -55,6 +56,7 @@ export const ShimmerBadge = React.memo(function ShimmerBadge({
   size = 'md',
   variant = 'holo',
   showRankIcon = true,
+  animated = false,
   shimmerInterval = 3200,
   style,
   textStyle,
@@ -69,7 +71,7 @@ export const ShimmerBadge = React.memo(function ShimmerBadge({
   const badgeText = (text ?? label ?? '').toUpperCase();
 
   React.useEffect(() => {
-    if (!isFocused) {
+    if (!animated || !isFocused) {
       shimmerAnim.setValue(0);
       return;
     }
@@ -98,7 +100,7 @@ export const ShimmerBadge = React.memo(function ShimmerBadge({
     return () => {
       loop.stop();
     };
-  }, [isFocused, shimmerInterval, shimmerAnim]);
+  }, [animated, isFocused, shimmerInterval, shimmerAnim]);
 
   const handleLayout = (e: LayoutChangeEvent) => {
     const { width } = e.nativeEvent.layout;
@@ -107,10 +109,14 @@ export const ShimmerBadge = React.memo(function ShimmerBadge({
     }
   };
 
-  const shimmerTranslateX = shimmerAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-60, badgeWidth + 60],
-  });
+  const shimmerTranslateX = React.useMemo(
+    () =>
+      shimmerAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [-60, badgeWidth + 60],
+      }),
+    [shimmerAnim, badgeWidth],
+  );
 
   const sizeStyle =
     size === 'sm'
@@ -132,8 +138,10 @@ export const ShimmerBadge = React.memo(function ShimmerBadge({
   const badgeBackground = isSolid
     ? badgeColor
     : isOutline
-    ? 'rgba(7, 11, 20, 0.85)'
-    : `${badgeColor}1E`;
+    ? 'rgba(7, 11, 20, 0.92)'
+    : `${badgeColor}24`;
+
+  const badgeBorderColor = isSolid ? badgeColor : `${badgeColor}88`;
 
   const textColor = isSolid ? SYSTEM_COLORS.backgroundPrimary : badgeColor;
 
@@ -145,7 +153,7 @@ export const ShimmerBadge = React.memo(function ShimmerBadge({
         sizeStyle,
         {
           backgroundColor: badgeBackground,
-          borderColor: badgeColor,
+          borderColor: badgeBorderColor,
           shadowColor: badgeColor,
         },
         style,
@@ -171,22 +179,24 @@ export const ShimmerBadge = React.memo(function ShimmerBadge({
         </Text>
       </View>
 
-      {/* Sweeping Linear Shimmer Overlay */}
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.shimmerBeam,
-          {
-            transform: [
-              { translateX: shimmerTranslateX },
-              { rotate: '25deg' },
-            ],
-          },
-        ]}
-      >
-        <View style={styles.shimmerAura} />
-        <View style={styles.shimmerCore} />
-      </Animated.View>
+      {/* Sweeping Linear Shimmer Overlay (opt-in animated only) */}
+      {animated && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.shimmerBeam,
+            {
+              transform: [
+                { translateX: shimmerTranslateX },
+                { rotate: '25deg' },
+              ],
+            },
+          ]}
+        >
+          <View style={styles.shimmerAura} />
+          <View style={styles.shimmerCore} />
+        </Animated.View>
+      )}
     </View>
   );
 });
@@ -194,16 +204,12 @@ export const ShimmerBadge = React.memo(function ShimmerBadge({
 const styles = StyleSheet.create({
   badge: {
     borderRadius: SYSTEM_RADII.pill,
-    borderWidth: 1.5,
+    borderWidth: 1,
     overflow: 'hidden',
     position: 'relative',
     alignSelf: 'flex-start',
     justifyContent: 'center',
     alignItems: 'center',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.45,
-    shadowRadius: 5,
-    elevation: 2,
   },
   contentRow: {
     flexDirection: 'row',
@@ -230,6 +236,8 @@ const styles = StyleSheet.create({
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     letterSpacing: 1.1,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   glyph: {
     marginRight: 2,

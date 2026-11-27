@@ -36,25 +36,25 @@ export type CharacterArchetype =
   | 'baki_hanma';
 
 export const CHARACTER_ASSETS: Record<CharacterArchetype, any> = {
-  jinwoo_monarch: require('../../assets/images/sung_jinwoo_hero.png'),
-  encrid_knight: require('../../assets/images/encrid_knight.png'),
-  jinwoo_training: require('../../assets/images/jinwoo_training.png'),
-  arise_corps: require('../../assets/images/arise_monarch.png'),
-  rock_lee_effort: require('../../assets/images/rock_lee_effort.png'),
-  guts_struggler: require('../../assets/images/guts_struggler.png'),
-  saitama_conditioning: require('../../assets/images/saitama_conditioning.png'),
-  zoro_iron_will: require('../../assets/images/zoro_iron_will.png'),
-  musashi_vagabond: require('../../assets/images/musashi_vagabond.png'),
-  thorfinn_vinland: require('../../assets/images/thorfinn_vinland.png'),
-  jinwoo_bloodlust: require('../../assets/images/jinwoo_bloodlust.png'),
-  igris_shadow: require('../../assets/images/igris_shadow_knight.png'),
-  beru_shadow: require('../../assets/images/beru_shadow_general.png'),
-  cha_haein: require('../../assets/images/cha_haein.png'),
-  bellion_marshal: require('../../assets/images/bellion_marshal.png'),
-  kamish_dragon: require('../../assets/images/kamish_dragon.png'),
-  kaisel_wyvern: require('../../assets/images/kaisel_wyvern.png'),
-  toji_fushiguro: require('../../assets/images/toji_fushiguro_physique.png'),
-  baki_hanma: require('../../assets/images/baki_demon_back.png'),
+  jinwoo_monarch: require('../../assets/images/sung_jinwoo_hero.webp'),
+  encrid_knight: require('../../assets/images/encrid_knight.webp'),
+  jinwoo_training: require('../../assets/images/jinwoo_training.webp'),
+  arise_corps: require('../../assets/images/arise_monarch.webp'),
+  rock_lee_effort: require('../../assets/images/rock_lee_effort.webp'),
+  guts_struggler: require('../../assets/images/guts_struggler.webp'),
+  saitama_conditioning: require('../../assets/images/saitama_conditioning.webp'),
+  zoro_iron_will: require('../../assets/images/zoro_iron_will.webp'),
+  musashi_vagabond: require('../../assets/images/musashi_vagabond.webp'),
+  thorfinn_vinland: require('../../assets/images/thorfinn_vinland.webp'),
+  jinwoo_bloodlust: require('../../assets/images/jinwoo_bloodlust.webp'),
+  igris_shadow: require('../../assets/images/igris_shadow_knight.webp'),
+  beru_shadow: require('../../assets/images/beru_shadow_general.webp'),
+  cha_haein: require('../../assets/images/cha_haein.webp'),
+  bellion_marshal: require('../../assets/images/bellion_marshal.webp'),
+  kamish_dragon: require('../../assets/images/kamish_dragon.webp'),
+  kaisel_wyvern: require('../../assets/images/kaisel_wyvern.webp'),
+  toji_fushiguro: require('../../assets/images/toji_fushiguro_physique.webp'),
+  baki_hanma: require('../../assets/images/baki_demon_back.webp'),
 };
 
 export interface ArchetypeDetail {
@@ -498,23 +498,35 @@ interface SovereignMentorDossierModalProps {
   onSelectMentor?: (character: CharacterArchetype) => void;
 }
 
-export const SovereignMentorDossierModal = React.memo(function SovereignMentorDossierModal({
+export const SovereignMentorDossierModal = React.memo(function SovereignMentorDossierModal(
+  props: SovereignMentorDossierModalProps
+) {
+  if (!props.visible) {
+    return null;
+  }
+  return <SovereignMentorDossierModalContent {...props} />;
+});
+
+function SovereignMentorDossierModalContent({
   visible,
   initialCharacter = 'jinwoo_monarch',
   onClose,
   onSelectMentor,
 }: SovereignMentorDossierModalProps) {
-  const [selectedId, setSelectedId] = React.useState<CharacterArchetype>(initialCharacter);
+  const safeInitial = ARCHETYPE_DOSSIERS[initialCharacter] ? initialCharacter : 'jinwoo_monarch';
+  const [selectedId, setSelectedId] = React.useState<CharacterArchetype>(safeInitial);
   const [quoteIdx, setQuoteIdx] = React.useState(0);
 
-  // Sync initial character if passed
+  // Sync initial character cleanly whenever modal opens or character changes
   React.useEffect(() => {
-    setSelectedId(initialCharacter);
-    setQuoteIdx(0);
-  }, [initialCharacter]);
+    if (visible) {
+      setSelectedId(safeInitial);
+      setQuoteIdx(0);
+    }
+  }, [visible, safeInitial]);
 
-  const detail = ARCHETYPE_DOSSIERS[selectedId];
-  const imageSource = CHARACTER_ASSETS[selectedId];
+  const detail = ARCHETYPE_DOSSIERS[selectedId] ?? ARCHETYPE_DOSSIERS.jinwoo_monarch;
+  const imageSource = CHARACTER_ASSETS[detail.id] ?? CHARACTER_ASSETS.jinwoo_monarch;
 
   // Subtle breathing aura ring animation
   const auraPulse = React.useRef(new Animated.Value(0.85)).current;
@@ -541,7 +553,7 @@ export const SovereignMentorDossierModal = React.memo(function SovereignMentorDo
   const handleEquipMentor = () => {
     SystemHaptics.levelUp();
     if (onSelectMentor) {
-      onSelectMentor(selectedId);
+      onSelectMentor(detail.id);
     }
     onClose();
   };
@@ -601,6 +613,7 @@ export const SovereignMentorDossierModal = React.memo(function SovereignMentorDo
                 source={imageSource}
                 style={styles.heroBackground}
                 imageStyle={{ opacity: 0.26 }}
+                fadeDuration={0}
                 resizeMode="cover"
               >
                 <View style={styles.heroOverlay}>
@@ -617,7 +630,7 @@ export const SovereignMentorDossierModal = React.memo(function SovereignMentorDo
                           },
                         ]}
                       />
-                      <Image source={imageSource} style={[styles.avatarImg, { borderColor: detail.color }]} />
+                      <Image source={imageSource} fadeDuration={0} style={[styles.avatarImg, { borderColor: detail.color }]} />
                     </View>
 
                     {/* Metadata Header */}
@@ -668,8 +681,12 @@ export const SovereignMentorDossierModal = React.memo(function SovereignMentorDo
                   <Text style={[styles.cycleBtnText, { color: detail.color }]}>CYCLE MOTIVATION ↻</Text>
                 </TouchableOpacity>
               </View>
-              <Text style={styles.quoteText}>{detail.quotes[quoteIdx]}</Text>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: SYSTEM_SPACING.sm }}>
+              <Text style={styles.quoteText}>
+                {(detail.quotes && detail.quotes.length > 0
+                  ? detail.quotes[quoteIdx % detail.quotes.length]
+                  : '')}
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: SYSTEM_SPACING.sm }}>
                 <Text style={styles.quoteAuthor}>— {detail.name}</Text>
                 <SoundwaveVisualizer
                   barCount={9}
@@ -694,7 +711,7 @@ export const SovereignMentorDossierModal = React.memo(function SovereignMentorDo
       </View>
     </Modal>
   );
-});
+}
 
 const styles = StyleSheet.create({
   modalBackdrop: {

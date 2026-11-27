@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { View, Text, StyleSheet, ViewStyle, StyleProp, Animated, Easing } from 'react-native';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../theme/tokens.ts';
+import { useSafeIsFocused } from '../hooks/useSafeIsFocused.ts';
 
 interface HologramCardProps {
   title?: string;
@@ -24,9 +25,10 @@ export const HologramCard = React.memo(function HologramCard({
   style,
 }: HologramCardProps) {
   const pulseAnim = React.useRef(new Animated.Value(0)).current;
+  const isFocused = useSafeIsFocused();
 
   React.useEffect(() => {
-    if (!pulse) {
+    if (!pulse || !isFocused) {
       pulseAnim.setValue(0);
       return;
     }
@@ -48,18 +50,22 @@ export const HologramCard = React.memo(function HologramCard({
     );
     loop.start();
     return () => loop.stop();
-  }, [pulse, pulseAnim]);
+  }, [pulse, isFocused, pulseAnim]);
 
-  const pulseOpacity = pulseAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.25, 0.7],
-  });
+  const pulseOpacity = React.useMemo(
+    () =>
+      pulseAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0.25, 0.7],
+      }),
+    [pulseAnim],
+  );
 
   return (
     <View
       style={[
         styles.card,
-        { borderColor: `${accentColor}40` },
+        { borderColor: `${accentColor}52` },
         style,
       ]}
     >
@@ -78,6 +84,15 @@ export const HologramCard = React.memo(function HologramCard({
           ]}
         />
       )}
+      {/* Inner holographic top & bottom edge specular hairlines */}
+      <View
+        pointerEvents="none"
+        style={[styles.topEdgeHighlight, { backgroundColor: accentColor }]}
+      />
+      <View
+        pointerEvents="none"
+        style={[styles.bottomEdgeHighlight, { backgroundColor: accentColor }]}
+      />
       {/* Precision Holographic Corner HUD Brackets ┌ ┐ └ ┘ */}
       <View style={[styles.cornerTL, { borderColor: accentColor }]} />
       <View style={[styles.cornerTR, { borderColor: accentColor }]} />
@@ -112,18 +127,29 @@ export const HologramCard = React.memo(function HologramCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: SYSTEM_COLORS.card,
+    backgroundColor: SYSTEM_COLORS.surfaceGlass,
     borderRadius: SYSTEM_RADII.lg,
     borderWidth: 1,
     padding: SYSTEM_SPACING.cardPadding,
     marginBottom: SYSTEM_SPACING.cardGap,
     position: 'relative',
-    shadowColor: SYSTEM_COLORS.accentPrimary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 14,
-    elevation: 4,
     overflow: 'hidden',
+  },
+  topEdgeHighlight: {
+    position: 'absolute',
+    top: 0,
+    left: 22,
+    right: 22,
+    height: 1.5,
+    opacity: 0.58,
+  },
+  bottomEdgeHighlight: {
+    position: 'absolute',
+    bottom: 0,
+    left: 36,
+    right: 36,
+    height: 1,
+    opacity: 0.24,
   },
   cornerTL: {
     position: 'absolute',

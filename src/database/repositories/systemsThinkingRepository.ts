@@ -204,9 +204,8 @@ export class SystemsThinkingRepository {
   }
 
   // --- 2. FSRS DSR Memory Cards ---
-  public listFsrsCards(): FsrsMemoryCardItem[] {
-    const rows = this.driver.getAll<any>('SELECT * FROM fsrs_memory_cards ORDER BY next_review_date ASC');
-    return rows.map((r) => ({
+  private mapFsrsRow(r: any): FsrsMemoryCardItem {
+    return {
       id: r.id,
       title: r.title,
       branchCode: r.branch_code as AttributeCode,
@@ -220,7 +219,12 @@ export class SystemsThinkingRepository {
       reps: r.reps,
       lastReviewDate: r.last_review_date,
       nextReviewDate: r.next_review_date,
-    }));
+    };
+  }
+
+  public listFsrsCards(): FsrsMemoryCardItem[] {
+    const rows = this.driver.getAll<any>('SELECT * FROM fsrs_memory_cards ORDER BY next_review_date ASC');
+    return rows.map((r) => this.mapFsrsRow(r));
   }
 
   public reviewFsrsCard(
@@ -229,10 +233,11 @@ export class SystemsThinkingRepository {
     elapsedDays: number = 2,
     referenceDateIso?: string
   ): FsrsMemoryCardItem {
-    const card = this.listFsrsCards().find((c) => c.id === cardId);
-    if (!card) {
+    const raw = this.driver.getFirst<any>('SELECT * FROM fsrs_memory_cards WHERE id = ?', [cardId]);
+    if (!raw) {
       throw new Error(`FSRS memory card not found: ${cardId}`);
     }
+    const card = this.mapFsrsRow(raw);
 
     const res = calculateFsrsSchedule({
       grade,
@@ -267,7 +272,8 @@ export class SystemsThinkingRepository {
       ]
     );
 
-    return this.listFsrsCards().find((c) => c.id === cardId)!;
+    const updated = this.driver.getFirst<any>('SELECT * FROM fsrs_memory_cards WHERE id = ?', [cardId]);
+    return this.mapFsrsRow(updated);
   }
 
   // --- 3. 99-Habit x 31-Day Matrix Blueprint ---
@@ -438,13 +444,22 @@ export class SystemsThinkingRepository {
       'UPDATE time_capsules SET is_opened = 1, opened_at = ? WHERE id = ?',
       [today, capsuleId]
     );
-    return this.listTimeCapsules(today).find((c) => c.id === capsuleId)!;
+    const updated = this.driver.getFirst<any>('SELECT * FROM time_capsules WHERE id = ?', [capsuleId])!;
+    return {
+      id: updated.id,
+      title: updated.title,
+      letterBody: updated.letter_body,
+      targetLevelPrediction: updated.target_level_prediction,
+      sealedAt: updated.sealed_at,
+      unlockDate: updated.unlock_date,
+      isOpened: Boolean(updated.is_opened),
+      isUnlockableToday: today >= updated.unlock_date,
+    };
   }
 
   // --- 5. Habit Rituals (Cue -> Routine -> Reward Chains) ---
-  public listHabitRituals(): HabitRitualItem[] {
-    const rows = this.driver.getAll<any>('SELECT * FROM habit_rituals WHERE is_active = 1');
-    return rows.map((r) => ({
+  private mapRitualRow(r: any): HabitRitualItem {
+    return {
       id: r.id,
       title: r.title,
       cueTrigger: r.cue_trigger,
@@ -454,7 +469,12 @@ export class SystemsThinkingRepository {
       currentChain: r.current_chain,
       longestChain: r.longest_chain,
       momentumScore: r.momentum_score,
-    }));
+    };
+  }
+
+  public listHabitRituals(): HabitRitualItem[] {
+    const rows = this.driver.getAll<any>('SELECT * FROM habit_rituals WHERE is_active = 1');
+    return rows.map((r) => this.mapRitualRow(r));
   }
 
   public executeHabitRitual(ritualId: string, dateStr?: string): HabitRitualItem {
@@ -470,7 +490,7 @@ export class SystemsThinkingRepository {
         [ritualId, today]
       );
       if (existingLog) {
-        return this.listHabitRituals().find((r) => r.id === ritualId)!;
+        return this.mapRitualRow(row);
       }
 
       const newChain = row.current_chain + 1;
@@ -480,7 +500,7 @@ export class SystemsThinkingRepository {
       this.driver.run(
         `INSERT INTO habit_ritual_logs (id, ritual_id, logged_date, execution_fidelity, notes, created_at)
          VALUES (?, ?, ?, 100, 'Executed via System HUD', ?)`,
-        [`hrl-${Date.now()}`, ritualId, today, new Date().toISOString()]
+        [`hrl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, ritualId, today, new Date().toISOString()]
       );
 
       this.driver.run(
@@ -490,7 +510,8 @@ export class SystemsThinkingRepository {
         [newChain, newLongest, newMomentum, ritualId]
       );
 
-      return this.listHabitRituals().find((r) => r.id === ritualId)!;
+      const updatedRow = this.driver.getFirst<any>('SELECT * FROM habit_rituals WHERE id = ?', [ritualId])!;
+      return this.mapRitualRow(updatedRow);
     });
   }
 
@@ -616,9 +637,9 @@ export class SystemsThinkingRepository {
       `SELECT substr(created_at, 1, 10) as day, SUM(global_xp_awarded) as totalXp
        FROM xp_ledger
        GROUP BY substr(created_at, 1, 10)
-       ORDER BY day ASC
+       ORDER BY day DESC
        LIMIT 28`
-    );
+    ).reverse();
 
     const xpSeries = dailyRows.length > 0 ? dailyRows.map((r) => r.totalXp) : [45, 50, 45];
 

@@ -429,6 +429,7 @@ const styles = StyleSheet.create({
   },
   quadrantSubRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 8,
@@ -438,6 +439,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     lineHeight: 14,
     flex: 1,
+    minWidth: 140,
   },
   strategyPill: {
     borderWidth: 1,
@@ -513,8 +515,10 @@ const styles = StyleSheet.create({
   },
   questBottom: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginTop: 6,
     paddingTop: 4,
     borderTopWidth: 1,
@@ -522,9 +526,11 @@ const styles = StyleSheet.create({
   },
   metaGroup: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 6,
     flex: 1,
+    minWidth: 130,
   },
   categoryBadge: {
     backgroundColor: 'rgba(66, 191, 255, 0.1)',

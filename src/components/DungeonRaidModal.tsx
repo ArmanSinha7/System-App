@@ -43,7 +43,7 @@ export const DungeonRaidModal = React.memo(function DungeonRaidModal({
   onVictory,
   onClose,
 }: DungeonRaidModalProps) {
-  const maxBossHp = (activeStage?.xpReward ?? 100) * 10;
+  const maxBossHp = Math.max(100, (activeStage?.xpReward || 100) * 10);
   const [bossHp, setBossHp] = React.useState(maxBossHp);
   const [combatLogs, setCombatLogs] = React.useState<string[]>([
     `[SYSTEM] Red Gate sealed. Threat class: S-RANK.`,
@@ -136,16 +136,25 @@ export const DungeonRaidModal = React.memo(function DungeonRaidModal({
     ]);
   };
 
+  const handleClose = () => {
+    if (strikeTimerRef.current) {
+      clearTimeout(strikeTimerRef.current);
+      strikeTimerRef.current = null;
+    }
+    setIsStriking(false);
+    onClose();
+  };
+
   const handleClaimVictory = () => {
     SystemHaptics.questComplete();
     onVictory(activeStage.id, activeStage.title);
-    onClose();
+    handleClose();
   };
 
   const hpRatio = Math.max(0, bossHp / maxBossHp);
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={handleClose}>
       <View style={styles.backdrop}>
         <View style={styles.modalFrame}>
           <PulsingGlowBorder
@@ -155,12 +164,12 @@ export const DungeonRaidModal = React.memo(function DungeonRaidModal({
                 ? '[ EXTRACTION PROTOCOL // ARISE ]'
                 : '[ RED GATE // S-RANK DUNGEON RAID ]'
             }
-            pulse={true}
+            pulse={false}
           >
-            <View style={styles.innerContainer}>
+            <ScrollView style={styles.innerContainer} showsVerticalScrollIndicator={false} bounces={false}>
               {/* Header */}
               <View style={styles.headerRow}>
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.headerTag}>
                     [ DUNGEON RAID GATE // LVL {playerLevel} CLEARANCE ]
                   </Text>
@@ -173,7 +182,7 @@ export const DungeonRaidModal = React.memo(function DungeonRaidModal({
                     }}
                   />
                 </View>
-                <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+                <TouchableOpacity onPress={handleClose} style={styles.closeBtn}>
                   <Text style={styles.closeBtnText}>✕</Text>
                 </TouchableOpacity>
               </View>
@@ -239,7 +248,7 @@ export const DungeonRaidModal = React.memo(function DungeonRaidModal({
 
               {/* Action Buttons or Arise Extraction Sequence */}
               {ariseExtracted ? (
-                <View style={{ position: 'relative' }}>
+                <View style={{ position: 'relative', overflow: 'hidden', borderRadius: SYSTEM_RADII.sm }}>
                   <HolographicAuraBurst color="#A78BFA" size={260} trigger={ariseExtracted} />
                   <Animated.View
                     style={[
@@ -295,7 +304,7 @@ export const DungeonRaidModal = React.memo(function DungeonRaidModal({
                   </TouchableOpacity>
                 </View>
               )}
-            </View>
+            </ScrollView>
           </PulsingGlowBorder>
         </View>
       </View>
@@ -376,8 +385,10 @@ const styles = StyleSheet.create({
   },
   bossTelemetryHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginBottom: 6,
   },
   bossNameTag: {
@@ -385,6 +396,8 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
     fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    flexShrink: 1,
+    minWidth: 0,
   },
   soundwaveBox: {
     marginBottom: SYSTEM_SPACING.sm,
@@ -417,10 +430,12 @@ const styles = StyleSheet.create({
   },
   actionRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 6,
   },
   strikeBtn: {
     flex: 1,
+    minWidth: 92,
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 10,
     paddingHorizontal: 4,

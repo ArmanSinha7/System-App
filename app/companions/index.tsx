@@ -9,6 +9,7 @@ import {
   Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../../src/theme/tokens.ts';
 import {
   CyberneticGridBackground,
@@ -117,7 +118,8 @@ const COMPANION_DATA = {
 
 export default function CompanionsScreen() {
   const router = useRouter();
-  const { state, setActiveCompanion, evolveCompanion, addCompanionAffinity } = useSystemState();
+  const insets = useSafeAreaInsets();
+  const { state, driver, setActiveCompanion, evolveCompanion, addCompanionAffinity } = useSystemState();
 
   const [evolutionCelebration, setEvolutionCelebration] = React.useState<{
     visible: boolean;
@@ -165,29 +167,80 @@ export default function CompanionsScreen() {
 
   const handleDeploy = (code: 'observer' | 'archivist' | 'vanguard' | 'architect') => {
     if (code === activeCode) return;
-    SystemHaptics.tap();
-    setActiveCompanion(code);
-    Alert.alert(
-      'COMPANION DEPLOYED',
-      `[${companions.find((c) => c.code === code)?.name || code.toUpperCase()}] is now actively bonded to your system protocol.`
-    );
+    try {
+      SystemHaptics.tap();
+      setActiveCompanion(code);
+      Alert.alert(
+        'COMPANION DEPLOYED',
+        `[${companions.find((c) => c.code === code)?.name || code.toUpperCase()}] is now actively bonded to your system protocol.`
+      );
+    } catch (err: any) {
+      Alert.alert('DEPLOYMENT ERROR', err?.message || 'Unable to deploy companion.');
+    }
   };
 
   const handleCommune = (companion: CompanionRecord) => {
-    SystemHaptics.tap();
-    const meta = COMPANION_DATA[companion.code as keyof typeof COMPANION_DATA];
-    const quotes = meta ? Object.values(meta.stageQuotes) : [];
-    const quote = quotes[Math.floor(Math.random() * quotes.length)] || companion.dialogueQuote;
+    const now = new Date();
+    const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const settingKey = `companion_commune_${todayLocal}`;
+    let communedCodes: string[] = [];
 
-    addCompanionAffinity(companion.code, 15);
+    if (driver) {
+      try {
+        const row = driver.getFirst<{ value_json: string }>(
+          `SELECT value_json FROM app_settings WHERE key = ?`,
+          [settingKey]
+        );
+        if (row?.value_json) {
+          const parsed = JSON.parse(row.value_json);
+          if (Array.isArray(parsed)) communedCodes = parsed;
+        }
+      } catch {
+        // Ignore parse error
+      }
+    }
 
-    setCommuneModal({
-      visible: true,
-      companionName: companion.name,
-      code: companion.code,
-      affinityEarned: 15,
-      quote,
-    });
+    if (communedCodes.includes(companion.code)) {
+      Alert.alert(
+        'COMMUNION COOLDOWN',
+        `You have already completed today's telepathic communion with ${companion.name}. Return tomorrow or complete quests in their domain to deepen affinity!`
+      );
+      return;
+    }
+
+    try {
+      SystemHaptics.tap();
+      const meta = COMPANION_DATA[companion.code as keyof typeof COMPANION_DATA];
+      const stageQuotes = meta ? Object.values(meta.stageQuotes) : [];
+      const quote = companion.dialogueQuote?.trim()
+        ? companion.dialogueQuote
+        : stageQuotes[Math.floor(Math.random() * stageQuotes.length)] || '';
+
+      addCompanionAffinity(companion.code, 15);
+
+      if (driver) {
+        try {
+          const updatedCodes = Array.from(new Set([...communedCodes, companion.code]));
+          driver.run(
+            `INSERT INTO app_settings (key, value_json, updated_at) VALUES (?, ?, ?)
+             ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+            [settingKey, JSON.stringify(updatedCodes), now.toISOString()]
+          );
+        } catch {
+          // Non-fatal cooldown write
+        }
+      }
+
+      setCommuneModal({
+        visible: true,
+        companionName: companion.name,
+        code: companion.code,
+        affinityEarned: 15,
+        quote,
+      });
+    } catch (err: any) {
+      Alert.alert('COMMUNION ERROR', err?.message || 'Unable to commune with companion.');
+    }
   };
 
   const handleEvolve = (companion: CompanionRecord) => {
@@ -231,10 +284,10 @@ export default function CompanionsScreen() {
 
   return (
     <CyberneticGridBackground style={styles.screen} lineColor="rgba(66, 191, 255, 0.08)">
-      <AnimatedManaParticles count={16} particleColor="#38BDF8" speed="slow" />
+      <AnimatedManaParticles count={6} particleColor="#38BDF8" speed="slow" />
 
       {/* Screen Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top + 8, 24) }]}>
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => {
@@ -248,8 +301,12 @@ export default function CompanionsScreen() {
         </TouchableOpacity>
 
         <View style={styles.headerTitleContainer}>
-          <Text style={styles.headerSubtitle}>// GUILD FAMILIAR MATRIX</Text>
-          <Text style={styles.headerTitle}>SOVEREIGN COMPANIONS</Text>
+          <Text numberOfLines={1} ellipsizeMode="tail" style={styles.headerSubtitle}>
+            // GUILD FAMILIAR MATRIX
+          </Text>
+          <Text numberOfLines={1} ellipsizeMode="tail" style={styles.headerTitle}>
+            SOVEREIGN COMPANIONS
+          </Text>
         </View>
 
         <View style={styles.headerPill}>
@@ -259,7 +316,10 @@ export default function CompanionsScreen() {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom + 24, 60) },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {/* Active Companion Banner */}
@@ -268,6 +328,7 @@ export default function CompanionsScreen() {
             <PulsingGlowBorder
               color={activeCompanionMeta.color}
               statusTag="ACTIVE PROTOCOL COMPANION"
+              pulse={false}
               style={styles.activeBannerGlow}
             >
               <View style={styles.activeBannerContent}>
@@ -484,6 +545,7 @@ export default function CompanionsScreen() {
           <PulsingGlowBorder
             color={SYSTEM_COLORS.accentPrimary}
             statusTag="FAMILIAR COMMUNION"
+            pulse={false}
             style={styles.communeModalBox}
           >
             <View style={styles.communeContent}>
@@ -527,6 +589,7 @@ export default function CompanionsScreen() {
           <PulsingGlowBorder
             color={evolutionCelebration.color}
             statusTag="SOVEREIGN AWAKENING"
+            pulse={false}
             style={styles.evolutionModalBox}
           >
             <View style={styles.evolutionContent}>
@@ -582,7 +645,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: SYSTEM_SPACING.lg,
+    gap: 8,
+    paddingHorizontal: SYSTEM_SPACING.md,
     paddingTop: 56,
     paddingBottom: SYSTEM_SPACING.md,
     borderBottomWidth: 1,
@@ -613,6 +677,8 @@ const styles = StyleSheet.create({
   },
   headerTitleContainer: {
     alignItems: 'center',
+    flex: 1,
+    minWidth: 0,
   },
   headerSubtitle: {
     color: SYSTEM_COLORS.accentPrimary,
@@ -653,7 +719,6 @@ const styles = StyleSheet.create({
   },
   activeBannerGlow: {
     borderRadius: SYSTEM_RADII.xl,
-    overflow: 'hidden',
   },
   activeBannerContent: {
     padding: SYSTEM_SPACING.lg,

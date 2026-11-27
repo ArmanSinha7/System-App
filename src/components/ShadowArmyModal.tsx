@@ -9,6 +9,8 @@ import {
   TextInput,
   Alert,
   Image,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import {
   SYSTEM_COLORS,
@@ -85,30 +87,30 @@ function getShadowRankColor(rank: ShadowRankTier): string {
 function getSoldierAvatar(name: string, alias: string) {
   const lower = `${name} ${alias}`.toLowerCase();
   if (lower.includes('bellion') || lower.includes('grand marshal')) {
-    return require('../../assets/images/bellion_marshal.png');
+    return require('../../assets/images/bellion_marshal.webp');
   }
   if (lower.includes('kaisel') || lower.includes('wyvern') || lower.includes('dragon')) {
-    return require('../../assets/images/kaisel_wyvern.png');
+    return require('../../assets/images/kaisel_wyvern.webp');
   }
   if (lower.includes('kamish')) {
-    return require('../../assets/images/kamish_dragon.png');
+    return require('../../assets/images/kamish_dragon.webp');
   }
   if (lower.includes('igris') || lower.includes('bloodred') || lower.includes('red knight')) {
-    return require('../../assets/images/igris_shadow_knight.png');
+    return require('../../assets/images/igris_shadow_knight.webp');
   }
   if (lower.includes('beru') || lower.includes('ant') || lower.includes('general')) {
-    return require('../../assets/images/beru_shadow_general.png');
+    return require('../../assets/images/beru_shadow_general.webp');
   }
   if (lower.includes('tank') || lower.includes('bear')) {
-    return require('../../assets/images/tank_bear.png');
+    return require('../../assets/images/tank_bear.webp');
   }
   if (lower.includes('iron') || lower.includes('guard') || lower.includes('shield')) {
-    return require('../../assets/images/iron_knight.png');
+    return require('../../assets/images/iron_knight.webp');
   }
   if (lower.includes('cha') || lower.includes('haein') || lower.includes('sword saint')) {
-    return require('../../assets/images/cha_haein.png');
+    return require('../../assets/images/cha_haein.webp');
   }
-  return require('../../assets/images/arise_monarch.png');
+  return require('../../assets/images/arise_monarch.webp');
 }
 
 export const ShadowArmyModal = React.memo(function ShadowArmyModal({
@@ -126,6 +128,17 @@ export const ShadowArmyModal = React.memo(function ShadowArmyModal({
   const [rankTier, setRankTier] = React.useState<ShadowRankTier>('Knight');
   const [specialPerk, setSpecialPerk] = React.useState('');
 
+  React.useEffect(() => {
+    if (!visible) {
+      setName('');
+      setCodename('');
+      setOriginTitle('');
+      setSpecialPerk('');
+      setRankTier('Knight');
+      setExtractMode(false);
+    }
+  }, [visible]);
+
   const totalCombatPower = shadows.reduce((acc, s) => acc + s.combatPower, 0);
 
   const handlePerformExtraction = () => {
@@ -137,42 +150,50 @@ export const ShadowArmyModal = React.memo(function ShadowArmyModal({
       return;
     }
 
-    SystemHaptics.levelUp();
-    onExtractShadow({
-      name: name.trim(),
-      koreanName: codename.trim() || 'Shadow Sentinel',
-      originType: 'boss_defeat',
-      originTitle: originTitle.trim(),
-      rankTier,
-      specialPerk: specialPerk.trim() || '+10% Focus Multiplier',
-      combatPower:
-        rankTier === 'Grand Marshal'
-          ? 2500
-          : rankTier === 'Marshal'
-          ? 1500
-          : rankTier === 'Commander'
-          ? 950
-          : 500,
-    });
+    try {
+      const savedName = name.trim();
+      SystemHaptics.levelUp();
+      onExtractShadow({
+        name: savedName,
+        koreanName: codename.trim() || 'Shadow Sentinel',
+        originType: 'boss_defeat',
+        originTitle: originTitle.trim(),
+        rankTier,
+        specialPerk: specialPerk.trim() || '+10% Focus Multiplier',
+        combatPower:
+          rankTier === 'Grand Marshal'
+            ? 2500
+            : rankTier === 'Marshal'
+            ? 1500
+            : rankTier === 'Commander'
+            ? 950
+            : 500,
+      });
 
-    setName('');
-    setCodename('');
-    setOriginTitle('');
-    setSpecialPerk('');
-    setExtractMode(false);
-    Alert.alert(
-      'SHADOW EXTRACTION SUCCESSFUL',
-      `[ARISE PROTOCOL EXECUTED]\n\n${name} has answered the Monarch summons and joined your Legion.`
-    );
+      setName('');
+      setCodename('');
+      setOriginTitle('');
+      setSpecialPerk('');
+      setExtractMode(false);
+      Alert.alert(
+        'SHADOW EXTRACTION SUCCESSFUL',
+        `[ARISE PROTOCOL EXECUTED]\n\n${savedName} has answered the Monarch summons and joined your Legion.`
+      );
+    } catch (err: any) {
+      Alert.alert('EXTRACTION ERROR', err?.message || 'Unable to extract shadow soldier.');
+    }
   };
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.modalOverlay}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.modalOverlay}
+      >
         <PulsingGlowBorder
           color="#778CFF"
           statusTag="[ MONARCH CORPS // SHADOW VAULT ]"
-          pulse={true}
+          pulse={false}
           pulseSpeed={2800}
           cornerAccents={true}
           style={styles.modalGlowWrapper}
@@ -344,6 +365,7 @@ export const ShadowArmyModal = React.memo(function ShadowArmyModal({
                           <View style={styles.soldierAvatarWrapper}>
                             <Image
                               source={getSoldierAvatar(s.name, s.koreanName)}
+                              fadeDuration={0}
                               style={styles.soldierAvatar}
                               resizeMode="cover"
                             />
@@ -413,7 +435,7 @@ export const ShadowArmyModal = React.memo(function ShadowArmyModal({
             )}
           </View>
         </PulsingGlowBorder>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 });
@@ -552,12 +574,15 @@ const styles = StyleSheet.create({
   },
   rankTierRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: SYSTEM_SPACING.xs,
     marginVertical: SYSTEM_SPACING.xs,
   },
   tierChip: {
-    flex: 1,
+    flexBasis: '47%',
+    flexGrow: 1,
     paddingVertical: 6,
+    paddingHorizontal: 8,
     borderRadius: SYSTEM_RADII.sm,
     backgroundColor: 'rgba(15, 23, 42, 0.7)',
     borderWidth: 1,
@@ -598,11 +623,14 @@ const styles = StyleSheet.create({
   },
   shadowTop: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: 8,
   },
   shadowHeaderWithAvatar: {
     flex: 1,
+    minWidth: 160,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -623,6 +651,7 @@ const styles = StyleSheet.create({
   },
   shadowTitleCol: {
     flex: 1,
+    minWidth: 0,
   },
   shadowName: {
     color: SYSTEM_COLORS.textMain,

@@ -8,6 +8,7 @@ import {
   Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../../src/theme/tokens.ts';
 import {
   CyberneticGridBackground,
@@ -23,6 +24,7 @@ import type { InventoryItemRecord, ItemType } from '../../src/types/domain.ts';
 
 export default function InventoryScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const {
     state,
     toggleEquipItem,
@@ -99,14 +101,22 @@ export default function InventoryScreen() {
       Alert.alert('DEPLETED', 'This item has no remaining uses.');
       return;
     }
-    SystemHaptics.levelUp();
-    useConsumableItem(it.id);
-    Alert.alert('CONSUMABLE ACTIVATED', `[${it.name}]\n\n${it.perkEffect}`);
+    try {
+      SystemHaptics.levelUp();
+      useConsumableItem(it.id);
+      Alert.alert('CONSUMABLE ACTIVATED', `[${it.name}]\n\n${it.perkEffect}`);
+    } catch (err: any) {
+      Alert.alert('ITEM ERROR', err?.message || 'Unable to activate consumable item.');
+    }
   };
 
   const handleToggleEquip = (id: string) => {
-    SystemHaptics.tap();
-    toggleEquipItem(id);
+    try {
+      SystemHaptics.tap();
+      toggleEquipItem(id);
+    } catch (err: any) {
+      Alert.alert('EQUIPMENT ERROR', err?.message || 'Unable to toggle equipment state.');
+    }
   };
 
   return (
@@ -116,14 +126,20 @@ export default function InventoryScreen() {
       animatedGrid={true}
     >
       <AnimatedManaParticles
-        count={14}
+        count={6}
         particleColor="#F5C66A"
         speed="normal"
       />
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: Math.max(insets.top + 8, SYSTEM_SPACING.lg),
+            paddingBottom: Math.max(insets.bottom + 24, 90),
+          },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {/* Top Nav */}
@@ -137,13 +153,16 @@ export default function InventoryScreen() {
           >
             <Text style={styles.backBtnText}>◀ DASHBOARD</Text>
           </TouchableOpacity>
-          <Text style={styles.navTitle}>HUNTER INVENTORY & ARTIFACTS</Text>
+          <Text numberOfLines={1} ellipsizeMode="tail" style={styles.navTitle}>
+            HUNTER INVENTORY & ARTIFACTS
+          </Text>
         </View>
 
         {/* Hero Card */}
         <PulsingGlowBorder
           color={SYSTEM_COLORS.achievementGold}
           statusTag="[ HUNTER VAULT // ARTIFACT REPOSITORY ]"
+          pulse={false}
           style={styles.heroCardWrapper}
         >
           <View style={styles.heroCard}>
@@ -256,6 +275,13 @@ export default function InventoryScreen() {
 
         {/* Items List */}
         <View style={styles.itemsList}>
+          {filteredItems.length === 0 ? (
+            <View style={styles.emptyItemsBox}>
+              <Text style={styles.emptyItemsText}>
+                NO ARTIFACTS MATCH FILTER [{filterType.toUpperCase()}]. COMPLETE DUNGEONS OR VISIT REWARD SHOP TO ACQUIRE GEAR.
+              </Text>
+            </View>
+          ) : null}
           {filteredItems.map((it) => {
             const rank = getTierRank(it.tier);
             const tierColor = getItemColor(it.tier);
@@ -265,7 +291,7 @@ export default function InventoryScreen() {
               <PulsingGlowBorder
                 key={it.id}
                 color={it.isEquipped ? SYSTEM_COLORS.achievementGold : tierColor}
-                pulse={it.isEquipped}
+                pulse={false}
                 statusTag={it.isEquipped ? '[ EQUIPPED ARTIFACT ]' : `[ ${it.itemType.toUpperCase()} ]`}
                 style={styles.itemWrapper}
               >
@@ -281,12 +307,20 @@ export default function InventoryScreen() {
                       </View>
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <ShimmerBadge
-                        label={`${it.tier}-TIER`}
-                        rank={rank}
-                        size="sm"
-                        variant="holo"
-                      />
+                      <View
+                        style={{
+                          paddingHorizontal: 7,
+                          paddingVertical: 2,
+                          borderRadius: 6,
+                          borderWidth: 1,
+                          borderColor: tierColor,
+                          backgroundColor: 'rgba(10, 16, 30, 0.85)',
+                        }}
+                      >
+                        <Text style={{ color: tierColor, fontSize: 10, fontWeight: '800' }}>
+                          {rank} • {it.tier}-TIER
+                        </Text>
+                      </View>
                       <DeleteActionButton
                         compact
                         itemName={it.name}
@@ -378,6 +412,8 @@ const styles = StyleSheet.create({
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     marginLeft: SYSTEM_SPACING.md,
     letterSpacing: 1.0,
+    flex: 1,
+    minWidth: 0,
   },
   heroCardWrapper: {
     marginBottom: SYSTEM_SPACING.md,
@@ -456,6 +492,21 @@ const styles = StyleSheet.create({
   itemsList: {
     gap: 12,
   },
+  emptyItemsBox: {
+    padding: SYSTEM_SPACING.lg,
+    borderRadius: SYSTEM_RADII.md,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderSubtle,
+    backgroundColor: SYSTEM_COLORS.surfaceGlass,
+    alignItems: 'center',
+  },
+  emptyItemsText: {
+    color: SYSTEM_COLORS.textMuted,
+    fontSize: 11,
+    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    textAlign: 'center',
+    lineHeight: 16,
+  },
   itemWrapper: {
     marginBottom: 2,
   },
@@ -464,12 +515,15 @@ const styles = StyleSheet.create({
   },
   itemHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     marginBottom: 6,
   },
   nameBlock: {
     flex: 1,
+    minWidth: 0,
   },
   itemName: {
     color: SYSTEM_COLORS.textMain,

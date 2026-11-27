@@ -212,33 +212,27 @@ export const NutritionTab = React.memo(function NutritionTab({
         badgeText="CLINICAL"
         accentColor="#7C6FFF"
       >
-        <FlatList
-          data={EVIDENCE_BASED_SUPPLEMENTS}
-          keyExtractor={(s) => s.id}
-          scrollEnabled={false}
-          initialNumToRender={5}
-          renderItem={({ item: sup }) => (
-            <View style={styles.supplementItem}>
-              <View style={styles.supplementHeader}>
-                <Text style={[styles.supplementName, { flex: 1 }]}>{sup.name}</Text>
-                <ShimmerBadge
-                  label={sup.evidenceRating === 'Strong Supporting Evidence' ? 'STRONG TIER' : 'EVALUATED'}
-                  color={sup.evidenceRating === 'Strong Supporting Evidence' ? '#34D399' : '#7C6FFF'}
-                />
-              </View>
-              <Text style={styles.supplementSummary}>{sup.summary}</Text>
-              <Text style={styles.supplementDosage}>
-                RECOMMENDED: {sup.dailyRecommendedMin} • UPPER LIMIT: {sup.supplementalUpperLimit}
-              </Text>
-              <TouchableOpacity
-                style={styles.takeSupplementBtn}
-                onPress={() => handleLogSupplementItem(sup.id, sup.name, sup.dailyRecommendedMin)}
-              >
-                <Text style={styles.takeSupplementBtnText}>+ LOG DOSE TODAY</Text>
-              </TouchableOpacity>
+        {EVIDENCE_BASED_SUPPLEMENTS.map((sup) => (
+          <View key={sup.id} style={styles.supplementItem}>
+            <View style={styles.supplementHeader}>
+              <Text style={[styles.supplementName, { flex: 1 }]}>{sup.name}</Text>
+              <ShimmerBadge
+                label={sup.evidenceRating === 'Strong Supporting Evidence' ? 'STRONG TIER' : 'EVALUATED'}
+                color={sup.evidenceRating === 'Strong Supporting Evidence' ? '#34D399' : '#7C6FFF'}
+              />
             </View>
-          )}
-        />
+            <Text style={styles.supplementSummary}>{sup.summary}</Text>
+            <Text style={styles.supplementDosage}>
+              RECOMMENDED: {sup.dailyRecommendedMin} • UPPER LIMIT: {sup.supplementalUpperLimit}
+            </Text>
+            <TouchableOpacity
+              style={styles.takeSupplementBtn}
+              onPress={() => handleLogSupplementItem(sup.id, sup.name, sup.dailyRecommendedMin)}
+            >
+              <Text style={styles.takeSupplementBtnText}>+ LOG DOSE TODAY</Text>
+            </TouchableOpacity>
+          </View>
+        ))}
       </HologramCard>
     </View>
   );
@@ -247,7 +241,7 @@ export const NutritionTab = React.memo(function NutritionTab({
 const styles = StyleSheet.create({
   tabContent: { gap: SYSTEM_SPACING.md },
   macroInputsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  inputCol: { width: '31%', minWidth: 85 },
+  inputCol: { flexBasis: '30%', flexGrow: 1, minWidth: 80 },
   inputLabel: { color: '#94A3B8', fontSize: 9, fontWeight: '800', marginBottom: 4 },
   numericInput: {
     backgroundColor: '#070B14',

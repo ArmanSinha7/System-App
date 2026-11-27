@@ -1,7 +1,6 @@
 import * as React from 'react';
-import { View, StyleSheet, Animated, Dimensions } from 'react-native';
-
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+import { View, StyleSheet, Animated, useWindowDimensions } from 'react-native';
+import { useSafeIsFocused } from '../hooks/useSafeIsFocused.ts';
 
 /**
  * HolographicScanlines:
@@ -11,9 +10,15 @@ const { height: SCREEN_HEIGHT } = Dimensions.get('window');
  * Renders with `pointerEvents="none"` so touches pass through without interference.
  */
 export function HolographicScanlines() {
+  const { height: screenHeight } = useWindowDimensions();
   const sweepAnim = React.useRef(new Animated.Value(0)).current;
+  const isFocused = useSafeIsFocused();
 
   React.useEffect(() => {
+    if (!isFocused) {
+      sweepAnim.setValue(0);
+      return;
+    }
     const loop = Animated.loop(
       Animated.timing(sweepAnim, {
         toValue: 1,
@@ -23,12 +28,16 @@ export function HolographicScanlines() {
     );
     loop.start();
     return () => loop.stop();
-  }, [sweepAnim]);
+  }, [isFocused, sweepAnim]);
 
-  const translateY = sweepAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-40, SCREEN_HEIGHT + 40],
-  });
+  const translateY = React.useMemo(
+    () =>
+      sweepAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [-40, screenHeight + 40],
+      }),
+    [sweepAnim, screenHeight]
+  );
 
   return (
     <View pointerEvents="none" style={styles.overlay}>

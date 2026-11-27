@@ -3,7 +3,6 @@ import {
   View,
   Text,
   Image,
-  ImageBackground,
   StyleSheet,
   Animated,
   TouchableOpacity,
@@ -48,8 +47,8 @@ export const HardworkingCharacterHeroCard = React.memo(function HardworkingChara
     setActiveChar(character);
   }, [character]);
 
-  const meta = ARCHETYPE_DOSSIERS[activeChar];
-  const imageSource = CHARACTER_ASSETS[activeChar];
+  const meta = ARCHETYPE_DOSSIERS[activeChar] ?? ARCHETYPE_DOSSIERS.jinwoo_monarch;
+  const imageSource = CHARACTER_ASSETS[meta.id] ?? CHARACTER_ASSETS.jinwoo_monarch;
 
   // Subtle breathing aura animation
   const pulseAnim = React.useRef(new Animated.Value(0.82)).current;
@@ -97,14 +96,8 @@ export const HardworkingCharacterHeroCard = React.memo(function HardworkingChara
         onPress={handleCardPress}
         activeOpacity={0.88}
       >
-        {/* Background with Clean Translucent Dark Scrim (zero GPU blur cost) */}
-        <ImageBackground
-          source={imageSource}
-          style={styles.backgroundImage}
-          imageStyle={{ opacity: 0.24 }}
-          resizeMode="cover"
-        >
-          {/* Dark Scrim Gradients for 100% WCAG High-Contrast Legibility */}
+        {/* Clean Tactical Backdrop (single framed image avoids duplicate bitmap decode) */}
+        <View style={styles.backgroundImage}>
           <View style={styles.scrimOverlay}>
             {/* Top Header Row */}
             <View style={styles.headerRow}>
@@ -130,7 +123,12 @@ export const HardworkingCharacterHeroCard = React.memo(function HardworkingChara
                     },
                   ]}
                 />
-                <Image source={imageSource} style={[styles.avatarImage, { borderColor: meta.color }]} resizeMode="cover" />
+                <Image
+                  source={imageSource}
+                  fadeDuration={0}
+                  style={[styles.avatarImage, { borderColor: meta.color }]}
+                  resizeMode="cover"
+                />
               </View>
 
               {/* Typography Info */}
@@ -158,7 +156,7 @@ export const HardworkingCharacterHeroCard = React.memo(function HardworkingChara
               </View>
             )}
           </View>
-        </ImageBackground>
+        </View>
 
         {/* Cybernetic Corner Bracket Accents */}
         <View style={[styles.bracketTL, { borderColor: meta.color }]} />

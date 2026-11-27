@@ -28,21 +28,6 @@ export class PlayerRepository {
 
   constructor(driver: SqlDatabaseDriver) {
     this.driver = driver;
-    try {
-      this.driver.run('ALTER TABLE player_profile ADD COLUMN avatar_uri TEXT DEFAULT "sung_jinwoo_hero";');
-    } catch {
-      // Column already exists
-    }
-    try {
-      this.driver.run('ALTER TABLE player_profile ADD COLUMN guild_name TEXT DEFAULT "AHJIN GUILD";');
-    } catch {
-      // Column already exists
-    }
-    try {
-      this.driver.run('ALTER TABLE player_profile ADD COLUMN theme_aura TEXT DEFAULT "#42BFFF";');
-    } catch {
-      // Column already exists
-    }
   }
 
   public getProfile(): PlayerProfile {

@@ -9,11 +9,14 @@ import {
   Image,
   Modal,
   TextInput,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../theme/tokens.ts';
 import { PulsingGlowBorder, ShimmerBadge } from './effects/index.ts';
 import { SystemHaptics } from '../services/haptics/index.ts';
 import { useSystemState } from '../providers/SystemStateProvider.tsx';
+import { calculateLevelProgress } from '../services/xp-engine/index.ts';
 
 interface ProtocolItem {
   id: string;
@@ -37,29 +40,72 @@ const EVENING_ITEMS: ProtocolItem[] = [
 ];
 
 export const DailyProtocolChecklist = React.memo(function DailyProtocolChecklist() {
-  const { driver } = useSystemState();
+  const { driver, refreshDomains } = useSystemState();
+  const todayStr = React.useMemo(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  }, []);
   const [completedIds, setCompletedIds] = React.useState<Set<string>>(new Set());
+  const [claimedTabs, setClaimedTabs] = React.useState<Set<'AM' | 'PM'>>(new Set());
   const [activeTab, setActiveTab] = React.useState<'AM' | 'PM'>('AM');
   const [customItems, setCustomItems] = React.useState<ProtocolItem[]>([]);
 
-  // Load persisted custom protocol directives from SQLite app_settings
+  // Load persisted custom protocol directives + today's checklist state from SQLite app_settings
   React.useEffect(() => {
     if (!driver) return;
     try {
-      const row = driver.getFirst<{ value_json: string }>(
+      const customRow = driver.getFirst<{ value_json: string }>(
         'SELECT value_json FROM app_settings WHERE key = ?',
         ['custom_protocol_items']
       );
-      if (row?.value_json) {
-        const parsed = JSON.parse(row.value_json);
+      if (customRow?.value_json) {
+        const parsed = JSON.parse(customRow.value_json);
         if (Array.isArray(parsed)) {
           setCustomItems(parsed);
+        }
+      }
+
+      const dayRow = driver.getFirst<{ value_json: string }>(
+        'SELECT value_json FROM app_settings WHERE key = ?',
+        [`protocol_state_${todayStr}`]
+      );
+      if (dayRow?.value_json) {
+        const parsedDay = JSON.parse(dayRow.value_json);
+        if (Array.isArray(parsedDay?.completedIds)) {
+          setCompletedIds(new Set(parsedDay.completedIds));
+        }
+        if (Array.isArray(parsedDay?.claimedTabs)) {
+          setClaimedTabs(new Set(parsedDay.claimedTabs));
         }
       }
     } catch {
       // Non-blocking fallback to in-memory
     }
-  }, [driver]);
+  }, [driver, todayStr]);
+
+  const persistDayState = React.useCallback(
+    (nextCompleted: Set<string>, nextClaimed: Set<'AM' | 'PM'>) => {
+      if (!driver) return;
+      try {
+        driver.run(
+          `INSERT INTO app_settings (key, value_json, updated_at)
+           VALUES (?, ?, ?)
+           ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+          [
+            `protocol_state_${todayStr}`,
+            JSON.stringify({
+              completedIds: Array.from(nextCompleted),
+              claimedTabs: Array.from(nextClaimed),
+            }),
+            new Date().toISOString(),
+          ]
+        );
+      } catch {
+        // Non-blocking fallback
+      }
+    },
+    [driver, todayStr]
+  );
 
   const persistCustomItems = React.useCallback(
     (nextItems: ProtocolItem[]) => {
@@ -100,6 +146,7 @@ export const DailyProtocolChecklist = React.memo(function DailyProtocolChecklist
       } else {
         next.add(id);
       }
+      persistDayState(next, claimedTabs);
       return next;
     });
   };
@@ -140,19 +187,79 @@ export const DailyProtocolChecklist = React.memo(function DailyProtocolChecklist
       });
       setCompletedIds((prev) => {
         const next = new Set(prev);
-        next.delete(itemId);
+        if (next.delete(itemId)) {
+          persistDayState(next, claimedTabs);
+        }
         return next;
       });
     },
-    [persistCustomItems]
+    [persistCustomItems, persistDayState, claimedTabs]
   );
 
   const handleClaimProtocolXp = () => {
-    SystemHaptics.questComplete();
-    Alert.alert(
-      'PROTOCOL COMPLETE',
-      `[✓] ${activeTab === 'AM' ? 'Morning Awakening' : 'Evening Shutdown'} Protocol verified.\n+30 Discipline XP logged.`
-    );
+    if (claimedTabs.has(activeTab)) {
+      SystemHaptics.tap();
+      Alert.alert(
+        'ALREADY CLAIMED TODAY',
+        `${activeTab === 'AM' ? 'Morning Awakening' : 'Evening Shutdown'} Protocol reward has already been logged for ${todayStr}.`
+      );
+      return;
+    }
+
+    const rewardXp = 30;
+    const now = new Date().toISOString();
+    const idempotencyKey = `protocol:${todayStr}:${activeTab}`;
+
+    try {
+      if (driver) {
+        driver.transaction(() => {
+          const existing = driver.getFirst<{ id: string }>(
+            'SELECT id FROM xp_ledger WHERE idempotency_key = ?',
+            [idempotencyKey]
+          );
+          if (!existing) {
+            const player = driver.getFirst<{ lifetime_xp: number }>(
+              'SELECT lifetime_xp FROM player_profile WHERE id = ?',
+              ['player-1']
+            );
+            const newLifetimeXp = (player?.lifetime_xp ?? 0) + rewardXp;
+            const newLevel = calculateLevelProgress(newLifetimeXp).level;
+            driver.run(
+              'UPDATE player_profile SET lifetime_xp = ?, current_level = ?, updated_at = ? WHERE id = ?',
+              [newLifetimeXp, newLevel, now, 'player-1']
+            );
+            driver.run(
+              `INSERT INTO xp_ledger (
+                id, source_type, source_id, idempotency_key, global_xp_awarded,
+                branch_allocations_json, calculation_inputs_json, created_at
+              ) VALUES (?, 'consistency_bonus', ?, ?, ?, ?, ?, ?)`,
+              [
+                `xpl-prot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                `${activeTab}_protocol`,
+                idempotencyKey,
+                rewardXp,
+                JSON.stringify([{ branchCode: 'DISC', percentage: 100 }]),
+                JSON.stringify({ protocol: activeTab, date: todayStr }),
+                now,
+              ]
+            );
+          }
+        });
+      }
+
+      const nextClaimed = new Set(claimedTabs);
+      nextClaimed.add(activeTab);
+      setClaimedTabs(nextClaimed);
+      persistDayState(completedIds, nextClaimed);
+      SystemHaptics.questComplete();
+      refreshDomains('player');
+      Alert.alert(
+        'PROTOCOL COMPLETE',
+        `[✓] ${activeTab === 'AM' ? 'Morning Awakening' : 'Evening Shutdown'} Protocol verified.\n+${rewardXp} Discipline XP permanently logged.`
+      );
+    } catch (err: any) {
+      Alert.alert('PROTOCOL ERROR', err?.message || 'Unable to log protocol XP.');
+    }
   };
 
   return (
@@ -184,9 +291,10 @@ export const DailyProtocolChecklist = React.memo(function DailyProtocolChecklist
       {/* Atmospheric Rock Lee Motivation Banner */}
       <View style={styles.bannerWrapper}>
         <ImageBackground
-          source={require('../../assets/images/rock_lee_effort.png')}
+          source={require('../../assets/images/rock_lee_effort.webp')}
           style={styles.bannerImage}
           imageStyle={{ opacity: 0.24 }}
+          fadeDuration={0}
           resizeMode="cover"
         >
           <View style={styles.bannerOverlay}>
@@ -282,7 +390,10 @@ export const DailyProtocolChecklist = React.memo(function DailyProtocolChecklist
 
       {/* Modal for adding custom directive */}
       <Modal visible={modalVisible} transparent animationType="slide" onRequestClose={() => setModalVisible(false)}>
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalBackdrop}
+        >
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>// NEW PROTOCOL DIRECTIVE</Text>
             <Text style={styles.modalSub}>Inscribe a custom daily standard operating procedure.</Text>
@@ -334,7 +445,7 @@ export const DailyProtocolChecklist = React.memo(function DailyProtocolChecklist
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </PulsingGlowBorder>
   );
@@ -451,7 +562,9 @@ const styles = StyleSheet.create({
     borderColor: SYSTEM_COLORS.borderSubtle,
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 8,
+    paddingHorizontal: 6,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   tabBtnActive: {
     borderColor: SYSTEM_COLORS.accentPrimary,
@@ -459,8 +572,9 @@ const styles = StyleSheet.create({
   },
   tabText: {
     color: SYSTEM_COLORS.textSecondary,
-    fontSize: 10,
+    fontSize: 9.5,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.semibold,
+    textAlign: 'center',
   },
   tabTextActive: {
     color: SYSTEM_COLORS.accentPrimary,

@@ -16,6 +16,7 @@ import type {
 
 export class RegressionCodexRepository {
   private db: SqlDatabaseDriver;
+  private seededKeys = new Set<string>();
 
   constructor(db: SqlDatabaseDriver) {
     this.db = db;
@@ -145,8 +146,11 @@ export class RegressionCodexRepository {
     totalProblemsCount?: number;
     supportingNotes?: string;
   }): RegressionAttempt {
-    const existing = this.listRegressionAttempts(input.activityName);
-    const attemptNumber = existing.length + 1;
+    const maxRow = this.db.getFirst<{ maxNum: number }>(
+      'SELECT COALESCE(MAX(attempt_number), 0) as maxNum FROM regression_attempts WHERE LOWER(activity_name) = LOWER(?);',
+      [input.activityName.trim()]
+    );
+    const attemptNumber = (maxRow?.maxNum ?? 0) + 1;
     const id = `reg_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
     const now = new Date().toISOString();
     const today = now.substring(0, 10);
@@ -693,7 +697,19 @@ export class RegressionCodexRepository {
 
     const newStage = c.evolution_stage + 1;
     this.db.run(`UPDATE companions SET evolution_stage = ? WHERE code = ?;`, [newStage, code]);
-    return this.listCompanions().find((comp) => comp.code === code)!;
+    const updatedRow = this.db.getFirst<any>(`SELECT * FROM companions WHERE code = ?;`, [code])!;
+    return {
+      id: updatedRow.id,
+      code: updatedRow.code,
+      name: updatedRow.name,
+      domain: updatedRow.domain,
+      evolutionStage: updatedRow.evolution_stage,
+      affinityPoints: updatedRow.affinity_points,
+      perkDescription: updatedRow.perk_description,
+      dialogueQuote: updatedRow.dialogue_quote,
+      avatarAsset: updatedRow.avatar_asset,
+      unlockedAt: updatedRow.unlocked_at,
+    };
   }
 
   setActiveCompanion(code: 'observer' | 'archivist' | 'vanguard' | 'architect'): void {
@@ -707,7 +723,19 @@ export class RegressionCodexRepository {
   addCompanionAffinity(code: string, points: number): CompanionRecord {
     this.ensureDefaultCompanionsSeeded();
     this.db.run(`UPDATE companions SET affinity_points = affinity_points + ? WHERE code = ?;`, [points, code]);
-    return this.listCompanions().find((comp) => comp.code === code)!;
+    const updatedRow = this.db.getFirst<any>(`SELECT * FROM companions WHERE code = ?;`, [code])!;
+    return {
+      id: updatedRow.id,
+      code: updatedRow.code,
+      name: updatedRow.name,
+      domain: updatedRow.domain,
+      evolutionStage: updatedRow.evolution_stage,
+      affinityPoints: updatedRow.affinity_points,
+      perkDescription: updatedRow.perk_description,
+      dialogueQuote: updatedRow.dialogue_quote,
+      avatarAsset: updatedRow.avatar_asset,
+      unlockedAt: updatedRow.unlocked_at,
+    };
   }
 
   // -------------------------------------------------------------
@@ -881,21 +909,41 @@ export class RegressionCodexRepository {
     };
   }
 
+  private mapArcRow(r: any): DevelopmentArc {
+    return {
+      id: r.id,
+      title: r.title,
+      theme: r.theme,
+      durationDays: r.duration_days,
+      startDate: r.start_date,
+      targetEndDate: r.target_end_date,
+      status: r.status,
+      goals: JSON.parse(r.goals_json || '[]'),
+      milestones: JSON.parse(r.milestones_json || '[]'),
+      endOfArcReview: r.end_of_arc_review,
+      createdAt: r.created_at,
+      completedAt: r.completed_at,
+    };
+  }
+
   completeDevelopmentArc(arcId: string, reviewText = ''): DevelopmentArc {
     const now = new Date().toISOString();
     this.db.run(
       `UPDATE development_arcs SET status = 'completed', end_of_arc_review = ?, completed_at = ? WHERE id = ?;`,
       [reviewText ? reviewText.trim() : 'Development Arc successfully concluded.', now, arcId]
     );
-    return this.listDevelopmentArcs().find((a) => a.id === arcId)!;
+    const row = this.db.getFirst<any>('SELECT * FROM development_arcs WHERE id = ?;', [arcId]);
+    if (!row) throw new Error('Development arc not found.');
+    return this.mapArcRow(row);
   }
 
   updateDevelopmentArc(
     arcId: string,
     updates: { goals?: string[]; milestones?: string[]; title?: string }
   ): DevelopmentArc {
-    const existing = this.listDevelopmentArcs().find((a) => a.id === arcId);
-    if (!existing) throw new Error('Development arc not found.');
+    const existingRow = this.db.getFirst<any>('SELECT * FROM development_arcs WHERE id = ?;', [arcId]);
+    if (!existingRow) throw new Error('Development arc not found.');
+    const existing = this.mapArcRow(existingRow);
 
     const newGoals = updates.goals !== undefined ? JSON.stringify(updates.goals) : JSON.stringify(existing.goals);
     const newMilestones = updates.milestones !== undefined ? JSON.stringify(updates.milestones) : JSON.stringify(existing.milestones);
@@ -905,7 +953,8 @@ export class RegressionCodexRepository {
       `UPDATE development_arcs SET goals_json = ?, milestones_json = ?, title = ? WHERE id = ?;`,
       [newGoals, newMilestones, newTitle, arcId]
     );
-    return this.listDevelopmentArcs().find((a) => a.id === arcId)!;
+    const updatedRow = this.db.getFirst<any>('SELECT * FROM development_arcs WHERE id = ?;', [arcId])!;
+    return this.mapArcRow(updatedRow);
   }
 
   deleteRegressionAttempt(id: string): void {
@@ -945,6 +994,8 @@ export class RegressionCodexRepository {
   // -------------------------------------------------------------
 
   private ensureMasterAttributesSeeded(): void {
+    if (this.seededKeys.has('master_attrs')) return;
+    this.seededKeys.add('master_attrs');
     const rows = this.db.getAll<any>(`SELECT id FROM player_master_attributes WHERE player_id = 'player-1';`);
     if (rows.length === 0) {
       this.db.run(
@@ -960,6 +1011,8 @@ export class RegressionCodexRepository {
   }
 
   private ensureDefaultCodexSeeded(): void {
+    if (this.seededKeys.has('codex')) return;
+    this.seededKeys.add('codex');
     const count = this.db.getAll<any>(`SELECT COUNT(*) as count FROM codex_entries;`);
     if (count[0]?.count > 0) return;
 
@@ -1028,6 +1081,8 @@ export class RegressionCodexRepository {
   }
 
   private ensureDefaultRewardsSeeded(): void {
+    if (this.seededKeys.has('rewards')) return;
+    this.seededKeys.add('rewards');
     const count = this.db.getAll<any>(`SELECT COUNT(*) as count FROM reward_shop_items;`);
     if (count[0]?.count > 0) return;
 
@@ -1077,6 +1132,8 @@ export class RegressionCodexRepository {
   }
 
   private ensureDefaultCompanionsSeeded(): void {
+    if (this.seededKeys.has('companions')) return;
+    this.seededKeys.add('companions');
     const count = this.db.getAll<any>(`SELECT COUNT(*) as count FROM companions;`);
     if (count[0]?.count > 0) return;
 
@@ -1138,6 +1195,8 @@ export class RegressionCodexRepository {
   }
 
   private ensureDefaultCraftingSeeded(): void {
+    if (this.seededKeys.has('crafting')) return;
+    this.seededKeys.add('crafting');
     const count = this.db.getAll<any>(`SELECT COUNT(*) as count FROM crafting_recipes;`);
     if (count[0]?.count > 0) return;
 
@@ -1195,6 +1254,8 @@ export class RegressionCodexRepository {
   }
 
   private ensureDefaultArcsSeeded(): void {
+    if (this.seededKeys.has('arcs')) return;
+    this.seededKeys.add('arcs');
     const count = this.db.getAll<any>(`SELECT COUNT(*) as count FROM development_arcs;`);
     if (count[0]?.count > 0) return;
 
@@ -1244,6 +1305,8 @@ export class RegressionCodexRepository {
   }
 
   private ensureDefaultRegressionSeeded(): void {
+    if (this.seededKeys.has('regression')) return;
+    this.seededKeys.add('regression');
     const count = this.db.getAll<any>(`SELECT COUNT(*) as count FROM regression_attempts;`);
     if (count[0]?.count > 0) return;
 
@@ -1371,6 +1434,8 @@ export class RegressionCodexRepository {
   }
 
   private ensureDefaultFailureAnalysesSeeded(): void {
+    if (this.seededKeys.has('failures')) return;
+    this.seededKeys.add('failures');
     const count = this.db.getAll<any>(`SELECT COUNT(*) as count FROM failure_analyses;`);
     if (count[0]?.count > 0) return;
 
@@ -1417,6 +1482,8 @@ export class RegressionCodexRepository {
   }
 
   private ensureDefaultRepetitionSeeded(): void {
+    if (this.seededKeys.has('repetition')) return;
+    this.seededKeys.add('repetition');
     const count = this.db.getAll<any>(`SELECT COUNT(*) as count FROM repetition_training_sessions;`);
     if (count[0]?.count > 0) return;
 

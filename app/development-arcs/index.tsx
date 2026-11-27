@@ -8,9 +8,10 @@ import {
   Modal,
   TextInput,
   Alert,
-  SafeAreaView,
+  KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useSystemState } from '../../src/providers/SystemStateProvider.tsx';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../../src/theme/tokens.ts';
@@ -216,17 +217,21 @@ export default function DevelopmentArcsScreen() {
       return;
     }
 
-    SystemHaptics.levelUp();
-    createDevelopmentArc({
-      title: newTitle.trim(),
-      theme: newTheme,
-      durationDays: newDuration,
-      goals,
-      milestones,
-    });
+    try {
+      SystemHaptics.levelUp();
+      createDevelopmentArc({
+        title: newTitle.trim(),
+        theme: newTheme,
+        durationDays: newDuration,
+        goals,
+        milestones,
+      });
 
-    setIsLaunchModalOpen(false);
-    Alert.alert('SEASON LAUNCHED', `Your ${newDuration}-day "${newTitle}" has been initiated.`);
+      setIsLaunchModalOpen(false);
+      Alert.alert('SEASON LAUNCHED', `Your ${newDuration}-day "${newTitle}" has been initiated.`);
+    } catch (err: any) {
+      Alert.alert('SYSTEM ERROR', err?.message || 'Unable to launch Development Arc.');
+    }
   };
 
   // Open Conclude Modal
@@ -243,13 +248,17 @@ export default function DevelopmentArcsScreen() {
   const handleSubmitConclude = () => {
     if (!selectedArcForConclude) return;
 
-    SystemHaptics.levelUp();
-    const finalReviewText = `Satisfaction Rating: ${retroSatisfaction}/10\nKey Lessons Learned: ${retroLessons.trim() || 'Consistent execution over sporadic bursts.'}\nRetrospective Summary: ${retroNotes.trim() || 'Development Arc objectives successfully satisfied.'}`;
+    try {
+      SystemHaptics.levelUp();
+      const finalReviewText = `Satisfaction Rating: ${retroSatisfaction}/10\nKey Lessons Learned: ${retroLessons.trim() || 'Consistent execution over sporadic bursts.'}\nRetrospective Summary: ${retroNotes.trim() || 'Development Arc objectives successfully satisfied.'}`;
 
-    completeDevelopmentArc(selectedArcForConclude.id, finalReviewText);
-    setIsConcludeModalOpen(false);
-    setSelectedArcForConclude(null);
-    Alert.alert('ARC CONCLUDED', 'Development Arc sealed and archived in Sovereign Records.');
+      completeDevelopmentArc(selectedArcForConclude.id, finalReviewText);
+      setIsConcludeModalOpen(false);
+      setSelectedArcForConclude(null);
+      Alert.alert('ARC CONCLUDED', 'Development Arc sealed and archived in Sovereign Records.');
+    } catch (err: any) {
+      Alert.alert('SYSTEM ERROR', err?.message || 'Unable to conclude Development Arc.');
+    }
   };
 
   // Toggle Goal Checkmark
@@ -265,7 +274,11 @@ export default function DevelopmentArcsScreen() {
       currentGoals[goalIndex] = `[x] ${item}`;
     }
 
-    updateDevelopmentArc(arc.id, { goals: currentGoals });
+    try {
+      updateDevelopmentArc(arc.id, { goals: currentGoals });
+    } catch (err: any) {
+      Alert.alert('SYSTEM ERROR', err?.message || 'Unable to update goal.');
+    }
   };
 
   // Toggle Milestone Checkmark
@@ -281,14 +294,23 @@ export default function DevelopmentArcsScreen() {
       currentMilestones[milestoneIndex] = `[x] ${item}`;
     }
 
-    updateDevelopmentArc(arc.id, { milestones: currentMilestones });
+    try {
+      updateDevelopmentArc(arc.id, { milestones: currentMilestones });
+    } catch (err: any) {
+      Alert.alert('SYSTEM ERROR', err?.message || 'Unable to update milestone.');
+    }
   };
 
-  // Calculate Days Remaining
+  // Calculate Days Remaining using local calendar dates
   const calculateDaysRemaining = (targetEndDateStr: string) => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const end = new Date(targetEndDateStr);
+    const parts = (targetEndDateStr || '').slice(0, 10).split('-').map(Number);
+    const end =
+      parts.length === 3 && parts.every((n) => Number.isFinite(n) && n > 0)
+        ? new Date(parts[0], parts[1] - 1, parts[2])
+        : new Date(targetEndDateStr);
+    if (Number.isNaN(end.getTime())) return 0;
     end.setHours(0, 0, 0, 0);
     const diff = Math.ceil((end.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
     return Math.max(0, diff);
@@ -612,7 +634,7 @@ export default function DevelopmentArcsScreen() {
                       onPress={() => openConcludeModal(activeArc)}
                       activeOpacity={0.8}
                     >
-                      <PulsingGlowBorder color={SYSTEM_COLORS.achievementGold} style={styles.concludeInner}>
+                      <PulsingGlowBorder color={SYSTEM_COLORS.achievementGold} showStatusTag={false} style={styles.concludeInner}>
                         <Text style={styles.concludeButtonText}>
                           ⚔️ CONCLUDE ARC & WRITE RETROSPECTIVE
                         </Text>
@@ -677,7 +699,7 @@ export default function DevelopmentArcsScreen() {
                   setIsLaunchModalOpen(true);
                 }}
               >
-                <PulsingGlowBorder color={SYSTEM_COLORS.accentPrimary} style={styles.launchCtaInner}>
+                <PulsingGlowBorder color={SYSTEM_COLORS.accentPrimary} showStatusTag={false} style={styles.launchCtaInner}>
                   <Text style={styles.launchCtaText}>⚡ LAUNCH NEW DEVELOPMENT ARC</Text>
                 </PulsingGlowBorder>
               </TouchableOpacity>
@@ -772,7 +794,10 @@ export default function DevelopmentArcsScreen() {
           transparent
           onRequestClose={() => setIsLaunchModalOpen(false)}
         >
-          <View style={styles.modalBackdrop}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.modalBackdrop}
+          >
             <View style={styles.modalCard}>
               <View style={styles.modalHeaderRow}>
                 <Text style={styles.modalTitle}>LAUNCH NEW DEVELOPMENT ARC</Text>
@@ -923,14 +948,16 @@ export default function DevelopmentArcsScreen() {
                   onPress={handleLaunchArc}
                   activeOpacity={0.8}
                 >
-                  <PulsingGlowBorder color={SYSTEM_COLORS.accentPrimary} style={styles.submitModalInner}>
+                  <PulsingGlowBorder color={SYSTEM_COLORS.accentPrimary} pulse={false} showStatusTag={false} style={styles.submitModalInner}>
                     <Text style={styles.submitModalText}>⚡ INITIATE SEASON PROTOCOL</Text>
                   </PulsingGlowBorder>
                 </TouchableOpacity>
               </ScrollView>
             </View>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
+
+        {/* MODAL: CONCLUDE ARC & RETROSPECTIVE */}
 
         {/* MODAL: CONCLUDE ARC & RETROSPECTIVE */}
         <Modal
@@ -939,7 +966,10 @@ export default function DevelopmentArcsScreen() {
           transparent
           onRequestClose={() => setIsConcludeModalOpen(false)}
         >
-          <View style={styles.modalBackdrop}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.modalBackdrop}
+          >
             <View style={styles.modalCard}>
               <View style={styles.modalHeaderRow}>
                 <Text style={styles.modalTitle}>CONCLUDE ARC & RETROSPECTIVE</Text>
@@ -1034,13 +1064,13 @@ export default function DevelopmentArcsScreen() {
                   onPress={handleSubmitConclude}
                   activeOpacity={0.8}
                 >
-                  <PulsingGlowBorder color={SYSTEM_COLORS.achievementGold} style={styles.submitModalInner}>
+                  <PulsingGlowBorder color={SYSTEM_COLORS.achievementGold} pulse={false} showStatusTag={false} style={styles.submitModalInner}>
                     <Text style={styles.submitModalText}>✓ SEAL ARC IN SOVEREIGN RECORDS</Text>
                   </PulsingGlowBorder>
                 </TouchableOpacity>
               </ScrollView>
             </View>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
       </SafeAreaView>
     </CyberneticGridBackground>

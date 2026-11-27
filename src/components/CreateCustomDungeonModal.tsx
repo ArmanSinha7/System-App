@@ -8,7 +8,10 @@ import {
   ScrollView,
   StyleSheet,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../theme/tokens.ts';
 import {
   PulsingGlowBorder,
@@ -35,6 +38,7 @@ export const CreateCustomDungeonModal = React.memo(function CreateCustomDungeonM
   onClose,
   onCreateDungeon,
 }: CreateCustomDungeonModalProps) {
+  const insets = useSafeAreaInsets();
   const [gateRank, setGateRank] = React.useState<SystemRankTier>('A');
   const [title, setTitle] = React.useState('');
   const [bossName, setBossName] = React.useState('');
@@ -115,10 +119,14 @@ export const CreateCustomDungeonModal = React.memo(function CreateCustomDungeonM
   return (
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
       <CyberneticGridBackground
-        style={styles.container}
+        style={[styles.container, { paddingTop: Math.max(insets.top, 16) }]}
         lineColor="rgba(245, 198, 106, 0.12)"
         animatedGrid={true}
       >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
+        >
         <View style={styles.headerRow}>
           <View style={{ flex: 1 }}>
             <Text style={styles.systemTag}>[ GATE SPAWN PROTOCOL // PROJECT CRUCIBLE ]</Text>
@@ -133,10 +141,11 @@ export const CreateCustomDungeonModal = React.memo(function CreateCustomDungeonM
           style={styles.scrollArea}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
           <PulsingGlowBorder
             color={getRankColor(gateRank)}
-            pulse={true}
+            pulse={false}
             statusTag={`[ GATE RANK ${gateRank} // HAZARD IMMINENT ]`}
             style={styles.cardWrapper}
           >
@@ -264,7 +273,7 @@ export const CreateCustomDungeonModal = React.memo(function CreateCustomDungeonM
           </PulsingGlowBorder>
         </ScrollView>
 
-        <View style={styles.footerBar}>
+        <View style={[styles.footerBar, { paddingBottom: Math.max(insets.bottom, 14) }]}>
           <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
             <Text style={styles.cancelBtnText}>CANCEL</Text>
           </TouchableOpacity>
@@ -272,6 +281,7 @@ export const CreateCustomDungeonModal = React.memo(function CreateCustomDungeonM
             <Text style={styles.spawnBtnText}>⚡ MANIFEST GATE NOW</Text>
           </TouchableOpacity>
         </View>
+        </KeyboardAvoidingView>
       </CyberneticGridBackground>
     </Modal>
   );

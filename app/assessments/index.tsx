@@ -7,6 +7,8 @@ import {
   TouchableOpacity,
   StyleSheet,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { HologramCard } from '../../src/components/HologramCard.tsx';
@@ -74,9 +76,12 @@ export default function WeeklyAssessmentScreen() {
   );
   const [savedNotice, setSavedNotice] = React.useState(false);
 
-  // Sync with current baseline on load
+  const initializedRef = React.useRef(false);
+
+  // Sync with current baseline on initial load without overwriting user edits
   React.useEffect(() => {
-    if (state?.profile) {
+    if (state?.profile && !initializedRef.current) {
+      initializedRef.current = true;
       setHeightCm(String(state.profile.heightCm ?? 174));
       setWeightKg(String(state.profile.weightKg ?? 69));
       setGripKg(String(state.profile.gripStrengthKg ?? 80));
@@ -86,7 +91,12 @@ export default function WeeklyAssessmentScreen() {
     }
   }, [state?.profile]);
 
-  const bmi = calculateBmi(parseFloat(heightCm) || 174, parseFloat(weightKg) || 69);
+  const parsedHeight = parseFloat(heightCm);
+  const parsedWeight = parseFloat(weightKg);
+  const bmi =
+    Number.isFinite(parsedHeight) && parsedHeight > 0 && Number.isFinite(parsedWeight) && parsedWeight > 0
+      ? calculateBmi(parsedHeight, parsedWeight)
+      : 0;
   const numBmi = typeof bmi === 'number' ? bmi : (parseFloat(bmi as any) || 22.8);
   const bmiFormatted = typeof bmi === 'number' ? bmi.toFixed(1) : String(bmi);
   const bmiColor =
@@ -102,41 +112,56 @@ export default function WeeklyAssessmentScreen() {
     gripEquipment,
   });
 
+  const clampRating = (raw: string, fallback: number) => {
+    const parsed = parseInt(raw, 10);
+    return Number.isFinite(parsed) ? Math.min(10, Math.max(1, parsed)) : fallback;
+  };
+
   // Average life balance score
   const avgBalance = React.useMemo(() => {
     const scores = [
-      parseInt(academics, 10) || 7,
-      parseInt(career, 10) || 7,
-      parseInt(fitness, 10) || 7,
-      parseInt(discipline, 10) || 8,
-      parseInt(social, 10) || 6,
-      parseInt(growth, 10) || 8,
+      clampRating(academics, 7),
+      clampRating(career, 7),
+      clampRating(fitness, 7),
+      clampRating(discipline, 8),
+      clampRating(social, 6),
+      clampRating(growth, 8),
     ];
     const sum = scores.reduce((a, b) => a + b, 0);
     return Math.round((sum / scores.length) * 10) / 10;
   }, [academics, career, fitness, discipline, social, growth]);
 
+  const assessmentHistory = React.useMemo(
+    () => (playerRepo ? playerRepo.listAssessmentHistory() : []),
+    [playerRepo, state?.domainVersions?.player]
+  );
+
   const handleSaveAssessment = () => {
     try {
       const today = new Date().toISOString().slice(0, 10);
+      const h = parseFloat(heightCm);
+      const w = parseFloat(weightKg);
+      const g = parseFloat(gripKg);
+      const r = parseFloat(runMinutes);
+      const slp = parseFloat(sleepHours);
       recordWeeklyAssessment({
         sessionDate: today,
-        heightCm: parseFloat(heightCm) || 174,
-        weightKg: parseFloat(weightKg) || 69,
-        gripStrengthKg: parseFloat(gripKg) || 80,
+        heightCm: Number.isFinite(h) && h > 0 ? h : 174,
+        weightKg: Number.isFinite(w) && w > 0 ? w : 69,
+        gripStrengthKg: Number.isFinite(g) && g >= 0 ? g : 80,
         gripProtocolVerified: gripVerified,
         gripHand: gripHand as 'left' | 'right' | 'both',
         gripEquipment,
-        continuousRunMinutes: parseFloat(runMinutes) || 12,
-        sleepHoursAvg: parseFloat(sleepHours) || 7.5,
-        energyRating: parseInt(energyRating, 10) || 8,
-        selfSatisfaction: parseInt(satisfaction, 10) || 7,
-        academicsBalance: parseInt(academics, 10) || 7,
-        careerBalance: parseInt(career, 10) || 7,
-        fitnessBalance: parseInt(fitness, 10) || 7,
-        disciplineBalance: parseInt(discipline, 10) || 8,
-        socialBalance: parseInt(social, 10) || 6,
-        growthBalance: parseInt(growth, 10) || 8,
+        continuousRunMinutes: Number.isFinite(r) && r >= 0 ? r : 12,
+        sleepHoursAvg: Number.isFinite(slp) && slp >= 0 ? slp : 7.5,
+        energyRating: clampRating(energyRating, 8),
+        selfSatisfaction: clampRating(satisfaction, 7),
+        academicsBalance: clampRating(academics, 7),
+        careerBalance: clampRating(career, 7),
+        fitnessBalance: clampRating(fitness, 7),
+        disciplineBalance: clampRating(discipline, 8),
+        socialBalance: clampRating(social, 6),
+        growthBalance: clampRating(growth, 8),
         weeklyAchievements: achievements.trim(),
         biggestImprovement: biggestImprovement.trim(),
         biggestChallenge: biggestChallenge.trim(),
@@ -164,15 +189,20 @@ export default function WeeklyAssessmentScreen() {
     >
       <AnimatedManaParticles
         particleColor="#42BFFF"
-        count={15}
+        count={6}
         speed="slow"
       />
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}
+      >
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {/* Physical Review Card */}
         <PulsingGlowBorder
           color="#42BFFF"
           statusTag="[BIOMETRIC AUDIT]"
+          pulse={false}
           pulseSpeed={2800}
           style={styles.cardWrapper}
           contentStyle={styles.cardContent}
@@ -206,11 +236,11 @@ export default function WeeklyAssessmentScreen() {
 
             <CyberneticGauge
               label="NEURAL ENERGY RESERVES"
-              value={parseInt(energyRating, 10) || 8}
+              value={clampRating(energyRating, 8)}
               maxValue={10}
               variant="stamina"
               color="#F5C66A"
-              sublabel={`RATING: ${energyRating}/10 // VITALITY METRICS`}
+              sublabel={`RATING: ${clampRating(energyRating, 8)}/10 // VITALITY METRICS`}
             />
           </View>
 
@@ -442,6 +472,7 @@ export default function WeeklyAssessmentScreen() {
         <PulsingGlowBorder
           color="#F5C66A"
           statusTag="[TACTICAL RETROSPECTIVE]"
+          pulse={false}
           pulseSpeed={3600}
           style={styles.cardWrapper}
           contentStyle={styles.cardContent}
@@ -528,10 +559,7 @@ export default function WeeklyAssessmentScreen() {
         </PulsingGlowBorder>
 
         {/* Assessment History with Delete */}
-        {(() => {
-          const assessmentHistory = playerRepo ? playerRepo.listAssessmentHistory() : [];
-          if (assessmentHistory.length === 0) return null;
-          return (
+        {assessmentHistory.length > 0 && (
             <HologramCard
               title="ASSESSMENT SESSION ARCHIVE"
               subtitle="Historical physical checks and self-review telemetry"
@@ -559,7 +587,13 @@ export default function WeeklyAssessmentScreen() {
                       itemName={`Week #${sess.week_number}`}
                       confirmTitle="Delete Assessment"
                       confirmMessage={`Delete weekly assessment session #${sess.week_number} (${sess.session_date})?`}
-                      onConfirm={() => deleteAssessmentSession(sess.id)}
+                      onConfirm={() => {
+                        try {
+                          deleteAssessmentSession(sess.id);
+                        } catch (err: any) {
+                          Alert.alert('Error', err?.message || 'Unable to delete assessment session.');
+                        }
+                      }}
                     />
                   </View>
                   <Text style={{ color: SYSTEM_COLORS.textSecondary, fontSize: 11, marginTop: 4 }}>
@@ -568,9 +602,9 @@ export default function WeeklyAssessmentScreen() {
                 </View>
               ))}
             </HologramCard>
-          );
-        })()}
+        )}
       </ScrollView>
+      </KeyboardAvoidingView>
     </CyberneticGridBackground>
   );
 }
@@ -583,9 +617,11 @@ const styles = StyleSheet.create({
   },
   cardContent: {
     padding: SYSTEM_SPACING.md,
+    paddingTop: SYSTEM_SPACING.md + 4,
   },
   cardHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     marginBottom: SYSTEM_SPACING.sm,
@@ -593,6 +629,7 @@ const styles = StyleSheet.create({
   },
   cardTitleGroup: {
     flex: 1,
+    minWidth: 160,
   },
   cardTitle: {
     color: SYSTEM_COLORS.accentPrimary,

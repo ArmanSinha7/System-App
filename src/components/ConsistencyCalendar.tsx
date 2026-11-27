@@ -5,6 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  InteractionManager,
   type StyleProp,
   type ViewStyle,
   Animated,
@@ -17,6 +18,7 @@ import {
 } from '../theme/tokens.ts';
 import { SystemHaptics } from '../services/haptics/index.ts';
 import { useSystemState } from '../hooks/useSystemState.ts';
+import { useSafeIsFocused } from '../hooks/useSafeIsFocused.ts';
 
 export interface DayActivityInfo {
   date: string; // YYYY-MM-DD
@@ -81,6 +83,67 @@ function resolveLevel(xp: number, quests: number): 0 | 1 | 2 | 3 | 4 {
   return 1;
 }
 
+interface CalendarWeekColumnProps {
+  week: {
+    weekIndex: number;
+    monthLabel?: string;
+    days: DayActivityInfo[];
+  };
+  selectedDate: string | null;
+  pulseAnim: Animated.Value;
+  onSelect: (day: DayActivityInfo) => void;
+}
+
+const CalendarWeekColumn = React.memo(
+  function CalendarWeekColumn({ week, selectedDate, pulseAnim, onSelect }: CalendarWeekColumnProps) {
+    return (
+      <View style={styles.weekColumn}>
+        <View style={styles.monthLabelCell}>
+          <Text style={styles.monthLabelText}>{week.monthLabel || ''}</Text>
+        </View>
+        {week.days.map((day) => {
+          const isSelected = selectedDate === day.date;
+          const cellBgColor = getCellColor(day.level, day.isFuture);
+          const isLevel4 = day.level === 4 && !day.isFuture;
+
+          return (
+            <TouchableOpacity
+              key={day.date}
+              activeOpacity={0.7}
+              onPress={() => onSelect(day)}
+              style={[
+                styles.dayCell,
+                { backgroundColor: cellBgColor },
+                isLevel4 && styles.cellLevel4Glow,
+                day.isToday && styles.cellTodayBorder,
+                isSelected && styles.cellSelectedBorder,
+                !day.isTargetYear && styles.cellOutOfYear,
+              ]}
+            >
+              {isSelected && (
+                <Animated.View
+                  style={[
+                    styles.selectedReticle,
+                    {
+                      opacity: pulseAnim,
+                    },
+                  ]}
+                />
+              )}
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    );
+  },
+  (prev, next) => {
+    if (prev.week !== next.week || prev.onSelect !== next.onSelect) return false;
+    const prevHadSel = prev.selectedDate ? prev.week.days.some((d) => d.date === prev.selectedDate) : false;
+    const nextHasSel = next.selectedDate ? next.week.days.some((d) => d.date === next.selectedDate) : false;
+    return !prevHadSel && !nextHasSel;
+  }
+);
+
 export const ConsistencyCalendar = React.memo(function ConsistencyCalendar({
   year,
   activityData,
@@ -90,14 +153,23 @@ export const ConsistencyCalendar = React.memo(function ConsistencyCalendar({
   style,
 }: ConsistencyCalendarProps) {
   const { state, driver } = useSystemState();
+  const isFocused = useSafeIsFocused();
   const targetYear = year ?? new Date().getFullYear();
   const todayStr = React.useMemo(() => formatDateKey(new Date()), []);
   const scrollViewRef = React.useRef<ScrollView>(null);
 
-  // Animated glow for active cell inspection
+  const questsVer = state?.domainVersions.quests ?? 0;
+  const playerVer = state?.domainVersions.player ?? 0;
+  const workoutVer = state?.domainVersions.dailyWorkout ?? 0;
+
+  // Animated glow for active cell inspection (paused when blurred)
   const pulseAnim = React.useRef(new Animated.Value(0.4)).current;
 
   React.useEffect(() => {
+    if (!isFocused) {
+      pulseAnim.setValue(0.65);
+      return;
+    }
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
@@ -114,19 +186,31 @@ export const ConsistencyCalendar = React.memo(function ConsistencyCalendar({
     );
     loop.start();
     return () => loop.stop();
-  }, [pulseAnim]);
+  }, [isFocused, pulseAnim]);
 
-  // Aggregate daily activity records from SQLite database & fallback state
-  const aggregatedActivity = React.useMemo(() => {
-    const map: Record<string, { xp: number; quests: number; level: 0 | 1 | 2 | 3 | 4 }> = {};
+  const [dbActivityMap, setDbActivityMap] = React.useState<
+    Record<string, { xp: number; quests: number; level: 0 | 1 | 2 | 3 | 4 }>
+  >({});
 
-    // 1. Query live SQLite driver if available
-    if (driver) {
+  // Load SQLite heatmap off the render path after interactions
+  React.useEffect(() => {
+    if (!driver) {
+      setDbActivityMap({});
+      return;
+    }
+    let cancelled = false;
+    const yearPrefix = `${targetYear}-`;
+
+    const handle = InteractionManager.runAfterInteractions(() => {
+      if (cancelled) return;
+      const map: Record<string, { xp: number; quests: number; level: 0 | 1 | 2 | 3 | 4 }> = {};
       try {
         const xpRows = driver.getAll<{ day: string; totalXp: number }>(
           `SELECT substr(created_at, 1, 10) as day, SUM(global_xp_awarded) as totalXp
            FROM xp_ledger
-           GROUP BY substr(created_at, 1, 10);`
+           WHERE substr(created_at, 1, 5) = ?
+           GROUP BY substr(created_at, 1, 10);`,
+          [yearPrefix]
         );
         for (const row of xpRows) {
           if (!map[row.day]) map[row.day] = { xp: 0, quests: 0, level: 0 };
@@ -136,8 +220,9 @@ export const ConsistencyCalendar = React.memo(function ConsistencyCalendar({
         const questRows = driver.getAll<{ day: string; count: number }>(
           `SELECT instance_date as day, COUNT(*) as count
            FROM quest_instances
-           WHERE status = 'completed'
-           GROUP BY instance_date;`
+           WHERE status = 'completed' AND substr(instance_date, 1, 5) = ?
+           GROUP BY instance_date;`,
+          [yearPrefix]
         );
         for (const row of questRows) {
           if (!map[row.day]) map[row.day] = { xp: 0, quests: 0, level: 0 };
@@ -147,8 +232,9 @@ export const ConsistencyCalendar = React.memo(function ConsistencyCalendar({
         const workoutRows = driver.getAll<{ day: string; count: number }>(
           `SELECT log_date as day, COUNT(*) as count
            FROM daily_workout_quest_logs
-           WHERE completed = 1
-           GROUP BY log_date;`
+           WHERE is_completed = 1 AND substr(log_date, 1, 5) = ?
+           GROUP BY log_date;`,
+          [yearPrefix]
         );
         for (const row of workoutRows) {
           if (!map[row.day]) map[row.day] = { xp: 0, quests: 0, level: 0 };
@@ -157,6 +243,22 @@ export const ConsistencyCalendar = React.memo(function ConsistencyCalendar({
       } catch {
         // Fallback gracefully on query error
       }
+      if (!cancelled) {
+        setDbActivityMap(map);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      handle.cancel();
+    };
+  }, [driver, targetYear, questsVer, playerVer, workoutVer]);
+
+  // Aggregate daily activity records from async DB slice & props
+  const aggregatedActivity = React.useMemo(() => {
+    const map: Record<string, { xp: number; quests: number; level: 0 | 1 | 2 | 3 | 4 }> = {};
+    for (const [k, v] of Object.entries(dbActivityMap)) {
+      map[k] = { ...v };
     }
 
     // 2. Synthesize baseline streak activity if DB entries are minimal so the UI is richly populated
@@ -194,7 +296,7 @@ export const ConsistencyCalendar = React.memo(function ConsistencyCalendar({
     }
 
     return map;
-  }, [driver, state?.profile?.currentStreakDays, activityData]);
+  }, [dbActivityMap, state?.profile?.currentStreakDays, activityData]);
 
   // Construct 52/53-week columns of 7 days (Sunday - Saturday)
   const { weeks, activeDaysCount, totalXpThisYear } = React.useMemo(() => {
@@ -278,16 +380,31 @@ export const ConsistencyCalendar = React.memo(function ConsistencyCalendar({
     };
   }, [targetYear, todayStr, aggregatedActivity]);
 
-  // Selected day for interactive tooltip / HUD badge
-  const [selectedDay, setSelectedDay] = React.useState<DayActivityInfo | null>(() => {
-    // Default to today
+  // Selected date key resolved dynamically from memoized `weeks` so async hydration stays live
+  const [selectedDateKey, setSelectedDateKey] = React.useState<string | null>(() => {
+    for (const week of weeks) {
+      for (const day of week.days) {
+        if (day.isToday) return day.date;
+      }
+    }
+    return weeks[weeks.length - 1]?.days[0]?.date ?? null;
+  });
+
+  const selectedDay = React.useMemo<DayActivityInfo | null>(() => {
+    if (selectedDateKey) {
+      for (const week of weeks) {
+        for (const day of week.days) {
+          if (day.date === selectedDateKey) return day;
+        }
+      }
+    }
     for (const week of weeks) {
       for (const day of week.days) {
         if (day.isToday) return day;
       }
     }
     return weeks[weeks.length - 1]?.days[0] ?? null;
-  });
+  }, [weeks, selectedDateKey]);
 
   // Auto-scroll to current week on mount
   React.useEffect(() => {
@@ -305,13 +422,16 @@ export const ConsistencyCalendar = React.memo(function ConsistencyCalendar({
     return () => clearTimeout(timer);
   }, [weeks]);
 
-  const handleDayPress = (day: DayActivityInfo) => {
-    SystemHaptics.tap();
-    setSelectedDay(day);
-    if (onSelectDay) {
-      onSelectDay(day);
-    }
-  };
+  const handleDayPress = React.useCallback(
+    (day: DayActivityInfo) => {
+      SystemHaptics.tap();
+      setSelectedDateKey(day.date);
+      if (onSelectDay) {
+        onSelectDay(day);
+      }
+    },
+    [onSelectDay]
+  );
 
   const streakDays = state?.profile?.currentStreakDays ?? 12;
   const longestStreak = state?.profile?.longestStreakDays ?? 28;
@@ -438,46 +558,13 @@ export const ConsistencyCalendar = React.memo(function ConsistencyCalendar({
           contentContainerStyle={styles.scrollGridContent}
         >
           {weeks.map((week) => (
-            <View key={`week_${week.weekIndex}`} style={styles.weekColumn}>
-              {/* Month Indicator Label */}
-              <View style={styles.monthLabelCell}>
-                <Text style={styles.monthLabelText}>{week.monthLabel || ''}</Text>
-              </View>
-
-              {/* 7 Days of the Week */}
-              {week.days.map((day) => {
-                const isSelected = selectedDay?.date === day.date;
-                const cellBgColor = getCellColor(day.level, day.isFuture);
-                const isLevel4 = day.level === 4 && !day.isFuture;
-
-                return (
-                  <TouchableOpacity
-                    key={day.date}
-                    activeOpacity={0.7}
-                    onPress={() => handleDayPress(day)}
-                    style={[
-                      styles.dayCell,
-                      { backgroundColor: cellBgColor },
-                      isLevel4 && styles.cellLevel4Glow,
-                      day.isToday && styles.cellTodayBorder,
-                      isSelected && styles.cellSelectedBorder,
-                      !day.isTargetYear && styles.cellOutOfYear,
-                    ]}
-                  >
-                    {isSelected && (
-                      <Animated.View
-                        style={[
-                          styles.selectedReticle,
-                          {
-                            opacity: pulseAnim,
-                          },
-                        ]}
-                      />
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            <CalendarWeekColumn
+              key={`week_${week.weekIndex}`}
+              week={week}
+              selectedDate={selectedDay?.date ?? null}
+              pulseAnim={pulseAnim}
+              onSelect={handleDayPress}
+            />
           ))}
         </ScrollView>
       </View>
@@ -547,20 +634,18 @@ const styles = StyleSheet.create({
     borderColor: SYSTEM_COLORS.borderSubtle,
     padding: SYSTEM_SPACING.md,
     marginVertical: SYSTEM_SPACING.sm,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
   },
   headerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: 8,
     marginBottom: SYSTEM_SPACING.md,
   },
   titleColumn: {
     flex: 1,
+    minWidth: 0,
   },
   systemTag: {
     color: SYSTEM_COLORS.accentPrimary,
@@ -599,11 +684,13 @@ const styles = StyleSheet.create({
   },
   metricsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: SYSTEM_SPACING.xs,
     marginBottom: SYSTEM_SPACING.md,
   },
   metricCard: {
     flex: 1,
+    minWidth: 96,
     backgroundColor: SYSTEM_COLORS.backgroundSecondary,
     borderRadius: SYSTEM_RADII.sm,
     borderWidth: 1,
@@ -663,6 +750,7 @@ const styles = StyleSheet.create({
   },
   inspectorHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 6,
     marginBottom: 6,
@@ -675,6 +763,7 @@ const styles = StyleSheet.create({
   },
   inspectorDateText: {
     flex: 1,
+    minWidth: 0,
     color: SYSTEM_COLORS.textMain,
     fontSize: 10,
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
@@ -785,11 +874,6 @@ const styles = StyleSheet.create({
   },
   cellLevel4Glow: {
     borderColor: '#A5E6FF',
-    shadowColor: '#42BFFF',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.9,
-    shadowRadius: 4,
-    elevation: 3,
   },
   cellTodayBorder: {
     borderWidth: 1.5,
@@ -814,8 +898,10 @@ const styles = StyleSheet.create({
   },
   footerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginTop: SYSTEM_SPACING.xs,
     paddingTop: SYSTEM_SPACING.xs,
     borderTopWidth: 1,

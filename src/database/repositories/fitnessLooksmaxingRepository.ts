@@ -779,11 +779,9 @@ export class FitnessLooksmaxingRepository {
   }
 
   public listRecentWorkouts(limit = 10): WorkoutSessionRecord[] {
-    const rows = this.driver.getAll<any>(
-      'SELECT * FROM workout_sessions WHERE completed_at != "" ORDER BY session_date DESC, created_at DESC LIMIT ?',
-      [limit]
-    );
-    return rows.map((r) => this.getWorkoutSession(r.id)!);
+    return this.listWorkoutSessions(limit * 2)
+      .filter((s) => Boolean(s.completedAt))
+      .slice(0, limit);
   }
 
   // -------------------------------------------------------------

@@ -27,27 +27,42 @@ export default function PhotoPresentationScreen() {
     { date: '2026-11-17', day: 78, caption: 'Day 78 Milestone — Verified Standard Protocol & Deep Work Mastery', uri: null },
   ];
 
-  const slides =
-    photos.length > 0
-      ? photos.map((p, idx) => {
-          const baseTime = new Date(state?.profile?.createdAt ?? Date.now()).getTime();
-          const photoTime = new Date(p.capturedAt).getTime();
-          const day = Math.max(1, Math.round((photoTime - baseTime) / (1000 * 60 * 60 * 24)) + 1);
-          return {
-            date: p.capturedAt.slice(0, 10),
-            day,
-            caption: p.caption || `${p.category} Chronicle Record`,
-            uri: p.localUri,
-          };
-        })
-      : fallbackSlides;
+  const slides = React.useMemo(() => {
+    if (photos.length === 0) return fallbackSlides;
+    const validTimes = photos
+      .map((p) => new Date(p.capturedAt).getTime())
+      .filter((t) => Number.isFinite(t));
+    const earliestPhotoTime = validTimes.length > 0 ? Math.min(...validTimes) : Date.now();
+    const profileTime = state?.profile?.createdAt ? new Date(state.profile.createdAt).getTime() : NaN;
+    const baseTime = Number.isFinite(profileTime) ? Math.min(profileTime, earliestPhotoTime) : earliestPhotoTime;
+
+    return photos.map((p) => {
+      const parsed = new Date(p.capturedAt).getTime();
+      const photoTime = Number.isFinite(parsed) ? parsed : baseTime;
+      const dayRaw = Math.round((photoTime - baseTime) / (1000 * 60 * 60 * 24)) + 1;
+      const day = Number.isFinite(dayRaw) ? Math.max(1, dayRaw) : 1;
+      return {
+        date: (p.capturedAt || '').slice(0, 10) || 'UNKNOWN',
+        day,
+        caption: p.caption || `${p.category} Chronicle Record`,
+        uri: p.localUri,
+      };
+    });
+  }, [photos, state?.profile?.createdAt]);
 
   const totalSlides = slides.length;
-  const activeSlide = slides[currentSlideIdx] ?? slides[0];
+  const safeSlideIdx = totalSlides > 0 ? Math.min(currentSlideIdx, totalSlides - 1) : 0;
+  const activeSlide = slides[safeSlideIdx] ?? slides[0];
+
+  React.useEffect(() => {
+    if (currentSlideIdx >= totalSlides && totalSlides > 0) {
+      setCurrentSlideIdx(totalSlides - 1);
+    }
+  }, [currentSlideIdx, totalSlides]);
 
   // Auto playback interval
   React.useEffect(() => {
-    let interval: any = null;
+    let interval: ReturnType<typeof setInterval> | null = null;
     if (isPlaying && totalSlides > 1) {
       const ms = Math.round(2500 / speed);
       interval = setInterval(() => {
@@ -60,18 +75,18 @@ export default function PhotoPresentationScreen() {
   }, [isPlaying, speed, totalSlides]);
 
   return (
-    <View style={styles.screen}>
-      <CyberneticGridBackground
-        lineColor="rgba(66, 191, 255, 0.08)"
-        gridOpacity={0.12}
-        animatedGrid={true}
-        showCrosshairs={true}
-        showCoordinates={true}
-      />
-      <AnimatedManaParticles particleColor="#42BFFF" count={12} speed="slow" />
+    <CyberneticGridBackground
+      style={styles.screen}
+      lineColor="rgba(66, 191, 255, 0.08)"
+      gridOpacity={0.12}
+      animatedGrid={true}
+      showCrosshairs={true}
+      showCoordinates={true}
+    >
+      <AnimatedManaParticles particleColor="#42BFFF" count={6} speed="slow" />
 
       <ScrollView contentContainerStyle={styles.content}>
-        <PulsingGlowBorder color="#42BFFF" statusTag={`[SLIDESHOW ENGINE // ${speed}X SPEED]`} pulse={isPlaying}>
+        <PulsingGlowBorder color="#42BFFF" statusTag={`[SLIDESHOW ENGINE // ${speed}X SPEED]`} pulse={false}>
           <View style={styles.cardInner}>
             <View style={styles.headerRow}>
               <View style={{ flex: 1 }}>
@@ -93,6 +108,7 @@ export default function PhotoPresentationScreen() {
                 <Image
                   source={{ uri: activeSlide.uri }}
                   style={styles.slideImage}
+                  fadeDuration={0}
                   resizeMode="contain"
                 />
               ) : (
@@ -113,7 +129,7 @@ export default function PhotoPresentationScreen() {
               )}
 
               <Text style={styles.slideCounter}>
-                Slide {currentSlideIdx + 1} of {totalSlides}
+                Slide {safeSlideIdx + 1} of {totalSlides}
               </Text>
             </View>
 
@@ -152,7 +168,7 @@ export default function PhotoPresentationScreen() {
             {photos.length === 0 && (
               <TouchableOpacity
                 style={styles.addPhotosBtn}
-                onPress={() => router.push('/track')}
+                onPress={() => router.back()}
               >
                 <Text style={styles.addPhotosText}>+ IMPORT REAL PHOTOS IN TRACK</Text>
               </TouchableOpacity>
@@ -160,7 +176,7 @@ export default function PhotoPresentationScreen() {
           </View>
         </PulsingGlowBorder>
       </ScrollView>
-    </View>
+    </CyberneticGridBackground>
   );
 }
 

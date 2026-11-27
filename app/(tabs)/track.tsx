@@ -1,6 +1,6 @@
 import * as React from 'react';
 import {
-  ScrollView,
+  FlatList,
   View,
   Text,
   TextInput,
@@ -9,6 +9,8 @@ import {
   Image,
   Alert,
   Modal,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
@@ -168,25 +170,35 @@ export default function TrackScreen() {
     >
       <AnimatedManaParticles
         particleColor="#F5C66A"
-        count={14}
+        count={6}
         speed="slow"
       />
 
-      <ScrollView
+      <FlatList
         style={styles.scrollView}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
-      >
-        {/* Visual Transformation Chronicle Wrapped in PulsingGlowBorder */}
-        <View style={styles.headerCardContainer}>
-          <PulsingGlowBorder
-            color="#F5C66A"
-            statusTag="[CHRONICLE ENGINE]"
-            pulse={true}
-            cornerAccents={true}
-            showStatusTag={true}
-            pulseSpeed={2600}
-          >
+        data={filteredPhotos}
+        numColumns={2}
+        columnWrapperStyle={{ justifyContent: 'space-between' }}
+        keyExtractor={(photo) => photo.id}
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={5}
+        removeClippedSubviews={true}
+        ListFooterComponent={<View style={styles.bottomSpacer} />}
+        ListHeaderComponent={
+          <View>
+            {/* Visual Transformation Chronicle Wrapped in PulsingGlowBorder */}
+            <View style={styles.headerCardContainer}>
+              <PulsingGlowBorder
+                color="#F5C66A"
+                statusTag="[CHRONICLE ENGINE]"
+                pulse={false}
+                cornerAccents={true}
+                showStatusTag={true}
+                pulseSpeed={2600}
+              >
             <View style={styles.chronicleInner}>
               <View style={styles.chronicleTitleRow}>
                 <View style={styles.chronicleTitleCol}>
@@ -333,8 +345,9 @@ export default function TrackScreen() {
             Showing: {selectedCategory} ({filteredPhotos.length} records)
           </Text>
         </View>
-
-        {filteredPhotos.length === 0 ? (
+          </View>
+        }
+        ListEmptyComponent={
           <View style={styles.emptyBox}>
             <View style={styles.emptyReticleTL} />
             <View style={styles.emptyReticleBR} />
@@ -344,89 +357,69 @@ export default function TrackScreen() {
               GPS metadata is automatically stripped on import to protect offline privacy.
             </Text>
           </View>
-        ) : (
-          <View style={styles.photoGrid}>
-            {filteredPhotos.map((photo) => {
-              const daysElapsed = calculateDaysSinceBaseline(photo.capturedAt);
-              return (
-                <TouchableOpacity
-                  key={photo.id}
-                  activeOpacity={0.85}
-                  style={styles.photoCard}
-                  onPress={() => {
-                    SystemHaptics.tap();
-                    setSelectedPhotoModal(photo);
-                  }}
-                >
-                  {/* HUD Targeting Reticles */}
-                  <View style={styles.cardReticleTL} />
-                  <View style={styles.cardReticleTR} />
-                  <View style={styles.cardReticleBL} />
-                  <View style={styles.cardReticleBR} />
+        }
+        renderItem={({ item: photo }) => {
+          const daysElapsed = calculateDaysSinceBaseline(photo.capturedAt);
+          return (
+            <TouchableOpacity
+              activeOpacity={0.85}
+              style={styles.photoCard}
+              onPress={() => {
+                SystemHaptics.tap();
+                setSelectedPhotoModal(photo);
+              }}
+            >
+              {/* HUD Targeting Reticles */}
+              <View style={styles.cardReticleTL} />
+              <View style={styles.cardReticleTR} />
+              <View style={styles.cardReticleBL} />
+              <View style={styles.cardReticleBR} />
 
-                  {/* Thumbnail Container with Scanline Overlay */}
-                  <View style={styles.thumbnailContainer}>
-                    <Image
-                      source={{ uri: photo.thumbnailUri || photo.localUri }}
-                      style={styles.thumbnail}
-                      resizeMode="cover"
-                    />
+              {/* Thumbnail Container */}
+              <View style={styles.thumbnailContainer}>
+                <Image
+                  source={{ uri: photo.thumbnailUri || photo.localUri }}
+                  style={styles.thumbnail}
+                  fadeDuration={0}
+                  resizeMode="cover"
+                />
 
-                    {/* Scanline Overlay */}
-                    <View pointerEvents="none" style={styles.scanlineOverlay}>
-                      {Array.from({ length: 9 }).map((_, idx) => (
-                        <View key={idx} style={styles.scanlineBar} />
-                      ))}
-                    </View>
+                {/* HUD Lens Crosshair */}
+                <View pointerEvents="none" style={styles.hudCrosshairBox}>
+                  <View style={styles.hudCrosshairH} />
+                  <View style={styles.hudCrosshairV} />
+                </View>
+              </View>
 
-                    {/* HUD Lens Crosshair */}
-                    <View pointerEvents="none" style={styles.hudCrosshairBox}>
-                      <View style={styles.hudCrosshairH} />
-                      <View style={styles.hudCrosshairV} />
-                    </View>
+              {/* Cybernetic Metadata Panel */}
+              <View style={styles.photoMeta}>
+                <View style={styles.tagRow}>
+                  <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, borderWidth: 1, borderColor: 'rgba(66,191,255,0.4)', backgroundColor: 'rgba(66,191,255,0.12)' }}>
+                    <Text style={{ color: '#42BFFF', fontSize: 9, fontWeight: '800' }}>{photo.category.toUpperCase()}</Text>
                   </View>
-
-                  {/* Cybernetic Metadata Panel */}
-                  <View style={styles.photoMeta}>
-                    <View style={styles.tagRow}>
-                      <ShimmerBadge
-                        text={photo.category.toUpperCase()}
-                        rank="C"
-                        color="#42BFFF"
-                        size="sm"
-                        variant="holo"
-                      />
-                      <ShimmerBadge
-                        text={`DAY ${daysElapsed}`}
-                        rank="S"
-                        color="#F5C66A"
-                        size="sm"
-                        variant="solid"
-                      />
-                    </View>
-
-                    <Text style={styles.photoDate}>
-                      TIMESTAMP: {photo.capturedAt.slice(0, 10)}
-                    </Text>
-
-                    {photo.caption ? (
-                      <Text style={styles.photoCaption} numberOfLines={2}>
-                        {photo.caption}
-                      </Text>
-                    ) : (
-                      <Text style={styles.photoEmptyCaption}>
-                        [ NO METRIC NOTE RECORDED ]
-                      </Text>
-                    )}
+                  <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, backgroundColor: '#F5C66A' }}>
+                    <Text style={{ color: '#050914', fontSize: 9, fontWeight: '900' }}>DAY {daysElapsed}</Text>
                   </View>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        )}
+                </View>
 
-        <View style={styles.bottomSpacer} />
-      </ScrollView>
+                <Text style={styles.photoDate}>
+                  TIMESTAMP: {photo.capturedAt.slice(0, 10)}
+                </Text>
+
+                {photo.caption ? (
+                  <Text style={styles.photoCaption} numberOfLines={2}>
+                    {photo.caption}
+                  </Text>
+                ) : (
+                  <Text style={styles.photoEmptyCaption}>
+                    [ NO METRIC NOTE RECORDED ]
+                  </Text>
+                )}
+              </View>
+            </TouchableOpacity>
+          );
+        }}
+      />
 
       {/* Import Modal */}
       <Modal
@@ -435,6 +428,10 @@ export default function TrackScreen() {
         animationType="slide"
         onRequestClose={() => setImportModalVisible(false)}
       >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
+        >
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.modalReticleTL} />
@@ -451,13 +448,9 @@ export default function TrackScreen() {
                 <Image
                   source={{ uri: pendingAsset.uri }}
                   style={styles.previewImage}
+                  fadeDuration={0}
                   resizeMode="contain"
                 />
-                <View pointerEvents="none" style={styles.previewScanlines}>
-                  {Array.from({ length: 6 }).map((_, idx) => (
-                    <View key={idx} style={styles.scanlineBar} />
-                  ))}
-                </View>
               </View>
             )}
 
@@ -523,6 +516,7 @@ export default function TrackScreen() {
             </View>
           </View>
         </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Full Photo Modal */}
@@ -550,6 +544,7 @@ export default function TrackScreen() {
                 <Image
                   source={{ uri: selectedPhotoModal.thumbnailUri || selectedPhotoModal.localUri }}
                   style={styles.fullImage}
+                  fadeDuration={0}
                   resizeMode="contain"
                 />
                 <View style={styles.cardReticleTL} />

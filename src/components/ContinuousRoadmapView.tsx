@@ -13,9 +13,8 @@ import {
   ScrollView,
   TextInput,
   Modal,
-  LayoutAnimation,
+  KeyboardAvoidingView,
   Platform,
-  UIManager,
   Alert,
 } from 'react-native';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../theme/tokens.ts';
@@ -25,10 +24,6 @@ import { ShimmerBadge } from './effects/ShimmerBadge.tsx';
 import { SystemHaptics } from '../services/haptics/index.ts';
 import { DeleteActionButton } from './common/DeleteActionButton.tsx';
 import type { ContinuousRoadmapItemRecord, RoadmapProgressMetrics } from '../database/repositories/roadmapRepository.ts';
-
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
 
 interface ContinuousRoadmapViewProps {
   items: ContinuousRoadmapItemRecord[];
@@ -77,7 +72,7 @@ export const ContinuousRoadmapView = React.memo(function ContinuousRoadmapView({
   const [selectedCategory, setSelectedCategory] = React.useState<string>('ALL');
   const [searchQuery, setSearchQuery] = React.useState<string>('');
   const [expandedItemId, setExpandedItemId] = React.useState<string | null>(null);
-  const [collapsedCategories, setCollapsedCategories] = React.useState<Record<string, boolean>>({});
+  const [expandedCategories, setExpandedCategories] = React.useState<Record<string, boolean>>({});
 
   const [createVisible, setCreateVisible] = React.useState(false);
   const [newTitle, setNewTitle] = React.useState('');
@@ -134,12 +129,12 @@ export const ContinuousRoadmapView = React.memo(function ContinuousRoadmapView({
   }, [filteredItems]);
 
   const toggleCategoryCollapse = (cat: string) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setCollapsedCategories((prev) => ({ ...prev, [cat]: !prev[cat] }));
+    SystemHaptics.tap();
+    setExpandedCategories((prev) => ({ ...prev, [cat]: !prev[cat] }));
   };
 
   const toggleExpand = (id: string) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    SystemHaptics.tap();
     setExpandedItemId((prev) => (prev === id ? null : id));
   };
 
@@ -324,7 +319,10 @@ export const ContinuousRoadmapView = React.memo(function ContinuousRoadmapView({
         </View>
       ) : (
         Object.entries(groupedItems).map(([catName, catItems]) => {
-          const isCollapsed = collapsedCategories[catName];
+          const isCollapsed =
+            searchQuery.trim().length > 0 || selectedCategory !== 'ALL'
+              ? false
+              : !expandedCategories[catName];
           const catCompleted = catItems.filter((i) => i.isCompleted).length;
           const catTotal = catItems.length;
 
@@ -559,73 +557,75 @@ export const ContinuousRoadmapView = React.memo(function ContinuousRoadmapView({
 
       <Modal visible={createVisible} transparent animationType="fade" onRequestClose={() => setCreateVisible(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(4,8,16,0.88)', justifyContent: 'center', padding: 16 }}>
-          <View style={{ backgroundColor: '#0D1526', borderRadius: SYSTEM_RADII.lg, borderWidth: 1.5, borderColor: SYSTEM_COLORS.accentPrimary, padding: 16 }}>
-            <Text style={{ color: SYSTEM_COLORS.accentPrimary, fontSize: 10, fontWeight: '800', letterSpacing: 1 }}>CONTINUOUS ROADMAP</Text>
-            <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '900', marginBottom: 10 }}>ADD CUSTOM ROADMAP NODE</Text>
+          <View style={{ backgroundColor: '#0D1526', borderRadius: SYSTEM_RADII.lg, borderWidth: 1.5, borderColor: SYSTEM_COLORS.accentPrimary, padding: 16, maxHeight: '88%' }}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <Text style={{ color: SYSTEM_COLORS.accentPrimary, fontSize: 10, fontWeight: '800', letterSpacing: 1 }}>CONTINUOUS ROADMAP</Text>
+              <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '900', marginBottom: 10 }}>ADD CUSTOM ROADMAP NODE</Text>
 
-            <TextInput
-              style={{ backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(66,191,255,0.3)', color: '#FFF', padding: 10, marginBottom: 8 }}
-              placeholder="Milestone / Topic Title"
-              placeholderTextColor={SYSTEM_COLORS.textMuted}
-              value={newTitle}
-              onChangeText={setNewTitle}
-            />
-            <TextInput
-              style={{ backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(66,191,255,0.3)', color: '#FFF', padding: 10, marginBottom: 8, minHeight: 54 }}
-              placeholder="Brief description & outcome..."
-              placeholderTextColor={SYSTEM_COLORS.textMuted}
-              multiline
-              value={newDesc}
-              onChangeText={setNewDesc}
-            />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
-              <View style={{ flexDirection: 'row', gap: 6 }}>
-                {CATEGORIES.slice(1).map((cat) => (
+              <TextInput
+                style={{ backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(66,191,255,0.3)', color: '#FFF', padding: 10, marginBottom: 8 }}
+                placeholder="Milestone / Topic Title"
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+                value={newTitle}
+                onChangeText={setNewTitle}
+              />
+              <TextInput
+                style={{ backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(66,191,255,0.3)', color: '#FFF', padding: 10, marginBottom: 8, minHeight: 54 }}
+                placeholder="Brief description & outcome..."
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+                multiline
+                value={newDesc}
+                onChangeText={setNewDesc}
+              />
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  {CATEGORIES.slice(1).map((cat) => (
+                    <TouchableOpacity
+                      key={cat}
+                      onPress={() => setNewCat(cat)}
+                      style={[styles.categoryPill, newCat === cat && styles.categoryPillActive]}
+                    >
+                      <Text style={[styles.categoryPillText, newCat === cat && styles.categoryPillTextActive]}>{cat}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </ScrollView>
+              <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+                {(['Critical', 'High', 'Medium', 'Foundational'] as const).map((imp) => (
                   <TouchableOpacity
-                    key={cat}
-                    onPress={() => setNewCat(cat)}
-                    style={[styles.categoryPill, newCat === cat && styles.categoryPillActive]}
+                    key={imp}
+                    onPress={() => setNewImp(imp)}
+                    style={[styles.categoryPill, newImp === imp && styles.categoryPillActive]}
                   >
-                    <Text style={[styles.categoryPillText, newCat === cat && styles.categoryPillTextActive]}>{cat}</Text>
+                    <Text style={[styles.categoryPillText, newImp === imp && styles.categoryPillTextActive]}>{imp}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+                <TextInput
+                  style={{ flex: 1, backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(66,191,255,0.3)', color: '#FFF', padding: 10 }}
+                  placeholder="Est. Time (2 hours)"
+                  placeholderTextColor={SYSTEM_COLORS.textMuted}
+                  value={newTime}
+                  onChangeText={setNewTime}
+                />
+                <TextInput
+                  style={{ flex: 1, backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(66,191,255,0.3)', color: '#FFF', padding: 10 }}
+                  placeholder="XP Reward (50)"
+                  placeholderTextColor={SYSTEM_COLORS.textMuted}
+                  keyboardType="numeric"
+                  value={newXp}
+                  onChangeText={setNewXp}
+                />
+              </View>
+              <TextInput
+                style={{ backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(66,191,255,0.3)', color: '#FFF', padding: 10, marginBottom: 12 }}
+                placeholder="Skills (comma-separated)"
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+                value={newSkills}
+                onChangeText={setNewSkills}
+              />
             </ScrollView>
-            <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-              {(['Critical', 'High', 'Medium', 'Foundational'] as const).map((imp) => (
-                <TouchableOpacity
-                  key={imp}
-                  onPress={() => setNewImp(imp)}
-                  style={[styles.categoryPill, newImp === imp && styles.categoryPillActive]}
-                >
-                  <Text style={[styles.categoryPillText, newImp === imp && styles.categoryPillTextActive]}>{imp}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
-              <TextInput
-                style={{ flex: 1, backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(66,191,255,0.3)', color: '#FFF', padding: 10 }}
-                placeholder="Est. Time (2 hours)"
-                placeholderTextColor={SYSTEM_COLORS.textMuted}
-                value={newTime}
-                onChangeText={setNewTime}
-              />
-              <TextInput
-                style={{ flex: 1, backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(66,191,255,0.3)', color: '#FFF', padding: 10 }}
-                placeholder="XP Reward (50)"
-                placeholderTextColor={SYSTEM_COLORS.textMuted}
-                keyboardType="numeric"
-                value={newXp}
-                onChangeText={setNewXp}
-              />
-            </View>
-            <TextInput
-              style={{ backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(66,191,255,0.3)', color: '#FFF', padding: 10, marginBottom: 12 }}
-              placeholder="Skills (comma-separated)"
-              placeholderTextColor={SYSTEM_COLORS.textMuted}
-              value={newSkills}
-              onChangeText={setNewSkills}
-            />
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <TouchableOpacity onPress={() => setCreateVisible(false)} style={{ flex: 1, padding: 11, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(148,163,184,0.35)', alignItems: 'center' }}>
                 <Text style={{ color: '#94A3B8', fontWeight: '800' }}>CANCEL</Text>
@@ -1017,6 +1017,8 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   subtaskTitle: {
+    flex: 1,
+    minWidth: 0,
     fontSize: 12,
     color: SYSTEM_COLORS.textMain,
   },

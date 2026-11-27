@@ -22,6 +22,7 @@ export const SpacedRepetitionStudyModal = React.memo(function SpacedRepetitionSt
   onGradeCard,
   onClose,
 }: SpacedRepetitionStudyModalProps) {
+  const [sessionDeck, setSessionDeck] = React.useState<KnowledgeVaultItem[]>([]);
   const [currentIndex, setCurrentIndex] = React.useState(0);
   const [isRevealed, setIsRevealed] = React.useState(false);
   const [sessionCompleted, setSessionCompleted] = React.useState(false);
@@ -29,15 +30,22 @@ export const SpacedRepetitionStudyModal = React.memo(function SpacedRepetitionSt
   // Fade animation for card flip
   const fadeAnim = React.useRef(new Animated.Value(1)).current;
 
+  // Snapshot cards on modal open (and populate if cards arrive right after opening while deck is empty)
   React.useEffect(() => {
-    if (visible) {
+    if (!visible) {
+      setSessionDeck([]);
+      return;
+    }
+    setSessionDeck((prev) => {
+      if (prev.length > 0) return prev;
       setCurrentIndex(0);
       setIsRevealed(false);
-      setSessionCompleted(false);
-    }
-  }, [visible]);
+      setSessionCompleted(cards.length === 0);
+      return cards;
+    });
+  }, [visible, cards]);
 
-  const currentCard = cards[currentIndex];
+  const currentCard = sessionDeck[currentIndex];
 
   const handleReveal = () => {
     SystemHaptics.tap();
@@ -53,7 +61,7 @@ export const SpacedRepetitionStudyModal = React.memo(function SpacedRepetitionSt
     SystemHaptics.tap();
     onGradeCard(currentCard.id, quality);
 
-    if (currentIndex + 1 < cards.length) {
+    if (currentIndex + 1 < sessionDeck.length) {
       setIsRevealed(false);
       setCurrentIndex((idx) => idx + 1);
     } else {
@@ -68,7 +76,7 @@ export const SpacedRepetitionStudyModal = React.memo(function SpacedRepetitionSt
           <PulsingGlowBorder
             color={SYSTEM_COLORS.accentPrimary}
             statusTag="[ ACTIVE RECALL // SM-2 VAULT ]"
-            pulse={!sessionCompleted}
+            pulse={false}
           >
             <View style={styles.innerContent}>
               {/* Header */}
@@ -100,9 +108,13 @@ export const SpacedRepetitionStudyModal = React.memo(function SpacedRepetitionSt
               {sessionCompleted || !currentCard ? (
                 <View style={styles.completedView}>
                   <Text style={styles.completedEmoji}>🧠⚡</Text>
-                  <Text style={styles.completedTitle}>RECALL SESSION CONQUERED</Text>
+                  <Text style={styles.completedTitle}>
+                    {sessionDeck.length === 0 ? 'ALL CARDS UP TO DATE' : 'RECALL SESSION CONQUERED'}
+                  </Text>
                   <Text style={styles.completedSub}>
-                    All {cards.length} cognitive memory cards reviewed. Next review intervals have been locked into SQLite.
+                    {sessionDeck.length === 0
+                      ? 'No cognitive memory cards queued for active recall right now. Add cards or return later when intervals expire.'
+                      : `All ${sessionDeck.length} cognitive memory cards reviewed. Next review intervals have been locked into SQLite.`}
                   </Text>
                   <TouchableOpacity style={styles.doneBtn} onPress={onClose}>
                     <Text style={styles.doneBtnText}>RETURN TO SYSTEMS LAB</Text>
@@ -113,7 +125,7 @@ export const SpacedRepetitionStudyModal = React.memo(function SpacedRepetitionSt
                   {/* Progress & Card Meta */}
                   <View style={styles.cardMetaRow}>
                     <ShimmerBadge
-                      label={`CARD ${currentIndex + 1} OF ${cards.length}`}
+                      label={`CARD ${currentIndex + 1} OF ${sessionDeck.length}`}
                       size="sm"
                       variant="solid"
                       color={SYSTEM_COLORS.accentPrimary}

@@ -21,6 +21,13 @@ import { CAREER_ROLES_DATA } from '../../constants/careerRolesData.ts';
 import { OPEN_SKILLS_DIRECTORY } from '../../constants/openSkillsDirectory.ts';
 
 export function seedInitialDatabase(driver: SqlDatabaseDriver): void {
+  const alreadySeeded = driver.getFirst<{ value_json: string }>(
+    `SELECT value_json FROM app_settings WHERE key = 'initial_seed_v8'`
+  );
+  if (alreadySeeded) {
+    return;
+  }
+
   const now = new Date().toISOString();
 
   driver.transaction(() => {
@@ -1067,5 +1074,11 @@ export function seedInitialDatabase(driver: SqlDatabaseDriver): void {
         ]
       );
     }
+
+    driver.run(
+      `INSERT OR REPLACE INTO app_settings (key, value_json, updated_at)
+       VALUES ('initial_seed_v8', '"seeded"', ?)`,
+      [now]
+    );
   });
 }

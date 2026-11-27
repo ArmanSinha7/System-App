@@ -2,6 +2,7 @@ import * as React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Alert, ImageBackground, Image } from 'react-native';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../theme/tokens.ts';
 import { PulsingGlowBorder, ShimmerBadge } from './effects/index.ts';
+import { SystemPressable } from './common/SystemPressable.tsx';
 import type { DailyWorkoutQuestRecord } from '../types/domain.ts';
 
 interface DailyWorkoutQuestCardProps {
@@ -32,10 +33,16 @@ export const DailyWorkoutQuestCard = React.memo(function DailyWorkoutQuestCard({
     penaltyActive,
   } = workout;
 
-  const pushupsRatio = Math.min(1, pushupsCount / pushupsTarget);
-  const situpsRatio = Math.min(1, situpsCount / situpsTarget);
-  const squatsRatio = Math.min(1, squatsCount / squatsTarget);
-  const runningRatio = Math.min(1, runningKm / runningTargetKm);
+  const ratioOf = (done: number, target: number) => {
+    const safeDone = Number.isFinite(done) ? Math.max(0, done) : 0;
+    const safeTarget = Number.isFinite(target) && target > 0 ? target : 1;
+    return Math.min(1, safeDone / safeTarget);
+  };
+
+  const pushupsRatio = ratioOf(pushupsCount, pushupsTarget);
+  const situpsRatio = ratioOf(situpsCount, situpsTarget);
+  const squatsRatio = ratioOf(squatsCount, squatsTarget);
+  const runningRatio = ratioOf(runningKm, runningTargetKm);
 
   const overallRatio = (pushupsRatio + situpsRatio + squatsRatio + runningRatio) / 4;
   const isAllDone = pushupsRatio >= 1 && situpsRatio >= 1 && squatsRatio >= 1 && runningRatio >= 1;
@@ -74,10 +81,10 @@ export const DailyWorkoutQuestCard = React.memo(function DailyWorkoutQuestCard({
         {/* Motivational Manhwa Training Banner Header */}
         <View style={styles.bannerWrapper}>
           <ImageBackground
-            source={require('../../assets/images/jinwoo_training.png')}
+            source={require('../../assets/images/jinwoo_training.webp')}
             style={styles.heroImageBg}
             imageStyle={{ opacity: 0.35, borderRadius: SYSTEM_RADII.md }}
-            blurRadius={1}
+            fadeDuration={0}
             resizeMode="cover"
           >
             <View style={styles.bannerScrim}>
@@ -244,14 +251,16 @@ export const DailyWorkoutQuestCard = React.memo(function DailyWorkoutQuestCard({
       {/* Action buttons */}
       <View style={styles.actionsFooter}>
         {!isCompleted ? (
-          <TouchableOpacity
+          <SystemPressable
             style={[styles.claimButton, isAllDone ? styles.claimButtonActive : styles.claimButtonInactive]}
+            scaleTo={0.97}
+            haptic
             onPress={handleFinish}
           >
-            <Text style={styles.claimButtonText}>
+            <Text style={[styles.claimButtonText, !isAllDone && styles.claimButtonTextInactive]}>
               {isAllDone ? 'CLAIM REWARDS [+100 XP // +3 AP]' : 'COMPLETE ALL TO CLAIM REWARDS'}
             </Text>
-          </TouchableOpacity>
+          </SystemPressable>
         ) : (
           <View style={styles.completedBanner}>
             <Text style={styles.completedBannerText}>✓ DAILY CONDITIONING CLEARED TODAY</Text>
@@ -259,12 +268,14 @@ export const DailyWorkoutQuestCard = React.memo(function DailyWorkoutQuestCard({
         )}
 
         {onCustomizeTargets && (
-          <TouchableOpacity
+          <SystemPressable
             style={styles.customizeButton}
+            scaleTo={0.97}
+            haptic
             onPress={onCustomizeTargets}
           >
             <Text style={styles.customizeButtonText}>⚙️ CUSTOMIZE WORKOUT TARGETS & PRESETS</Text>
-          </TouchableOpacity>
+          </SystemPressable>
         )}
 
         <TouchableOpacity
@@ -286,9 +297,9 @@ const styles = StyleSheet.create({
     marginBottom: SYSTEM_SPACING.cardGap,
   },
   container: {
-    backgroundColor: SYSTEM_COLORS.card,
+    backgroundColor: 'transparent',
     borderRadius: SYSTEM_RADII.lg,
-    padding: SYSTEM_SPACING.cardPadding,
+    padding: 4,
   },
   containerPenalty: {
     backgroundColor: 'rgba(248, 113, 113, 0.05)',
@@ -400,23 +411,30 @@ const styles = StyleSheet.create({
   },
   exerciseLabelRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginBottom: SYSTEM_SPACING.xs,
   },
   exerciseName: {
     color: SYSTEM_COLORS.textMain,
     fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.bold,
+    flex: 1,
+    minWidth: 140,
   },
   exerciseCount: {
     color: SYSTEM_COLORS.achievementGold,
     fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    flexShrink: 0,
   },
   track: {
-    height: 6,
-    backgroundColor: SYSTEM_COLORS.cardAlt,
+    height: 7,
+    backgroundColor: SYSTEM_COLORS.backgroundPrimary,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderSubtle,
     borderRadius: SYSTEM_RADII.full,
     overflow: 'hidden',
     marginBottom: SYSTEM_SPACING.xs,
@@ -461,14 +479,19 @@ const styles = StyleSheet.create({
     backgroundColor: SYSTEM_COLORS.success,
   },
   claimButtonInactive: {
-    backgroundColor: SYSTEM_COLORS.cardAlt,
-    opacity: 0.6,
+    backgroundColor: SYSTEM_COLORS.surfaceHolo,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderCrisp,
   },
   claimButtonText: {
     color: SYSTEM_COLORS.backgroundPrimary,
     fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     letterSpacing: 1.0,
+    includeFontPadding: false,
+  },
+  claimButtonTextInactive: {
+    color: SYSTEM_COLORS.textSecondary,
   },
   completedBanner: {
     backgroundColor: 'rgba(52, 211, 153, 0.15)',

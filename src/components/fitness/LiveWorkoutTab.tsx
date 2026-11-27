@@ -8,6 +8,8 @@ import {
   Modal,
   Alert,
   StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { HologramCard } from '../HologramCard.tsx';
 import { DeleteActionButton } from '../common/DeleteActionButton.tsx';
@@ -94,14 +96,20 @@ export const LiveWorkoutTab = React.memo(function LiveWorkoutTab({
     const timer = setInterval(() => {
       setRestSecondsRemaining((prev) => {
         if (prev === null || prev <= 1) {
-          SystemHaptics.levelUp();
-          return null;
+          return 0;
         }
         return prev - 1;
       });
     }, 1000);
     return () => clearInterval(timer);
   }, [restActive]);
+
+  React.useEffect(() => {
+    if (restSecondsRemaining === 0) {
+      SystemHaptics.levelUp();
+      setRestSecondsRemaining(null);
+    }
+  }, [restSecondsRemaining]);
 
   const handleAddLiveSet = () => {
     const w = parseFloat(currentWeightInput) || 0;
@@ -112,33 +120,41 @@ export const LiveWorkoutTab = React.memo(function LiveWorkoutTab({
       return;
     }
 
-    let persistedId = `s-${Date.now()}`;
-    if (activeSessionId) {
-      const created = onLogWorkoutSet({
-        sessionId: activeSessionId,
-        exerciseId: selectedExerciseId,
-        exerciseName: selectedExerciseName,
-        setOrder: workoutSets.length + 1,
-        weightKg: w,
-        repsCompleted: r,
-        rpe,
-        restSeconds: 90,
-      });
-      persistedId = created.id;
-    }
+    try {
+      let persistedId = `s-${Date.now()}`;
+      if (activeSessionId) {
+        const created = onLogWorkoutSet({
+          sessionId: activeSessionId,
+          exerciseId: selectedExerciseId,
+          exerciseName: selectedExerciseName,
+          setOrder: workoutSets.length + 1,
+          weightKg: w,
+          repsCompleted: r,
+          rpe,
+          restSeconds: 90,
+        });
+        persistedId = created.id;
+      }
 
-    setWorkoutSets((prev) => [
-      ...prev,
-      { id: persistedId, exerciseName: selectedExerciseName, weightKg: w, reps: r, rpe },
-    ]);
-    SystemHaptics.tap();
-    setRestSecondsRemaining(90);
+      setWorkoutSets((prev) => [
+        ...prev,
+        { id: persistedId, exerciseName: selectedExerciseName, weightKg: w, reps: r, rpe },
+      ]);
+      SystemHaptics.tap();
+      setRestSecondsRemaining(90);
+    } catch (err: any) {
+      Alert.alert('SYSTEM NOTICE', err?.message || 'Unable to log workout set.');
+    }
   };
 
   const handleRemoveSet = (setId: string) => {
     setWorkoutSets((prev) => prev.filter((s) => s.id !== setId));
     if (activeSessionId && !setId.startsWith('s-')) {
-      onDeleteWorkoutSet(setId);
+      try {
+        onDeleteWorkoutSet(setId);
+      } catch (err: any) {
+        Alert.alert('SYSTEM NOTICE', err?.message || 'Unable to remove set.');
+      }
     }
   };
 
@@ -148,22 +164,26 @@ export const LiveWorkoutTab = React.memo(function LiveWorkoutTab({
       return;
     }
     const totalVolume = workoutSets.reduce((acc, s) => acc + s.weightKg * s.reps, 0);
-    if (activeSessionId) {
-      onCompleteWorkoutSession({
-        sessionId: activeSessionId,
-        durationMinutes: Math.max(15, workoutSets.length * 4),
-        notes: `Logged ${workoutSets.length} sets • Total Volume: ${totalVolume} kg`,
-      });
+    try {
+      if (activeSessionId) {
+        onCompleteWorkoutSession({
+          sessionId: activeSessionId,
+          durationMinutes: Math.max(15, workoutSets.length * 4),
+          notes: `Logged ${workoutSets.length} sets • Total Volume: ${totalVolume} kg`,
+        });
+      }
+      setIsLiveWorkoutActive(false);
+      setActiveSessionId(null);
+      setWorkoutSets([]);
+      setRestSecondsRemaining(null);
+      SystemHaptics.levelUp();
+      Alert.alert(
+        'WORKOUT MISSION ACCOMPLISHED',
+        `Session recorded! Volume: ${totalVolume} kg across ${workoutSets.length} sets.`
+      );
+    } catch (err: any) {
+      Alert.alert('SYSTEM NOTICE', err?.message || 'Unable to complete workout session.');
     }
-    setIsLiveWorkoutActive(false);
-    setActiveSessionId(null);
-    setWorkoutSets([]);
-    setRestSecondsRemaining(null);
-    SystemHaptics.levelUp();
-    Alert.alert(
-      'WORKOUT MISSION ACCOMPLISHED',
-      `Session recorded! Volume: ${totalVolume} kg across ${workoutSets.length} sets.`
-    );
   };
 
   return (
@@ -188,11 +208,15 @@ export const LiveWorkoutTab = React.memo(function LiveWorkoutTab({
               <TouchableOpacity
                 style={[styles.startWorkoutBtn, { flex: 2 }]}
                 onPress={() => {
-                  const s = onStartSession({ sessionTitle: workoutTitle.trim() || 'Training Session' });
-                  setActiveSessionId(s.id);
-                  setWorkoutSets([]);
-                  setIsLiveWorkoutActive(true);
-                  SystemHaptics.focusStart();
+                  try {
+                    const s = onStartSession({ sessionTitle: workoutTitle.trim() || 'Training Session' });
+                    setActiveSessionId(s.id);
+                    setWorkoutSets([]);
+                    setIsLiveWorkoutActive(true);
+                    SystemHaptics.focusStart();
+                  } catch (err: any) {
+                    Alert.alert('SYSTEM NOTICE', err?.message || 'Unable to start workout session.');
+                  }
                 }}
               >
                 <Text style={styles.startWorkoutBtnText}>⚡ INITIATE WORKOUT</Text>
@@ -403,64 +427,73 @@ export const LiveWorkoutTab = React.memo(function LiveWorkoutTab({
       </HologramCard>
 
       <Modal visible={templateModalOpen} transparent animationType="fade" onRequestClose={() => setTemplateModalOpen(false)}>
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalBackdrop}
+        >
           <View style={styles.modalCard}>
-            <Text style={{ color: '#A78BFA', fontSize: 10, fontWeight: '800' }}>SPLIT ARCHITECT</Text>
-            <Text style={{ color: '#FFF', fontSize: 16, fontWeight: '900', marginBottom: 10 }}>NEW WORKOUT TEMPLATE</Text>
-            <TextInput
-              style={styles.textInput}
-              placeholder="Template Title (e.g., Pull Day Focus)"
-              placeholderTextColor="#64748B"
-              value={newTmplTitle}
-              onChangeText={setNewTmplTitle}
-            />
-            <TextInput
-              style={[styles.textInput, { marginTop: 8 }]}
-              placeholder="Split Type (PPL / Full Body / Upper-Lower)"
-              placeholderTextColor="#64748B"
-              value={newTmplSplit}
-              onChangeText={setNewTmplSplit}
-            />
-            <TextInput
-              style={[styles.textInput, { marginTop: 8 }]}
-              placeholder="Days Per Week"
-              placeholderTextColor="#64748B"
-              keyboardType="numeric"
-              value={newTmplDays}
-              onChangeText={setNewTmplDays}
-            />
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-              <TouchableOpacity onPress={() => setTemplateModalOpen(false)} style={{ flex: 1, padding: 11, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(148,163,184,0.35)', alignItems: 'center' }}>
-                <Text style={{ color: '#94A3B8', fontWeight: '800' }}>CANCEL</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => {
-                  if (!newTmplTitle.trim()) return;
-                  const starterEx = exercises.slice(0, 3).map((ex) => ({
-                    exerciseId: ex.id,
-                    exerciseName: ex.name,
-                    sets: 3,
-                    repRange: '8-12',
-                    restSeconds: 90,
-                    targetRpe: 8,
-                  }));
-                  onCreateTemplate({
-                    title: newTmplTitle.trim(),
-                    splitType: newTmplSplit.trim() || 'Custom',
-                    daysPerWeek: Math.max(1, parseInt(newTmplDays, 10) || 4),
-                    targetPhysiqueGoal: currentGoal,
-                    exercises: starterEx,
-                  });
-                  setNewTmplTitle('');
-                  setTemplateModalOpen(false);
-                }}
-                style={{ flex: 2, padding: 11, borderRadius: 8, backgroundColor: '#A78BFA', alignItems: 'center' }}
-              >
-                <Text style={{ color: '#050911', fontWeight: '900' }}>+ SAVE TEMPLATE</Text>
-              </TouchableOpacity>
-            </View>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <Text style={{ color: '#A78BFA', fontSize: 10, fontWeight: '800' }}>SPLIT ARCHITECT</Text>
+              <Text style={{ color: '#FFF', fontSize: 16, fontWeight: '900', marginBottom: 10 }}>NEW WORKOUT TEMPLATE</Text>
+              <TextInput
+                style={styles.textInput}
+                placeholder="Template Title (e.g., Pull Day Focus)"
+                placeholderTextColor="#64748B"
+                value={newTmplTitle}
+                onChangeText={setNewTmplTitle}
+              />
+              <TextInput
+                style={[styles.textInput, { marginTop: 8 }]}
+                placeholder="Split Type (PPL / Full Body / Upper-Lower)"
+                placeholderTextColor="#64748B"
+                value={newTmplSplit}
+                onChangeText={setNewTmplSplit}
+              />
+              <TextInput
+                style={[styles.textInput, { marginTop: 8 }]}
+                placeholder="Days Per Week"
+                placeholderTextColor="#64748B"
+                keyboardType="numeric"
+                value={newTmplDays}
+                onChangeText={setNewTmplDays}
+              />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
+                <TouchableOpacity onPress={() => setTemplateModalOpen(false)} style={{ flex: 1, minWidth: 90, padding: 11, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(148,163,184,0.35)', alignItems: 'center' }}>
+                  <Text style={{ color: '#94A3B8', fontWeight: '800' }}>CANCEL</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => {
+                    if (!newTmplTitle.trim()) return;
+                    try {
+                      const starterEx = exercises.slice(0, 3).map((ex) => ({
+                        exerciseId: ex.id,
+                        exerciseName: ex.name,
+                        sets: 3,
+                        repRange: '8-12',
+                        restSeconds: 90,
+                        targetRpe: 8,
+                      }));
+                      onCreateTemplate({
+                        title: newTmplTitle.trim(),
+                        splitType: newTmplSplit.trim() || 'Custom',
+                        daysPerWeek: Math.max(1, parseInt(newTmplDays, 10) || 4),
+                        targetPhysiqueGoal: currentGoal,
+                        exercises: starterEx,
+                      });
+                      setNewTmplTitle('');
+                      setTemplateModalOpen(false);
+                    } catch (err: any) {
+                      Alert.alert('SYSTEM NOTICE', err?.message || 'Unable to save workout template.');
+                    }
+                  }}
+                  style={{ flex: 2, minWidth: 140, padding: 11, borderRadius: 8, backgroundColor: '#A78BFA', alignItems: 'center' }}
+                >
+                  <Text style={{ color: '#050911', fontWeight: '900' }}>+ SAVE TEMPLATE</Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -543,8 +576,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   addSetTitle: { color: '#94A3B8', fontSize: 10, fontWeight: '800' },
-  addSetInputsRow: { flexDirection: 'row', gap: 8 },
-  inputCol: { flex: 1 },
+  addSetInputsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  inputCol: { flex: 1, minWidth: 75 },
   inputLabel: { color: '#64748B', fontSize: 9, fontWeight: '800', marginBottom: 4 },
   numericInput: {
     backgroundColor: '#070B14',
@@ -581,5 +614,5 @@ const styles = StyleSheet.create({
   },
   applyBtnText: { color: '#34D399', fontSize: 10, fontWeight: '800' },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(4,8,16,0.88)', justifyContent: 'center', padding: 16 },
-  modalCard: { backgroundColor: '#0D1526', borderRadius: 14, borderWidth: 1.5, borderColor: '#A78BFA', padding: 16 },
+  modalCard: { backgroundColor: '#0D1526', borderRadius: 14, borderWidth: 1.5, borderColor: '#A78BFA', padding: 16, maxHeight: '88%' },
 });

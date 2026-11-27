@@ -24,18 +24,15 @@ export interface CyberneticGridBackgroundProps {
   showCoordinates?: boolean;
 }
 
-const VERTICAL_LINES = [15, 30, 45, 60, 75, 90];
-const HORIZONTAL_LINES = [10, 20, 30, 40, 50, 60, 70, 80, 90];
+const VERTICAL_LINES = [25, 50, 75];
+const HORIZONTAL_LINES = [20, 40, 60, 80];
 
 // Crosshair coordinate anchors (percentages)
 const CROSSHAIR_ANCHORS = [
-  { x: 30, y: 20 },
+  { x: 25, y: 20 },
   { x: 75, y: 20 },
-  { x: 45, y: 40 },
-  { x: 15, y: 60 },
-  { x: 60, y: 60 },
-  { x: 30, y: 80 },
-  { x: 90, y: 80 },
+  { x: 25, y: 80 },
+  { x: 75, y: 80 },
 ];
 
 export const CyberneticGridBackground = React.memo(function CyberneticGridBackground({
@@ -105,15 +102,23 @@ export const CyberneticGridBackground = React.memo(function CyberneticGridBackgr
     }
   };
 
-  const scanlineTranslateY = scanlineAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-120, containerHeight + 120],
-  });
+  const scanlineTranslateY = React.useMemo(
+    () =>
+      scanlineAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [-120, containerHeight + 120],
+      }),
+    [scanlineAnim, containerHeight]
+  );
 
-  const matrixDynamicOpacity = gridBreathAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [clampedOpacity * 0.75, clampedOpacity * 1.3],
-  });
+  const matrixDynamicOpacity = React.useMemo(
+    () =>
+      gridBreathAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [clampedOpacity * 0.75, clampedOpacity * 1.3],
+      }),
+    [gridBreathAnim, clampedOpacity]
+  );
 
   return (
     <View style={[styles.root, style]} onLayout={handleLayout}>

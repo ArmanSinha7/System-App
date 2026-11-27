@@ -175,15 +175,16 @@ export const PhasedFocusChamber = React.memo(function PhasedFocusChamber({ onLog
   const [focusMentor, setFocusMentor] = React.useState<CharacterArchetype>('guts_struggler');
   const [mentorModalVisible, setMentorModalVisible] = React.useState(false);
 
-  const mentorDetail = ARCHETYPE_DOSSIERS[focusMentor];
-  const mentorImage = CHARACTER_ASSETS[focusMentor];
+  const mentorDetail = ARCHETYPE_DOSSIERS[focusMentor] ?? ARCHETYPE_DOSSIERS.guts_struggler;
+  const mentorImage = CHARACTER_ASSETS[focusMentor] ?? CHARACTER_ASSETS.guts_struggler;
 
   // Pulse animation for active focus sprint
   const pulseAnim = React.useRef(new Animated.Value(1)).current;
+  const isChamberFocused = useSafeIsFocused();
 
   React.useEffect(() => {
     let anim: Animated.CompositeAnimation | null = null;
-    if (isRunning) {
+    if (isRunning && isChamberFocused) {
       anim = Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnim, { toValue: 0.5, duration: 1000, useNativeDriver: true }),
@@ -197,33 +198,27 @@ export const PhasedFocusChamber = React.memo(function PhasedFocusChamber({ onLog
     return () => {
       if (anim) anim.stop();
     };
-  }, [isRunning, pulseAnim]);
+  }, [isRunning, isChamberFocused, pulseAnim]);
 
-  // Ticker loop (stable interval; never torn down every second)
-  const advanceRef = React.useRef<() => void>(() => {});
+  // Timestamp-calibrated countdown (never mutates other state inside updater)
+  const endTimestampRef = React.useRef<number | null>(null);
   React.useEffect(() => {
-    advanceRef.current = advanceToNextPhase;
-  });
-
-  React.useEffect(() => {
-    if (!isRunning) return;
+    if (!isRunning) {
+      endTimestampRef.current = null;
+      return;
+    }
+    endTimestampRef.current = Date.now() + secondsRemaining * 1000;
     const interval = setInterval(() => {
-      setSecondsRemaining((prev) => {
-        if (prev <= 1) {
-          setIsRunning(false);
-          SystemHaptics.focusComplete();
-          setTimeout(() => advanceRef.current(), 0);
-          return 0;
-        }
-        return prev - 1;
-      });
+      if (endTimestampRef.current === null) return;
+      const remaining = Math.max(0, Math.ceil((endTimestampRef.current - Date.now()) / 1000));
+      setSecondsRemaining(remaining);
     }, 1000);
     return () => {
       clearInterval(interval);
     };
   }, [isRunning]);
 
-  const advanceToNextPhase = () => {
+  const advanceToNextPhase = React.useCallback(() => {
     if (currentPhase === 'SPRINT_1') {
       setCurrentPhase('BREAK_1');
       setSecondsRemaining(PHASE_DURATIONS.BREAK_1);
@@ -241,12 +236,26 @@ export const PhasedFocusChamber = React.memo(function PhasedFocusChamber({ onLog
       setSecondsRemaining(PHASE_DURATIONS.SPRINT_1);
       showTemporaryNotice('Full 4-Phase Cycle Conquered! Ready for next block.', 4500);
     }
-  };
+  }, [currentPhase]);
+
+  const advanceRef = React.useRef(advanceToNextPhase);
+  React.useEffect(() => {
+    advanceRef.current = advanceToNextPhase;
+  }, [advanceToNextPhase]);
+
+  React.useEffect(() => {
+    if (isRunning && secondsRemaining === 0) {
+      setIsRunning(false);
+      SystemHaptics.focusComplete();
+      advanceRef.current();
+    }
+  }, [isRunning, secondsRemaining]);
 
   const handleManualComplete = () => {
     try {
       SystemHaptics.focusComplete();
-      const res = onLogSession(25, `${PHASE_NAMES[currentPhase]} Conquered`);
+      const blockMinutes = Math.max(5, Math.round(PHASE_DURATIONS[currentPhase] / 60));
+      const res = onLogSession(blockMinutes, `${PHASE_NAMES[currentPhase]} Conquered`);
       setIsRunning(false);
       setSecondsRemaining(PHASE_DURATIONS[currentPhase]);
       showTemporaryNotice(`[✓] Block Logged! +${res.xpAwarded} Discipline XP awarded to SQLite ledger.`, 4000);
@@ -261,8 +270,11 @@ export const PhasedFocusChamber = React.memo(function PhasedFocusChamber({ onLog
     const caught = distractionText.trim();
     setDistractionLogs((prev) => [caught, ...prev.slice(0, 4)]);
     setDistractionText('');
-    setInterceptedCount((c) => c + 1);
-    showTemporaryNotice('Distraction Intercepted! +5 Discipline XP for maintaining flow.', 3000);
+    setInterceptedCount((c) => {
+      const nextCount = c + 1;
+      showTemporaryNotice(`Distraction Intercepted & Logged! Flow Shield #${nextCount} active.`, 3000);
+      return nextCount;
+    });
   };
 
   const formatTimer = (sec: number) => {
@@ -337,6 +349,7 @@ export const PhasedFocusChamber = React.memo(function PhasedFocusChamber({ onLog
             source={mentorImage}
             style={styles.timerBackground}
             imageStyle={{ opacity: 0.24 }}
+            fadeDuration={0}
             resizeMode="cover"
           >
             <View style={styles.timerScrimOverlay}>
@@ -582,8 +595,10 @@ const styles = StyleSheet.create({
   },
   mentorBannerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     width: '100%',
     marginBottom: 8,
   },
@@ -644,14 +659,18 @@ const styles = StyleSheet.create({
   },
   controlsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     marginBottom: SYSTEM_SPACING.md,
   },
   controlBtn: {
     flex: 1.5,
+    minWidth: 105,
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 12,
+    paddingHorizontal: 6,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   btnStart: {
     backgroundColor: SYSTEM_COLORS.accentSecondary,
@@ -664,34 +683,43 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     letterSpacing: 0.5,
+    textAlign: 'center',
   },
   btnSecondary: {
     flex: 0.8,
+    minWidth: 64,
     backgroundColor: SYSTEM_COLORS.backgroundSecondary,
     borderWidth: 1,
     borderColor: SYSTEM_COLORS.borderSubtle,
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 12,
+    paddingHorizontal: 6,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   btnSecondaryText: {
     color: SYSTEM_COLORS.textSecondary,
     fontSize: 11,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.semibold,
+    textAlign: 'center',
   },
   btnComplete: {
     flex: 1.6,
+    minWidth: 128,
     backgroundColor: 'rgba(52, 211, 153, 0.2)',
     borderWidth: 1,
     borderColor: SYSTEM_COLORS.success,
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 12,
+    paddingHorizontal: 6,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   btnCompleteText: {
     color: SYSTEM_COLORS.success,
     fontSize: 11,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
+    textAlign: 'center',
   },
   distractionSection: {
     backgroundColor: SYSTEM_COLORS.backgroundSecondary,

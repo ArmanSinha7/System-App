@@ -20,6 +20,8 @@ import {
   ScrollView,
   Modal,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../../src/theme/tokens.ts';
@@ -28,10 +30,9 @@ import {
   CyberneticGridBackground,
   AnimatedManaParticles,
 } from '../../src/components/effects/index.ts';
-import { ModeTransitionView } from '../../src/components/common/ModeTransitionView.tsx';
 import { SystemHaptics } from '../../src/services/haptics/index.ts';
 import { useSystemState } from '../../src/hooks/useSystemState.ts';
-import { type PhysiqueArchetype } from '../../src/constants/physiqueArchetypes.ts';
+import { PHYSIQUE_ARCHETYPES, type PhysiqueArchetype } from '../../src/constants/physiqueArchetypes.ts';
 import type {
   ExerciseRecord,
   WorkoutSessionRecord,
@@ -100,13 +101,23 @@ export default function FitnessScreen() {
     saveRecoveryLog,
     deleteRecoveryLog,
     openQuickQuestModal,
-    refreshState,
+    refreshDomains,
   } = useSystemState();
 
   const [activeTab, setActiveTab] = React.useState<FitnessTabId>('PHYSIQUE');
+  const [visitedTabs, setVisitedTabs] = React.useState<Set<FitnessTabId>>(() => new Set(['PHYSIQUE']));
   const [weightModalVisible, setWeightModalVisible] = React.useState(false);
   const [activeArchetypeId, setActiveArchetypeId] = React.useState<string>('archetype_jinwoo');
   const [selectedExercise, setSelectedExercise] = React.useState<ExerciseRecord | null>(null);
+
+  const syncedGoal = state?.fitnessProfile?.primaryPhysiqueGoal;
+  React.useEffect(() => {
+    if (!syncedGoal) return;
+    const match = PHYSIQUE_ARCHETYPES.find(
+      (a) => a.character.toLowerCase() === syncedGoal.toLowerCase() || a.id === syncedGoal
+    );
+    if (match) setActiveArchetypeId(match.id);
+  }, [syncedGoal]);
 
   const todayStr = React.useMemo(() => new Date().toISOString().slice(0, 10), []);
 
@@ -157,10 +168,10 @@ export default function FitnessScreen() {
         throw new Error('Fitness repository is not initialized.');
       }
       const created = fitnessRepo.startWorkoutSession(params);
-      refreshState();
+      refreshDomains('fitness', 'player');
       return created;
     },
-    [fitnessRepo, refreshState]
+    [fitnessRepo, refreshDomains]
   );
 
   const handleLogWorkoutSet = React.useCallback(
@@ -178,16 +189,22 @@ export default function FitnessScreen() {
         return { id: `s-${Date.now()}` };
       }
       const created = fitnessRepo.logWorkoutSet(params);
-      refreshState();
+      refreshDomains('fitness');
       return created;
     },
-    [fitnessRepo, refreshState]
+    [fitnessRepo, refreshDomains]
   );
 
   const handleTabPress = React.useCallback((tabId: FitnessTabId) => {
     SystemHaptics.tap();
     React.startTransition(() => {
       setActiveTab(tabId);
+      setVisitedTabs((prev) => {
+        if (prev.has(tabId)) return prev;
+        const next = new Set(prev);
+        next.add(tabId);
+        return next;
+      });
     });
   }, []);
 
@@ -202,176 +219,211 @@ export default function FitnessScreen() {
   const profile = state.fitnessProfile;
   const currentGoal = profile?.primaryPhysiqueGoal || 'Athletic';
 
-  return (
-    <CyberneticGridBackground style={styles.screen} lineColor="rgba(66, 191, 255, 0.08)" animatedGrid={true}>
-      <AnimatedManaParticles count={14} particleColor="#42BFFF" speed="normal" />
-      <ScrollView
-        style={[styles.screen, { paddingTop: Math.max(insets.top, 12) }]}
-        contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 84 }]}
-        showsVerticalScrollIndicator={false}
+  const fitnessTopHeader = (
+    <View style={{ gap: SYSTEM_SPACING.md }}>
+      {/* Physique Command Hero Card */}
+      <HologramCard
+        title="FITNESS, PHYSIQUE & LOOKSMAXING"
+        subtitle="Biomechanical form cues • Live workout logger • Evidence-based aesthetics"
+        badgeText={currentGoal.toUpperCase()}
+        accentColor="#42BFFF"
       >
-        {/* Physique Command Hero Card */}
-        <HologramCard
-          title="FITNESS, PHYSIQUE & LOOKSMAXING"
-          subtitle="Biomechanical form cues • Live workout logger • Evidence-based aesthetics"
-          badgeText={currentGoal.toUpperCase()}
-          accentColor="#42BFFF"
-        >
-          <View style={styles.heroStatsRow}>
-            <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatValue}>{profile?.trainingDaysPerWeek || 4} DAYS</Text>
-              <Text style={styles.heroStatLabel}>WEEKLY SPLIT</Text>
-            </View>
-            <View style={styles.heroStatDivider} />
-            <TouchableOpacity
-              style={styles.heroStatItem}
-              onPress={() => {
-                SystemHaptics.tap();
-                setWeightModalVisible(true);
-              }}
-              activeOpacity={0.7}
-            >
-              <View style={styles.statValRow}>
-                <Text style={[styles.heroStatValue, { color: '#34D399' }]}>{profile?.currentWeightKg || 69} KG</Text>
-                <Text style={styles.editPencilIcon}>✏️</Text>
-              </View>
-              <Text style={styles.heroStatLabel}>CURRENT WEIGHT</Text>
-            </TouchableOpacity>
-            <View style={styles.heroStatDivider} />
-            <TouchableOpacity
-              style={styles.heroStatItem}
-              onPress={() => {
-                SystemHaptics.tap();
-                setWeightModalVisible(true);
-              }}
-              activeOpacity={0.7}
-            >
-              <View style={styles.statValRow}>
-                <Text style={[styles.heroStatValue, { color: '#F5C66A' }]}>{profile?.targetWeightKg || 74} KG</Text>
-                <Text style={styles.editPencilIcon}>✏️</Text>
-              </View>
-              <Text style={styles.heroStatLabel}>TARGET WEIGHT</Text>
-            </TouchableOpacity>
+        <View style={styles.heroStatsRow}>
+          <View style={styles.heroStatItem}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.heroStatValue}>
+              {profile?.trainingDaysPerWeek || 4} DAYS
+            </Text>
+            <Text style={styles.heroStatLabel}>WEEKLY SPLIT</Text>
           </View>
+          <View style={styles.heroStatDivider} />
+          <TouchableOpacity
+            style={styles.heroStatItem}
+            onPress={() => {
+              SystemHaptics.tap();
+              setWeightModalVisible(true);
+            }}
+            activeOpacity={0.7}
+          >
+            <View style={styles.statValRow}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.heroStatValue, { color: '#34D399' }]}>
+                {profile?.currentWeightKg || 69} KG
+              </Text>
+              <Text style={styles.editPencilIcon}>✏️</Text>
+            </View>
+            <Text style={styles.heroStatLabel}>CURRENT WEIGHT</Text>
+          </TouchableOpacity>
+          <View style={styles.heroStatDivider} />
+          <TouchableOpacity
+            style={styles.heroStatItem}
+            onPress={() => {
+              SystemHaptics.tap();
+              setWeightModalVisible(true);
+            }}
+            activeOpacity={0.7}
+          >
+            <View style={styles.statValRow}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.heroStatValue, { color: '#F5C66A' }]}>
+                {profile?.targetWeightKg || 74} KG
+              </Text>
+              <Text style={styles.editPencilIcon}>✏️</Text>
+            </View>
+            <Text style={styles.heroStatLabel}>TARGET WEIGHT</Text>
+          </TouchableOpacity>
+        </View>
 
-          <Text style={styles.goalSectionTitle}>TARGET PHYSIQUE TRAJECTORY:</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.goalChipsScroll}>
-            {PHYSIQUE_GOALS.map((g) => {
-              const isSelected = currentGoal === g.id;
-              return (
-                <TouchableOpacity
-                  key={g.id}
-                  style={[styles.goalChip, isSelected && styles.goalChipSelected]}
-                  onPress={() => handleGoalSelect(g.id)}
-                >
-                  <Text style={[styles.goalChipText, isSelected && styles.goalChipTextSelected]}>
-                    {g.name}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </HologramCard>
-
-        {/* Tab Navigation Segmented Bar */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabScrollContainer}>
-          <View style={styles.tabBarRow}>
-            {FITNESS_TABS.map((t) => (
+        <Text style={styles.goalSectionTitle}>TARGET PHYSIQUE TRAJECTORY:</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.goalChipsScroll}>
+          {PHYSIQUE_GOALS.map((g) => {
+            const isSelected = currentGoal === g.id;
+            return (
               <TouchableOpacity
-                key={t.id}
-                style={[styles.tabButton, activeTab === t.id && styles.tabButtonActive]}
-                onPress={() => handleTabPress(t.id)}
+                key={g.id}
+                style={[styles.goalChip, isSelected && styles.goalChipSelected]}
+                onPress={() => handleGoalSelect(g.id)}
               >
-                <Text style={[styles.tabButtonText, activeTab === t.id && styles.tabButtonTextActive]}>
-                  {t.label}
+                <Text style={[styles.goalChipText, isSelected && styles.goalChipTextSelected]}>
+                  {g.name}
                 </Text>
               </TouchableOpacity>
-            ))}
-          </View>
+            );
+          })}
         </ScrollView>
+      </HologramCard>
 
-        <ModeTransitionView modeKey={activeTab}>
-          {activeTab === 'PHYSIQUE' && (
-            <PhysiqueTab
-              targetWeightKg={profile?.targetWeightKg || 74}
-              activeArchetypeId={activeArchetypeId}
-              onSelectArchetype={handleSelectArchetype}
-              onOpenWeightModal={() => setWeightModalVisible(true)}
-              onOpenQuickQuest={openQuickQuestModal}
-            />
-          )}
-
-          {activeTab === 'TRAINING' && (
-            <LiveWorkoutTab
-              templates={state.workoutTemplates}
-              exercises={state.exercises}
-              workoutSessions={state.workoutSessions}
-              currentGoal={currentGoal}
-              onStartSession={handleStartSession}
-              onLogWorkoutSet={handleLogWorkoutSet}
-              onDeleteWorkoutSet={deleteWorkoutSet}
-              onCompleteWorkoutSession={completeWorkoutSession}
-              onDeleteWorkoutSession={deleteWorkoutSession}
-              onCreateTemplate={createWorkoutTemplate}
-              onDeleteTemplate={deleteWorkoutTemplate}
-              onOpenQuickQuest={openQuickQuestModal}
-            />
-          )}
-
-          {activeTab === 'EXERCISES' && (
-            <ExercisesTab
-              exercises={state.exercises}
-              onSelectExercise={setSelectedExercise}
-              onCreateCustomExercise={createCustomExercise}
-              onDeleteExercise={deleteExercise}
-              onOpenQuickQuest={openQuickQuestModal}
-            />
-          )}
-
-          {activeTab === 'RUNNING' && (
-            <RunningTab
-              runningSessions={state.runningSessions}
-              onLogRun={logRunningSession}
-              onDeleteRun={deleteRunningSession}
-              onOpenQuickQuest={openQuickQuestModal}
-            />
-          )}
-
-          {activeTab === 'NUTRITION' && (
-            <NutritionTab
-              todayStr={todayStr}
-              nutritionLogs={state.nutritionLogs}
-              supplementLogs={state.supplementLogs}
-              onSaveNutrition={saveNutritionLog}
-              onDeleteNutritionLog={deleteNutritionLog}
-              onLogSupplement={logSupplement}
-              onDeleteSupplementLog={deleteSupplementLog}
-              onOpenQuickQuest={openQuickQuestModal}
-            />
-          )}
-
-          {activeTab === 'LOOKSMAXING' && (
-            <LooksmaxingTab
-              skincareProfile={state.skincareProfile}
-              skincareProducts={state.skincareProducts}
-              onCheckInRoutine={checkInSkincareRoutine}
-              onAddProduct={addSkincareProduct}
-              onDeleteProduct={deleteSkincareProduct}
-              onOpenQuickQuest={openQuickQuestModal}
-            />
-          )}
-
-          {activeTab === 'RECOVERY' && (
-            <RecoveryTab
-              todayStr={todayStr}
-              recoveryLogs={state.recoveryLogs}
-              onSaveRecovery={saveRecoveryLog}
-              onDeleteRecoveryLog={deleteRecoveryLog}
-              onOpenQuickQuest={openQuickQuestModal}
-            />
-          )}
-        </ModeTransitionView>
+      {/* Tab Navigation Segmented Bar */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabScrollContainer}>
+        <View style={styles.tabBarRow}>
+          {FITNESS_TABS.map((t) => (
+            <TouchableOpacity
+              key={t.id}
+              style={[styles.tabButton, activeTab === t.id && styles.tabButtonActive]}
+              onPress={() => handleTabPress(t.id)}
+            >
+              <Text style={[styles.tabButtonText, activeTab === t.id && styles.tabButtonTextActive]}>
+                {t.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
       </ScrollView>
+    </View>
+  );
+
+  const listPaddingStyle = [
+    styles.content,
+    { paddingTop: Math.max(insets.top, 12), paddingBottom: Math.max(insets.bottom, 16) + 84 },
+  ];
+
+  return (
+    <CyberneticGridBackground style={styles.screen} lineColor="rgba(66, 191, 255, 0.08)" animatedGrid={true}>
+      <AnimatedManaParticles count={6} particleColor="#42BFFF" speed="normal" />
+      {activeTab === 'EXERCISES' ? (
+        <ExercisesTab
+          exercises={state.exercises}
+          onSelectExercise={setSelectedExercise}
+          onCreateCustomExercise={createCustomExercise}
+          onDeleteExercise={deleteExercise}
+          onOpenQuickQuest={openQuickQuestModal}
+          externalHeader={fitnessTopHeader}
+          contentContainerStyle={listPaddingStyle}
+        />
+      ) : (
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
+        >
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={listPaddingStyle}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {fitnessTopHeader}
+
+          {visitedTabs.has('PHYSIQUE') && (
+            <View style={{ display: activeTab === 'PHYSIQUE' ? 'flex' : 'none' }}>
+              <PhysiqueTab
+                targetWeightKg={profile?.targetWeightKg || 74}
+                activeArchetypeId={activeArchetypeId}
+                onSelectArchetype={handleSelectArchetype}
+                onOpenWeightModal={() => setWeightModalVisible(true)}
+                onOpenQuickQuest={openQuickQuestModal}
+              />
+            </View>
+          )}
+
+          {visitedTabs.has('TRAINING') && (
+            <View style={{ display: activeTab === 'TRAINING' ? 'flex' : 'none' }}>
+              <LiveWorkoutTab
+                templates={state.workoutTemplates}
+                exercises={state.exercises}
+                workoutSessions={state.workoutSessions}
+                currentGoal={currentGoal}
+                onStartSession={handleStartSession}
+                onLogWorkoutSet={handleLogWorkoutSet}
+                onDeleteWorkoutSet={deleteWorkoutSet}
+                onCompleteWorkoutSession={completeWorkoutSession}
+                onDeleteWorkoutSession={deleteWorkoutSession}
+                onCreateTemplate={createWorkoutTemplate}
+                onDeleteTemplate={deleteWorkoutTemplate}
+                onOpenQuickQuest={openQuickQuestModal}
+              />
+            </View>
+          )}
+
+          {visitedTabs.has('RUNNING') && (
+            <View style={{ display: activeTab === 'RUNNING' ? 'flex' : 'none' }}>
+              <RunningTab
+                runningSessions={state.runningSessions}
+                onLogRun={logRunningSession}
+                onDeleteRun={deleteRunningSession}
+                onOpenQuickQuest={openQuickQuestModal}
+              />
+            </View>
+          )}
+
+          {visitedTabs.has('NUTRITION') && (
+            <View style={{ display: activeTab === 'NUTRITION' ? 'flex' : 'none' }}>
+              <NutritionTab
+                todayStr={todayStr}
+                nutritionLogs={state.nutritionLogs}
+                supplementLogs={state.supplementLogs}
+                onSaveNutrition={saveNutritionLog}
+                onDeleteNutritionLog={deleteNutritionLog}
+                onLogSupplement={logSupplement}
+                onDeleteSupplementLog={deleteSupplementLog}
+                onOpenQuickQuest={openQuickQuestModal}
+              />
+            </View>
+          )}
+
+          {visitedTabs.has('LOOKSMAXING') && (
+            <View style={{ display: activeTab === 'LOOKSMAXING' ? 'flex' : 'none' }}>
+              <LooksmaxingTab
+                skincareProfile={state.skincareProfile}
+                skincareProducts={state.skincareProducts}
+                onCheckInRoutine={checkInSkincareRoutine}
+                onAddProduct={addSkincareProduct}
+                onDeleteProduct={deleteSkincareProduct}
+                onOpenQuickQuest={openQuickQuestModal}
+              />
+            </View>
+          )}
+
+          {visitedTabs.has('RECOVERY') && (
+            <View style={{ display: activeTab === 'RECOVERY' ? 'flex' : 'none' }}>
+              <RecoveryTab
+                todayStr={todayStr}
+                recoveryLogs={state.recoveryLogs}
+                onSaveRecovery={saveRecoveryLog}
+                onDeleteRecoveryLog={deleteRecoveryLog}
+                onOpenQuickQuest={openQuickQuestModal}
+              />
+            </View>
+          )}
+        </ScrollView>
+        </KeyboardAvoidingView>
+      )}
 
       {/* Modal: Target Weight & Calorie Calibration */}
       <EditWeightTargetModal
@@ -402,7 +454,7 @@ export default function FitnessScreen() {
                 <Text style={styles.modalBodyText}>{selectedExercise.startingPosition}</Text>
 
                 <Text style={styles.modalSectionTitle}>EXECUTION STEPS:</Text>
-                {selectedExercise.executionSteps.map((step, idx) => (
+                {(selectedExercise.executionSteps ?? []).map((step, idx) => (
                   <Text key={idx} style={styles.modalBullet}>
                     {idx + 1}. {step}
                   </Text>
@@ -415,19 +467,19 @@ export default function FitnessScreen() {
                   </>
                 ) : null}
 
-                {selectedExercise.formReminders.length > 0 && (
+                {(selectedExercise.formReminders ?? []).length > 0 && (
                   <>
                     <Text style={styles.modalSectionTitle}>BIOMECHANICAL FORM REMINDERS:</Text>
-                    {selectedExercise.formReminders.map((rem, idx) => (
+                    {(selectedExercise.formReminders ?? []).map((rem, idx) => (
                       <Text key={idx} style={styles.modalBullet}>• {rem}</Text>
                     ))}
                   </>
                 )}
 
-                {selectedExercise.commonMistakes.length > 0 && (
+                {(selectedExercise.commonMistakes ?? []).length > 0 && (
                   <>
                     <Text style={styles.modalSectionTitle}>COMMON MISTAKES TO AVOID:</Text>
-                    {selectedExercise.commonMistakes.map((mis, idx) => (
+                    {(selectedExercise.commonMistakes ?? []).map((mis, idx) => (
                       <Text key={idx} style={[styles.modalBullet, { color: '#F87171' }]}>✕ {mis}</Text>
                     ))}
                   </>
@@ -476,19 +528,23 @@ const styles = StyleSheet.create({
     paddingVertical: SYSTEM_SPACING.sm,
   },
   heroStatItem: {
+    flex: 1,
+    minWidth: 0,
     alignItems: 'center',
+    paddingHorizontal: 4,
   },
   heroStatValue: {
     color: '#42BFFF',
-    fontSize: SYSTEM_TYPOGRAPHY.sizes.xl,
+    fontSize: SYSTEM_TYPOGRAPHY.sizes.lg,
     fontWeight: '900',
   },
   heroStatLabel: {
     color: SYSTEM_COLORS.textMuted,
     fontSize: 9,
     fontWeight: '800',
-    letterSpacing: 1,
+    letterSpacing: 0.8,
     marginTop: 2,
+    textAlign: 'center',
   },
   heroStatDivider: {
     width: 1,

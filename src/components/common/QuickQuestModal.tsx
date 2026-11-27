@@ -8,8 +8,11 @@ import {
   ScrollView,
   StyleSheet,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { SYSTEM_COLORS, SYSTEM_RADII } from '../../theme/tokens.ts';
+import { SystemPressable } from './SystemPressable.tsx';
 import type {
   AttributeCode,
   QuestCategory,
@@ -154,8 +157,16 @@ export const QuickQuestModal = React.memo(function QuickQuestModal({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.backdrop}
+      >
         <View style={styles.card}>
+          <View pointerEvents="none" style={styles.topSpecularLine} />
+          <View pointerEvents="none" style={styles.cornerTL} />
+          <View pointerEvents="none" style={styles.cornerTR} />
+          <View pointerEvents="none" style={styles.cornerBL} />
+          <View pointerEvents="none" style={styles.cornerBR} />
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
               <Text style={styles.eyebrow}>
@@ -163,12 +174,12 @@ export const QuickQuestModal = React.memo(function QuickQuestModal({
               </Text>
               <Text style={styles.heading}>ISSUE NEW SYSTEM QUEST</Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <SystemPressable onPress={onClose} style={styles.closeBtn} scaleTo={0.9}>
               <Text style={styles.closeText}>✕</Text>
-            </TouchableOpacity>
+            </SystemPressable>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 480 }}>
+          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ maxHeight: 480 }}>
             <Text style={styles.label}>QUEST TITLE</Text>
             <TextInput
               style={styles.input}
@@ -325,15 +336,15 @@ export const QuickQuestModal = React.memo(function QuickQuestModal({
           </ScrollView>
 
           <View style={styles.footer}>
-            <TouchableOpacity onPress={onClose} style={styles.cancelBtn}>
+            <SystemPressable onPress={onClose} style={styles.cancelBtn} scaleTo={0.96}>
               <Text style={styles.cancelText}>CANCEL</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={handleCreate} style={styles.confirmBtn}>
+            </SystemPressable>
+            <SystemPressable onPress={handleCreate} style={styles.confirmBtn} scaleTo={0.96} haptic>
               <Text style={styles.confirmText}>+ ISSUE QUEST</Text>
-            </TouchableOpacity>
+            </SystemPressable>
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 });
@@ -346,11 +357,62 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   card: {
-    backgroundColor: '#0D1526',
+    backgroundColor: SYSTEM_COLORS.surfaceGlassElevated,
     borderRadius: SYSTEM_RADII.lg,
-    borderWidth: 1.5,
-    borderColor: SYSTEM_COLORS.accentPrimary,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderGlow,
     padding: 16,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  topSpecularLine: {
+    position: 'absolute',
+    top: 0,
+    left: 24,
+    right: 24,
+    height: 1.5,
+    backgroundColor: SYSTEM_COLORS.accentPrimary,
+    opacity: 0.72,
+  },
+  cornerTL: {
+    position: 'absolute',
+    top: 4,
+    left: 4,
+    width: 11,
+    height: 11,
+    borderTopWidth: 2,
+    borderLeftWidth: 2,
+    borderColor: SYSTEM_COLORS.accentPrimary,
+  },
+  cornerTR: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 11,
+    height: 11,
+    borderTopWidth: 2,
+    borderRightWidth: 2,
+    borderColor: SYSTEM_COLORS.accentPrimary,
+  },
+  cornerBL: {
+    position: 'absolute',
+    bottom: 4,
+    left: 4,
+    width: 11,
+    height: 11,
+    borderBottomWidth: 2,
+    borderLeftWidth: 2,
+    borderColor: SYSTEM_COLORS.accentPrimary,
+  },
+  cornerBR: {
+    position: 'absolute',
+    bottom: 4,
+    right: 4,
+    width: 11,
+    height: 11,
+    borderBottomWidth: 2,
+    borderRightWidth: 2,
+    borderColor: SYSTEM_COLORS.accentPrimary,
   },
   header: {
     flexDirection: 'row',

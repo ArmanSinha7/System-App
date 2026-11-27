@@ -14,6 +14,7 @@ import {
   SYSTEM_SPACING,
   SYSTEM_TYPOGRAPHY,
 } from '../../theme/tokens.ts';
+import { useSafeIsFocused } from '../../hooks/useSafeIsFocused.ts';
 
 export type CyberneticGaugeVariant =
   | 'mp'
@@ -59,12 +60,12 @@ function formatNumber(num: number): string {
     .replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-export function CyberneticGauge({
+export const CyberneticGauge = React.memo(function CyberneticGauge({
   label,
   value,
   maxValue,
   segments,
-  segmentCount = 15,
+  segmentCount = 12,
   variant = 'mp',
   color,
   showValues = true,
@@ -74,21 +75,24 @@ export function CyberneticGauge({
   height = 14,
   style,
 }: CyberneticGaugeProps) {
-  const effectiveSegmentCount = Math.max(10, Math.min(20, segments ?? segmentCount));
+  const effectiveSegmentCount = Math.max(6, Math.min(20, segments ?? segmentCount));
   const variantSpec = VARIANT_CONFIG[variant] ?? VARIANT_CONFIG.custom;
   const gaugeColor = color ?? variantSpec.defaultColor;
 
   const tipPulseAnim = React.useRef(new Animated.Value(0)).current;
+  const isFocused = useSafeIsFocused();
 
   // Clamped calculations
-  const safeMax = Math.max(1, maxValue);
-  const safeVal = Math.max(0, Math.min(value, safeMax));
+  const cleanMax = Number.isFinite(maxValue) ? maxValue : 100;
+  const cleanVal = Number.isFinite(value) ? value : 0;
+  const safeMax = Math.max(1, cleanMax);
+  const safeVal = Math.max(0, Math.min(cleanVal, safeMax));
   const ratio = safeVal / safeMax;
   const percentage = Math.round(ratio * 100);
   const activeCount = Math.round(ratio * effectiveSegmentCount);
 
   React.useEffect(() => {
-    if (!animated) {
+    if (!animated || !isFocused) {
       tipPulseAnim.setValue(1);
       return;
     }
@@ -115,12 +119,16 @@ export function CyberneticGauge({
     return () => {
       loop.stop();
     };
-  }, [animated, tipPulseAnim]);
+  }, [animated, isFocused, tipPulseAnim]);
 
-  const tipPulseOpacity = tipPulseAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.55, 1.0],
-  });
+  const tipPulseOpacity = React.useMemo(
+    () =>
+      tipPulseAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0.55, 1.0],
+      }),
+    [tipPulseAnim]
+  );
 
   // Telemetry status description
   const getStatusText = (): string => {
@@ -231,7 +239,7 @@ export function CyberneticGauge({
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {
@@ -240,13 +248,17 @@ const styles = StyleSheet.create({
   },
   headerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginBottom: 6,
   },
   labelGroup: {
     flexDirection: 'row',
     alignItems: 'center',
+    flex: 1,
+    minWidth: 120,
   },
   indicatorDot: {
     width: 6,
@@ -260,14 +272,16 @@ const styles = StyleSheet.create({
   },
   labelText: {
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
-    letterSpacing: 1.0,
+    letterSpacing: 0.7,
+    flexShrink: 1,
   },
   valueGroup: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flexShrink: 0,
   },
   numericValue: {
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
@@ -300,10 +314,6 @@ const styles = StyleSheet.create({
   },
   segmentActive: {
     borderWidth: 1,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.85,
-    shadowRadius: 5,
-    elevation: 3,
   },
   segmentInactive: {
     backgroundColor: 'rgba(16, 24, 39, 0.75)',
@@ -314,8 +324,10 @@ const styles = StyleSheet.create({
   },
   footerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginTop: 4,
     paddingHorizontal: 2,
   },
@@ -323,12 +335,14 @@ const styles = StyleSheet.create({
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
     fontSize: 9.5,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.bold,
-    letterSpacing: 0.8,
+    letterSpacing: 0.6,
+    flexShrink: 1,
   },
   footerSublabel: {
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
     fontSize: 9.5,
     color: SYSTEM_COLORS.textMuted,
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
+    flexShrink: 1,
   },
 });

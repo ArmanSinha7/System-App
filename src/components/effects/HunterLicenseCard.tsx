@@ -21,6 +21,7 @@ import {
 } from '../../theme/tokens.ts';
 import { ShimmerBadge, SystemRankTier, RANK_THEMES } from './ShimmerBadge.tsx';
 import { resolveAvatarSource } from '../../constants/avatars.ts';
+import { useSafeIsFocused } from '../../hooks/useSafeIsFocused.ts';
 
 export interface HunterLicenseCardProps {
   hunterName: string;
@@ -37,10 +38,9 @@ export interface HunterLicenseCardProps {
   style?: StyleProp<ViewStyle>;
 }
 
-// Deterministic cybernetic barcode pattern (widths in pixels)
+// Deterministic cybernetic barcode pattern (16 bars)
 const BARCODE_PATTERN = [
-  2, 1, 3, 1, 1, 4, 1, 2, 3, 1, 2, 1, 4, 2, 1, 3, 1, 1, 2, 4, 1, 2, 1, 3, 2, 1,
-  4, 1, 2, 3, 1, 2,
+  2, 1, 3, 1, 1, 4, 1, 2, 3, 1, 2, 1, 4, 2, 1, 3,
 ];
 
 export const HunterLicenseCard = React.memo(function HunterLicenseCard({
@@ -65,9 +65,16 @@ export const HunterLicenseCard = React.memo(function HunterLicenseCard({
   const sheenAnim = React.useRef(new Animated.Value(0)).current;
   const auraAnim = React.useRef(new Animated.Value(0)).current;
   const pressScaleAnim = React.useRef(new Animated.Value(1)).current;
+  const isFocused = useSafeIsFocused();
 
-  // Setup holographic sheen and pulsing aura loops
+  // Setup holographic sheen and pulsing aura loops (paused when screen blurred)
   React.useEffect(() => {
+    if (!isFocused) {
+      sheenAnim.setValue(0);
+      auraAnim.setValue(0);
+      return;
+    }
+
     // 1. Holographic scanline sheen sweep
     const sheenLoop = Animated.loop(
       Animated.sequence([
@@ -111,7 +118,7 @@ export const HunterLicenseCard = React.memo(function HunterLicenseCard({
       sheenLoop.stop();
       auraLoop.stop();
     };
-  }, [sheenAnim, auraAnim]);
+  }, [isFocused, sheenAnim, auraAnim]);
 
   const handleLayout = (e: LayoutChangeEvent) => {
     const { width } = e.nativeEvent.layout;
@@ -145,20 +152,32 @@ export const HunterLicenseCard = React.memo(function HunterLicenseCard({
     onPress?.();
   };
 
-  const sheenTranslateX = sheenAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-100, cardWidth + 120],
-  });
+  const sheenTranslateX = React.useMemo(
+    () =>
+      sheenAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [-100, cardWidth + 120],
+      }),
+    [sheenAnim, cardWidth]
+  );
 
-  const auraScale = auraAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1.0, 1.2],
-  });
+  const auraScale = React.useMemo(
+    () =>
+      auraAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [1.0, 1.2],
+      }),
+    [auraAnim]
+  );
 
-  const auraOpacity = auraAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.65, 0.15],
-  });
+  const auraOpacity = React.useMemo(
+    () =>
+      auraAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0.65, 0.15],
+      }),
+    [auraAnim]
+  );
 
   return (
     <Animated.View
@@ -177,12 +196,12 @@ export const HunterLicenseCard = React.memo(function HunterLicenseCard({
       >
         {/* Holographic Subtle Scanline Texture Overlay */}
         <View pointerEvents="none" style={styles.scanlineOverlay}>
-          {Array.from({ length: 8 }).map((_, i) => (
+          {[25, 50, 75].map((pct) => (
             <View
-              key={`card-scanline-${i}`}
+              key={`card-scanline-${pct}`}
               style={[
                 styles.cardScanlineBar,
-                { top: `${(i + 1) * 11}%`, backgroundColor: accentColor },
+                { top: `${pct}%`, backgroundColor: accentColor },
               ]}
             />
           ))}
@@ -280,6 +299,7 @@ export const HunterLicenseCard = React.memo(function HunterLicenseCard({
                 source={resolveAvatarSource(avatarUri)}
                 style={styles.avatarImage}
                 resizeMode="cover"
+                fadeDuration={0}
               />
             </View>
           </View>
@@ -408,11 +428,6 @@ const styles = StyleSheet.create({
     padding: SYSTEM_SPACING.cardPadding,
     position: 'relative',
     overflow: 'hidden',
-    shadowColor: SYSTEM_COLORS.accentPrimary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 14,
-    elevation: 5,
   },
   scanlineOverlay: {
     ...StyleSheet.absoluteFillObject,
@@ -470,18 +485,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
+    minWidth: 0,
+    marginRight: 8,
   },
   statusPip: {
     width: 6,
     height: 6,
     borderRadius: 3,
     marginRight: 8,
+    flexShrink: 0,
   },
   associationTitle: {
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
     fontSize: 9.5,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     letterSpacing: 0.9,
+    flexShrink: 1,
   },
   headerRightActions: {
     flexDirection: 'row',

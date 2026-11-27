@@ -40,11 +40,17 @@ export class SystemDatabase {
     } catch {
       // Some in-memory or restricted SQLite drivers reject journal_mode changes
     }
-    this.driver.exec(`
-      PRAGMA foreign_keys = ON;
-      PRAGMA synchronous = NORMAL;
-      PRAGMA temp_store = MEMORY;
-    `);
+    try {
+      this.driver.exec(`
+        PRAGMA foreign_keys = ON;
+        PRAGMA synchronous = NORMAL;
+        PRAGMA temp_store = MEMORY;
+        PRAGMA busy_timeout = 5000;
+        PRAGMA cache_size = -16000;
+      `);
+    } catch {
+      // Ignore optional tuning pragmas on restricted test environments
+    }
   }
 
   /**
@@ -100,10 +106,35 @@ export class SystemDatabase {
       'SELECT MAX(version) as maxVersion FROM schema_migrations'
     );
 
+    this.ensureOptionalColumns();
+
     return {
       appliedVersions: newlyApplied,
       currentVersion: latestRow?.maxVersion ?? 0,
     };
+  }
+
+  /**
+   * Ensures optional legacy extension columns exist without emitting throwing
+   * ALTER TABLE statements inside repository constructors on every boot/query.
+   */
+  private ensureOptionalColumns(): void {
+    const ensureColumn = (table: string, col: string, ddl: string) => {
+      try {
+        const cols = this.driver.getAll<{ name: string }>(`PRAGMA table_info(${table});`);
+        if (!cols.some((c) => c.name === col)) {
+          this.driver.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl};`);
+        }
+      } catch {
+        // Ignore if table not present
+      }
+    };
+    ensureColumn('player_profile', 'avatar_uri', "avatar_uri TEXT DEFAULT 'sung_jinwoo_hero'");
+    ensureColumn('player_profile', 'guild_name', "guild_name TEXT DEFAULT 'AHJIN GUILD'");
+    ensureColumn('player_profile', 'theme_aura', "theme_aura TEXT DEFAULT '#42BFFF'");
+    ensureColumn('skill_nodes', 'revision_count', 'revision_count INTEGER DEFAULT 0');
+    ensureColumn('quests', 'scheduled_days_of_week', "scheduled_days_of_week TEXT DEFAULT '[]'");
+    ensureColumn('quests', 'is_custom_daily', 'is_custom_daily INTEGER DEFAULT 0');
   }
 }
 
@@ -170,6 +201,8 @@ export function createNodeSqliteDriver(dbPath: string = ':memory:'): SqlDatabase
 }
 
 export function createExpoSqliteDriver(expoDb: any): SqlDatabaseDriver {
+  let txDepth = 0;
+
   return {
     exec(sql: string): void {
       expoDb.execSync(sql);
@@ -184,11 +217,34 @@ export function createExpoSqliteDriver(expoDb: any): SqlDatabaseDriver {
       return expoDb.getAllSync(sql, ...params);
     },
     transaction<T>(fn: () => T): T {
-      let output!: T;
-      expoDb.withTransactionSync(() => {
-        output = fn();
-      });
-      return output;
+      txDepth += 1;
+      const savepoint = `sp_expo_tx_${txDepth}`;
+      if (txDepth === 1) {
+        expoDb.execSync('BEGIN IMMEDIATE;');
+      } else {
+        expoDb.execSync(`SAVEPOINT ${savepoint};`);
+      }
+      try {
+        const result = fn();
+        if (txDepth === 1) {
+          expoDb.execSync('COMMIT;');
+        } else {
+          expoDb.execSync(`RELEASE SAVEPOINT ${savepoint};`);
+        }
+        txDepth -= 1;
+        return result;
+      } catch (err) {
+        try {
+          if (txDepth === 1) {
+            expoDb.execSync('ROLLBACK;');
+          } else {
+            expoDb.execSync(`ROLLBACK TO SAVEPOINT ${savepoint};`);
+          }
+        } finally {
+          txDepth -= 1;
+        }
+        throw err;
+      }
     },
   };
 }

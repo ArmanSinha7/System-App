@@ -6,6 +6,7 @@ import {
   TextInput,
   TouchableOpacity,
   ScrollView,
+  KeyboardAvoidingView,
   Image,
   StyleSheet,
   Alert,
@@ -143,7 +144,10 @@ export const EditHunterProfileModal = React.memo(function EditHunterProfileModal
       animationType="slide"
       onRequestClose={onClose}
     >
-      <View style={styles.modalOverlay}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.modalOverlay}
+      >
         <View style={[styles.modalContainer, { borderColor: selectedThemeAura }]}>
           {/* Top Cybernetic Brackets */}
           <View style={[styles.cornerTL, { borderColor: selectedThemeAura }]} />
@@ -153,7 +157,7 @@ export const EditHunterProfileModal = React.memo(function EditHunterProfileModal
 
           {/* Modal Header */}
           <View style={styles.modalHeader}>
-            <View>
+            <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
               <Text style={[styles.systemTag, { color: selectedThemeAura }]}>
                 // SYSTEM IDENTIFICATION MATRIX
               </Text>
@@ -288,10 +292,12 @@ export const EditHunterProfileModal = React.memo(function EditHunterProfileModal
                   { borderColor: isCustomPhoto ? selectedThemeAura : 'rgba(66, 191, 255, 0.4)' },
                 ]}
               >
-                <View style={styles.customPhotoLeft}>
+                <View style={[styles.customPhotoLeft, { flex: 1, minWidth: 0, marginRight: 8 }]}>
                   <Text style={styles.customPhotoIcon}>📷</Text>
-                  <View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
                     <Text
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
                       style={[
                         styles.customPhotoTitle,
                         { color: isCustomPhoto ? selectedThemeAura : SYSTEM_COLORS.textMain },
@@ -350,7 +356,7 @@ export const EditHunterProfileModal = React.memo(function EditHunterProfileModal
                           },
                         ]}
                       >
-                        <Image source={avatar.source} style={styles.presetImage} resizeMode="cover" />
+                        <Image source={avatar.source} fadeDuration={0} style={styles.presetImage} resizeMode="cover" />
                         {isSelected && (
                           <View
                             style={[
@@ -405,11 +411,11 @@ export const EditHunterProfileModal = React.memo(function EditHunterProfileModal
                 },
               ]}
             >
-              <Text style={styles.saveButtonText}>⚔ COMMITT IDENTIFICATION</Text>
+              <Text style={styles.saveButtonText}>⚔ COMMIT IDENTIFICATION</Text>
             </TouchableOpacity>
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 });
@@ -640,7 +646,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   avatarCard: {
-    width: '31%',
+    flexBasis: '30%',
+    flexGrow: 1,
+    minWidth: 84,
     borderRadius: SYSTEM_RADII.sm,
     borderWidth: 1,
     padding: 8,

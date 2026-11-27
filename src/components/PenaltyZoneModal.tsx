@@ -22,12 +22,28 @@ export const PenaltyZoneModal = React.memo(function PenaltyZoneModal({
 }: PenaltyZoneModalProps) {
   const [secondsRemaining, setSecondsRemaining] = React.useState(30 * 60);
   const [isActive, setIsActive] = React.useState(false);
+  const endTimestampRef = React.useRef<number | null>(null);
 
   React.useEffect(() => {
-    if (!isActive) return;
+    if (!visible) {
+      setIsActive(false);
+      setSecondsRemaining(30 * 60);
+      endTimestampRef.current = null;
+      return;
+    }
+  }, [visible]);
+
+  React.useEffect(() => {
+    if (!isActive) {
+      endTimestampRef.current = null;
+      return;
+    }
+    endTimestampRef.current = Date.now() + secondsRemaining * 1000;
 
     const timer = setInterval(() => {
-      setSecondsRemaining((prev) => Math.max(0, prev - 1));
+      if (!endTimestampRef.current) return;
+      const remaining = Math.max(0, Math.ceil((endTimestampRef.current - Date.now()) / 1000));
+      setSecondsRemaining(remaining);
     }, 1000);
 
     return () => clearInterval(timer);
@@ -36,6 +52,7 @@ export const PenaltyZoneModal = React.memo(function PenaltyZoneModal({
   React.useEffect(() => {
     if (isActive && secondsRemaining === 0) {
       setIsActive(false);
+      endTimestampRef.current = null;
       SystemHaptics.levelUp();
       Alert.alert(
         'PENALTY ZONE SURVIVED',
@@ -52,6 +69,9 @@ export const PenaltyZoneModal = React.memo(function PenaltyZoneModal({
   };
 
   const handleStartSurvival = () => {
+    if (secondsRemaining <= 0) {
+      setSecondsRemaining(30 * 60);
+    }
     setIsActive(true);
     SystemHaptics.penaltyAlarm();
   };
@@ -63,7 +83,7 @@ export const PenaltyZoneModal = React.memo(function PenaltyZoneModal({
           <PulsingGlowBorder
             color={SYSTEM_COLORS.danger}
             statusTag="[ EMERGENCY RED ALERT // LEV.5 VIOLATION ]"
-            pulse={true}
+            pulse={false}
           >
             <View style={styles.innerContent}>
               {/* Header */}
@@ -123,7 +143,6 @@ export const PenaltyZoneModal = React.memo(function PenaltyZoneModal({
                     style={styles.surrenderBtn}
                     onPress={() => {
                       setIsActive(false);
-                      setSecondsRemaining(30 * 60);
                     }}
                   >
                     <Text style={styles.surrenderBtnText}>PAUSE SURVIVAL SPRINT</Text>

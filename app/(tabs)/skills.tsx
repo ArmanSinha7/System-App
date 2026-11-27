@@ -10,8 +10,9 @@ import {
   StyleSheet,
   Alert,
   Modal,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
-import { ModeTransitionView } from '../../src/components/common/ModeTransitionView.tsx';
 import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
 import { HologramCard } from '../../src/components/HologramCard.tsx';
 import { XpProgressBar } from '../../src/components/XpProgressBar.tsx';
@@ -156,6 +157,40 @@ export default function SkillsScreen() {
     setPracticeModalVisible(true);
   }, []);
 
+  const handleCreateQuestFromSkill = React.useCallback(
+    (s: OpenSkillRecord) => {
+      openQuickQuestModal({
+        title: `Practice ${s.name}`,
+        description: s.description,
+        category: 'Technology',
+        branch: 'INT',
+        sourceLabel: 'Open Skill',
+      });
+    },
+    [openQuickQuestModal]
+  );
+
+  const renderOpenSkillItem = React.useCallback(
+    ({ item: skill }: { item: OpenSkillRecord }) => (
+      <OpenSkillCard
+        skill={skill}
+        onToggleFavorite={toggleOpenSkillFavorite}
+        onToggleActive={toggleOpenSkillActive}
+        onOpenPractice={handleOpenPracticeModal}
+        onSelectRelatedSkill={setSearchQuery}
+        onDeleteSkill={deleteOpenSkill}
+        onCreateQuestFromSkill={handleCreateQuestFromSkill}
+      />
+    ),
+    [
+      toggleOpenSkillFavorite,
+      toggleOpenSkillActive,
+      handleOpenPracticeModal,
+      deleteOpenSkill,
+      handleCreateQuestFromSkill,
+    ]
+  );
+
   if (!state) {
     return (
       <CyberneticGridBackground
@@ -185,21 +220,33 @@ export default function SkillsScreen() {
   const handleConfirmPractice = () => {
     if (!targetSkill) return;
     try {
+      const prevEarned = targetSkill.earnedXp;
       SystemHaptics.levelUp();
       const updated = recordSkillPractice(targetSkill.id, practiceMinutes, practiceNotes.trim() || undefined);
+      const awardedSkillXp = Math.max(0, updated.earnedXp - prevEarned);
       setPracticeModalVisible(false);
       Alert.alert(
         'DELIBERATE PRACTICE LOGGED',
-        `Recorded ${practiceMinutes} minutes of focused practice for "${updated.name}".\n\nAwarded: +${Math.round(practiceMinutes * 1.5)} XP\nTotal Sessions: ${updated.practiceSessionsCount}\nTotal Focus Time: ${updated.totalFocusMinutes} min.`
+        `Recorded ${practiceMinutes} minutes of focused practice for "${updated.name}".\n\nAwarded: +${awardedSkillXp} Skill XP\nTotal Sessions: ${updated.practiceSessionsCount}\nTotal Focus Time: ${updated.totalFocusMinutes} min.`
       );
     } catch (err: any) {
       Alert.alert('SYSTEM NOTICE', err.message || 'Failed to record practice session.');
     }
   };
 
-  // Attribute Tree handling
-  const currentBranch = branches.find((b) => b.code === selectedBranch) ?? branches[0];
-  const branchNodes = nodes.filter((n) => n.branchCode === selectedBranch);
+  // Attribute Tree handling (memoized to prevent O(N^2) rebuilds on unrelated renders)
+  const currentBranch = React.useMemo(
+    () => branches.find((b) => b.code === selectedBranch) ?? branches[0],
+    [branches, selectedBranch]
+  );
+  const branchNodes = React.useMemo(
+    () => nodes.filter((n) => n.branchCode === selectedBranch),
+    [nodes, selectedBranch]
+  );
+  const nodeById = React.useMemo(
+    () => new Map<string, string>(nodes.map((n) => [n.id, n.name])),
+    [nodes]
+  );
   const branchMeta = BRANCH_CONFIG[selectedBranch] ?? BRANCH_CONFIG.INT;
 
   const handleAllocate = (nodeId: string, nodeName: string) => {
@@ -269,87 +316,112 @@ export default function SkillsScreen() {
     >
       <AnimatedManaParticles
         particleColor="#42BFFF"
-        count={15}
+        count={6}
         speed="slow"
       />
 
-      <ScrollView
-        style={[styles.scrollView, { paddingTop: Math.max(insets.top, 12) }]}
-        contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 84 }]}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Mentor Motivation & Citadel of Knowledge Banner */}
-        <View style={[styles.mentorBanner, { overflow: 'hidden', padding: 0 }]}>
-          <Image
-            source={require('../../assets/images/banners/citadel_knowledge.jpg')}
-            resizeMode="cover"
-            style={{ width: '100%', height: 92 }}
-          />
-          <View style={{ padding: 14, backgroundColor: 'rgba(7, 11, 20, 0.86)' }}>
-            <View style={styles.mentorHeader}>
-              <View style={styles.mentorBadge}>
-                <Text style={styles.mentorBadgeText}>[ SOVEREIGN CITADEL // ENCRID ]</Text>
-              </View>
-              <Text style={styles.mentorRankText}>ZERO SKILL LOCKS</Text>
-            </View>
-            <Text style={styles.mentorQuote}>
-              "Skill mastery does not wait for permission. Study multiple disciplines simultaneously, combine techniques at will, and forge your sovereign domain."
-            </Text>
-          </View>
-        </View>
-
-        {/* View Mode Switcher: Open 12-Group Directory vs Attribute Tree */}
-        <View style={styles.viewModeContainer}>
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={[
-              styles.viewModeButton,
-              viewMode === 'OPEN_DIRECTORY' && styles.viewModeButtonActive,
-            ]}
-            onPress={() => {
-              SystemHaptics.tap();
-              React.startTransition(() => setViewMode('OPEN_DIRECTORY'));
-            }}
-          >
-            <Text
-              style={[
-                styles.viewModeButtonText,
-                viewMode === 'OPEN_DIRECTORY' && styles.viewModeButtonTextActive,
-              ]}
-            >
-              12-GROUP OPEN DIRECTORY ({totalSkillsCount})
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={[
-              styles.viewModeButton,
-              viewMode === 'ATTRIBUTE_TREE' && styles.viewModeButtonActive,
-            ]}
-            onPress={() => {
-              SystemHaptics.tap();
-              React.startTransition(() => setViewMode('ATTRIBUTE_TREE'));
-            }}
-          >
-            <Text
-              style={[
-                styles.viewModeButtonText,
-                viewMode === 'ATTRIBUTE_TREE' && styles.viewModeButtonTextActive,
-              ]}
-            >
-              ATTRIBUTE TREE (6 BRANCHES)
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        <ModeTransitionView modeKey={`${viewMode}-${selectedBranch}`}>
-
-        {/* ========================================================================= */}
-        {/* MODE 1: OPEN SKILLS DIRECTORY (12 GROUPS, COMPLETELY UNLOCKED) */}
-        {/* ========================================================================= */}
-        {viewMode === 'OPEN_DIRECTORY' && (
+      {(() => {
+        const heroAndModeHeader = (
           <View>
+            {/* Mentor Motivation & Citadel of Knowledge Banner */}
+            <View style={[styles.mentorBanner, { overflow: 'hidden', padding: 0 }]}>
+              <Image
+                source={require('../../assets/images/banners/citadel_knowledge.jpg')}
+                resizeMode="cover"
+                fadeDuration={0}
+                style={{ width: '100%', height: 92 }}
+              />
+              <View style={{ padding: 14, backgroundColor: 'rgba(7, 11, 20, 0.86)' }}>
+                <View style={styles.mentorHeader}>
+                  <View style={styles.mentorBadge}>
+                    <Text style={styles.mentorBadgeText}>[ SOVEREIGN CITADEL // ENCRID ]</Text>
+                  </View>
+                  <Text style={styles.mentorRankText}>ZERO SKILL LOCKS</Text>
+                </View>
+                <Text style={styles.mentorQuote}>
+                  "Skill mastery does not wait for permission. Study multiple disciplines simultaneously, combine techniques at will, and forge your sovereign domain."
+                </Text>
+              </View>
+            </View>
+
+            {/* View Mode Switcher: Open 12-Group Directory vs Attribute Tree */}
+            <View style={styles.viewModeContainer}>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                style={[
+                  styles.viewModeButton,
+                  viewMode === 'OPEN_DIRECTORY' && styles.viewModeButtonActive,
+                ]}
+                onPress={() => {
+                  SystemHaptics.tap();
+                  React.startTransition(() => setViewMode('OPEN_DIRECTORY'));
+                }}
+              >
+                <Text
+                  style={[
+                    styles.viewModeButtonText,
+                    viewMode === 'OPEN_DIRECTORY' && styles.viewModeButtonTextActive,
+                  ]}
+                >
+                  12-GROUP OPEN DIRECTORY ({totalSkillsCount})
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                style={[
+                  styles.viewModeButton,
+                  viewMode === 'ATTRIBUTE_TREE' && styles.viewModeButtonActive,
+                ]}
+                onPress={() => {
+                  SystemHaptics.tap();
+                  React.startTransition(() => setViewMode('ATTRIBUTE_TREE'));
+                }}
+              >
+                <Text
+                  style={[
+                    styles.viewModeButtonText,
+                    viewMode === 'ATTRIBUTE_TREE' && styles.viewModeButtonTextActive,
+                  ]}
+                >
+                  ATTRIBUTE TREE (6 BRANCHES)
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        );
+
+        return viewMode === 'OPEN_DIRECTORY' ? (
+          <FlatList
+            style={styles.scrollView}
+            contentContainerStyle={[
+              styles.content,
+              {
+                paddingTop: Math.max(insets.top, 12),
+                paddingBottom: Math.max(insets.bottom, 16) + 84,
+              },
+            ]}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            data={filteredSkills}
+            keyExtractor={(skill) => skill.id}
+            initialNumToRender={6}
+            maxToRenderPerBatch={6}
+            windowSize={5}
+            removeClippedSubviews={true}
+            ListFooterComponent={<View style={styles.bottomSpacer} />}
+            ListEmptyComponent={
+              <View style={styles.emptyContainer}>
+                <Text style={styles.emptyNotice}>
+                  No skills found matching current filter or search criteria.
+                </Text>
+              </View>
+            }
+            renderItem={renderOpenSkillItem}
+            ListHeaderComponent={
+              <View>
+                {heroAndModeHeader}
+                <View>
             {/* HUD Stats Bar */}
             <View style={styles.hudStatsGrid}>
               <View style={styles.hudStatCard}>
@@ -540,61 +612,41 @@ export default function SkillsScreen() {
               </TouchableOpacity>
             </View>
 
-            {/* Skill Cards Directory (Virtualized via FlatList) */}
-            <View style={styles.skillsListContainer}>
-              <View style={styles.skillsCountHeader}>
-                <Text style={styles.skillsCountTitle}>
-                  {selectedGroup === 'ALL' ? 'ALL SKILL MODULES' : selectedGroup.toUpperCase()}
-                </Text>
-                <Text style={styles.skillsCountSubtitle}>
-                  SHOWING {filteredSkills.length} OF {openSkills.length} SKILLS • ALL UNLOCKED
-                </Text>
-              </View>
-
-              {filteredSkills.length === 0 ? (
-                <View style={styles.emptyContainer}>
-                  <Text style={styles.emptyNotice}>
-                    No skills found matching current filter or search criteria.
-                  </Text>
-                </View>
-              ) : (
-                <FlatList
-                  data={filteredSkills}
-                  keyExtractor={(skill) => skill.id}
-                  scrollEnabled={false}
-                  initialNumToRender={6}
-                  maxToRenderPerBatch={6}
-                  windowSize={5}
-                  renderItem={({ item: skill }) => (
-                    <OpenSkillCard
-                      skill={skill}
-                      onToggleFavorite={toggleOpenSkillFavorite}
-                      onToggleActive={toggleOpenSkillActive}
-                      onOpenPractice={handleOpenPracticeModal}
-                      onSelectRelatedSkill={setSearchQuery}
-                      onDeleteSkill={deleteOpenSkill}
-                      onCreateQuestFromSkill={(s) =>
-                        openQuickQuestModal({
-                          title: `Practice ${s.name}`,
-                          description: s.description,
-                          category: 'Technology',
-                          branch: 'INT',
-                          sourceLabel: 'Open Skill',
-                        })
-                      }
-                    />
-                  )}
-                />
-              )}
+            {/* Skill Cards Directory Header */}
+            <View style={styles.skillsCountHeader}>
+              <Text style={styles.skillsCountTitle}>
+                {selectedGroup === 'ALL' ? 'ALL SKILL MODULES' : selectedGroup.toUpperCase()}
+              </Text>
+              <Text style={styles.skillsCountSubtitle}>
+                SHOWING {filteredSkills.length} OF {openSkills.length} SKILLS • ALL UNLOCKED
+              </Text>
             </View>
           </View>
-        )}
-
-        {/* ========================================================================= */}
-        {/* MODE 2: ATTRIBUTE TREE (6 BRANCHES, ALL UNLOCKED, ZERO LOCKED LABELS) */}
-        {/* ========================================================================= */}
-        {viewMode === 'ATTRIBUTE_TREE' && (
-          <View>
+        </View>
+            }
+          />
+        ) : (
+          <FlatList
+            style={styles.scrollView}
+            contentContainerStyle={[
+              styles.content,
+              {
+                paddingTop: Math.max(insets.top, 12),
+                paddingBottom: Math.max(insets.bottom, 16) + 84,
+              },
+            ]}
+            showsVerticalScrollIndicator={false}
+            data={branchNodes}
+            keyExtractor={(node) => node.id}
+            initialNumToRender={5}
+            maxToRenderPerBatch={5}
+            windowSize={5}
+            removeClippedSubviews={true}
+            ListFooterComponent={<View style={styles.bottomSpacer} />}
+            ListHeaderComponent={
+              <View>
+                {heroAndModeHeader}
+                <View>
             {/* 6 Core Branch Tabs */}
             <View style={styles.branchTabsContainer}>
               <Text style={styles.branchRowLabel}>[ NEURAL SPECIALIZATION PATHWAYS // UNLOCKED ]</Text>
@@ -645,7 +697,7 @@ export default function SkillsScreen() {
               <PulsingGlowBorder
                 color={branchMeta.color}
                 statusTag="[MASTERY MATRIX]"
-                pulse={true}
+                pulse={false}
                 cornerAccents={true}
                 showStatusTag={true}
                 pulseSpeed={2800}
@@ -716,43 +768,45 @@ export default function SkillsScreen() {
                 All nodes are unlocked and independently accessible from Day 1
               </Text>
             </View>
-
-            {branchNodes.length === 0 ? (
+          </View>
+        </View>
+            }
+            ListEmptyComponent={
               <View style={styles.emptyContainer}>
                 <Text style={styles.emptyNotice}>
                   No skill nodes configured for this branch yet. Use the button above to forge your first skill node!
                 </Text>
               </View>
-            ) : (
-              branchNodes.map((node) => {
-                const isMastered = node.currentXp >= node.requiredXp || node.isCompleted;
-                const borderColor = isMastered
-                  ? '#34D399'
-                  : node.currentXp > 0
-                  ? '#42BFFF'
-                  : '#64748B';
-                const statusTag = isMastered
-                  ? '[NODE // MASTERED]'
-                  : node.currentXp > 0
-                  ? '[NODE // IN PROGRESS]'
-                  : '[NODE // UNLOCKED]';
-                const badgeRank = isMastered ? 'S' : node.currentXp > 0 ? 'A' : 'B';
-                const badgeText = isMastered ? 'MASTERED' : node.currentXp > 0 ? 'IN PROGRESS' : 'UNLOCKED';
+            }
+            renderItem={({ item: node }) => {
+              const isMastered = node.currentXp >= node.requiredXp || node.isCompleted;
+              const borderColor = isMastered
+                ? '#34D399'
+                : node.currentXp > 0
+                ? '#42BFFF'
+                : '#64748B';
+              const statusTag = isMastered
+                ? '[NODE // MASTERED]'
+                : node.currentXp > 0
+                ? '[NODE // IN PROGRESS]'
+                : '[NODE // UNLOCKED]';
+              const badgeRank = isMastered ? 'S' : node.currentXp > 0 ? 'A' : 'B';
+              const badgeText = isMastered ? 'MASTERED' : node.currentXp > 0 ? 'IN PROGRESS' : 'UNLOCKED';
 
-                const prereqNames = node.prerequisiteNodeIds
-                  .map((id) => nodes.find((n) => n.id === id)?.name ?? id)
-                  .join(', ');
+              const prereqNames = node.prerequisiteNodeIds
+                .map((id) => nodeById.get(id) ?? id)
+                .join(', ');
 
-                return (
-                  <View key={node.id} style={styles.nodeWrapper}>
-                    <PulsingGlowBorder
-                      color={borderColor}
-                      statusTag={statusTag}
-                      pulse={!isMastered && node.currentXp > 0}
-                      cornerAccents={true}
-                      showStatusTag={true}
-                      pulseSpeed={2200}
-                    >
+              return (
+                <View style={styles.nodeWrapper}>
+                  <PulsingGlowBorder
+                    color={borderColor}
+                    statusTag={statusTag}
+                    pulse={false}
+                    cornerAccents={true}
+                    showStatusTag={true}
+                    pulseSpeed={2200}
+                  >
                       <View style={styles.nodeInnerContent}>
                         {/* Header Row */}
                         <View style={styles.nodeHeader}>
@@ -894,14 +948,10 @@ export default function SkillsScreen() {
                     </PulsingGlowBorder>
                   </View>
                 );
-              })
-            )}
-          </View>
-        )}
-        </ModeTransitionView>
-
-        <View style={styles.bottomSpacer} />
-      </ScrollView>
+              }}
+          />
+        );
+      })()}
 
       {/* Add Custom Open Skill Modal */}
       <Modal
@@ -910,63 +960,68 @@ export default function SkillsScreen() {
         animationType="fade"
         onRequestClose={() => setOpenSkillModalVisible(false)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalBackdrop}
+        >
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>+ ADD CUSTOM OPEN SKILL</Text>
-            <Text style={styles.modalSubtitle}>Add any domain, framework, language, or craft (unlocked Day 1).</Text>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <Text style={styles.modalTitle}>+ ADD CUSTOM OPEN SKILL</Text>
+              <Text style={styles.modalSubtitle}>Add any domain, framework, language, or craft (unlocked Day 1).</Text>
 
-            <Text style={styles.modalLabel}>SKILL NAME</Text>
-            <TextInput
-              style={{
-                backgroundColor: '#070B14',
-                borderRadius: 8,
-                borderWidth: 1,
-                borderColor: 'rgba(66,191,255,0.35)',
-                color: '#F8FAFC',
-                padding: 10,
-                marginBottom: 10,
-              }}
-              value={newOpenSkillName}
-              onChangeText={setNewOpenSkillName}
-              placeholder="e.g. CUDA Kernel Optimization"
-              placeholderTextColor={SYSTEM_COLORS.textMuted}
-            />
+              <Text style={styles.modalLabel}>SKILL NAME</Text>
+              <TextInput
+                style={{
+                  backgroundColor: '#070B14',
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: 'rgba(66,191,255,0.35)',
+                  color: '#F8FAFC',
+                  padding: 10,
+                  marginBottom: 10,
+                }}
+                value={newOpenSkillName}
+                onChangeText={setNewOpenSkillName}
+                placeholder="e.g. CUDA Kernel Optimization"
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+              />
 
-            <Text style={styles.modalLabel}>SKILL DESCRIPTION</Text>
-            <TextInput
-              style={{
-                backgroundColor: '#070B14',
-                borderRadius: 8,
-                borderWidth: 1,
-                borderColor: 'rgba(66,191,255,0.35)',
-                color: '#F8FAFC',
-                padding: 10,
-                marginBottom: 10,
-                minHeight: 54,
-              }}
-              value={newOpenSkillDesc}
-              onChangeText={setNewOpenSkillDesc}
-              multiline
-              placeholder="Core mastery outcomes & applications..."
-              placeholderTextColor={SYSTEM_COLORS.textMuted}
-            />
+              <Text style={styles.modalLabel}>SKILL DESCRIPTION</Text>
+              <TextInput
+                style={{
+                  backgroundColor: '#070B14',
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: 'rgba(66,191,255,0.35)',
+                  color: '#F8FAFC',
+                  padding: 10,
+                  marginBottom: 10,
+                  minHeight: 54,
+                }}
+                value={newOpenSkillDesc}
+                onChangeText={setNewOpenSkillDesc}
+                multiline
+                placeholder="Core mastery outcomes & applications..."
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+              />
 
-            <Text style={styles.modalLabel}>GROUP</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
-              <View style={{ flexDirection: 'row', gap: 6 }}>
-                {SKILL_GROUPS.map((g) => {
-                  const active = newOpenSkillGroup === g;
-                  return (
-                    <TouchableOpacity
-                      key={g}
-                      onPress={() => setNewOpenSkillGroup(g)}
-                      style={[styles.groupPill, active && styles.groupPillActive]}
-                    >
-                      <Text style={[styles.groupPillText, active && styles.groupPillTextActive]}>{g}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              <Text style={styles.modalLabel}>GROUP</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  {SKILL_GROUPS.map((g) => {
+                    const active = newOpenSkillGroup === g;
+                    return (
+                      <TouchableOpacity
+                        key={g}
+                        onPress={() => setNewOpenSkillGroup(g)}
+                        style={[styles.groupPill, active && styles.groupPillActive]}
+                      >
+                        <Text style={[styles.groupPillText, active && styles.groupPillTextActive]}>{g}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </ScrollView>
             </ScrollView>
 
             <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -989,14 +1044,18 @@ export default function SkillsScreen() {
                     Alert.alert('Validation Error', 'Enter a skill name.');
                     return;
                   }
-                  createCustomOpenSkill({
-                    name: newOpenSkillName.trim(),
-                    groupName: newOpenSkillGroup,
-                    description: newOpenSkillDesc.trim() || `${newOpenSkillGroup} specialization`,
-                  });
-                  setNewOpenSkillName('');
-                  setNewOpenSkillDesc('');
-                  setOpenSkillModalVisible(false);
+                  try {
+                    createCustomOpenSkill({
+                      name: newOpenSkillName.trim(),
+                      groupName: newOpenSkillGroup,
+                      description: newOpenSkillDesc.trim() || `${newOpenSkillGroup} specialization`,
+                    });
+                    setNewOpenSkillName('');
+                    setNewOpenSkillDesc('');
+                    setOpenSkillModalVisible(false);
+                  } catch (err: any) {
+                    Alert.alert('SYSTEM NOTICE', err?.message || 'Unable to enroll custom skill.');
+                  }
                 }}
                 style={{
                   flex: 2,
@@ -1010,7 +1069,7 @@ export default function SkillsScreen() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Deliberate Practice Modal */}
@@ -1020,7 +1079,10 @@ export default function SkillsScreen() {
         animationType="slide"
         onRequestClose={() => setPracticeModalVisible(false)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalBackdrop}
+        >
           <ScrollView contentContainerStyle={styles.modalContent}>
             <Text style={styles.modalTitle}>
               [ LOG DELIBERATE PRACTICE // {targetSkill?.name?.toUpperCase()} ]
@@ -1085,7 +1147,7 @@ export default function SkillsScreen() {
               </TouchableOpacity>
             </View>
           </ScrollView>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Add Custom Node Modal for Attribute Tree */}
@@ -1095,7 +1157,10 @@ export default function SkillsScreen() {
         animationType="slide"
         onRequestClose={() => setModalVisible(false)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalBackdrop}
+        >
           <ScrollView contentContainerStyle={styles.modalContent}>
             <Text style={styles.modalTitle}>
               [ CREATE CUSTOM SKILL NODE // {selectedBranch} ]
@@ -1173,7 +1238,7 @@ export default function SkillsScreen() {
               </TouchableOpacity>
             </View>
           </ScrollView>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </CyberneticGridBackground>
   );
@@ -1256,8 +1321,10 @@ const styles = StyleSheet.create({
   },
   mentorHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginBottom: SYSTEM_SPACING.xs,
   },
   mentorBadge: {
@@ -1265,6 +1332,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 4,
+    flexShrink: 1,
   },
   mentorBadgeText: {
     color: '#38bdf8',
@@ -1298,6 +1366,7 @@ const styles = StyleSheet.create({
   viewModeButton: {
     flex: 1,
     paddingVertical: 10,
+    paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: SYSTEM_RADII.sm,
@@ -1310,9 +1379,10 @@ const styles = StyleSheet.create({
   viewModeButtonText: {
     color: '#64748B',
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
-    fontSize: 11,
+    fontSize: 9.5,
     fontWeight: '700',
-    letterSpacing: 0.5,
+    letterSpacing: 0.3,
+    textAlign: 'center',
   },
   viewModeButtonTextActive: {
     color: '#38bdf8',
@@ -1324,33 +1394,38 @@ const styles = StyleSheet.create({
   },
   hudStatCard: {
     flex: 1,
+    minWidth: 0,
     backgroundColor: 'rgba(15, 23, 42, 0.85)',
     borderWidth: 1,
     borderColor: '#1e293b',
     borderRadius: SYSTEM_RADII.sm,
-    padding: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 4,
     marginHorizontal: 3,
     alignItems: 'center',
   },
   hudStatLabel: {
     color: '#94a3b8',
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
-    fontSize: 8,
+    fontSize: 7.5,
     fontWeight: '700',
-    letterSpacing: 0.5,
+    letterSpacing: 0.3,
     marginBottom: 2,
+    textAlign: 'center',
   },
   hudStatValue: {
     color: '#f8fafc',
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
-    fontSize: 14,
+    fontSize: 12.5,
     fontWeight: '800',
+    textAlign: 'center',
   },
   hudStatSub: {
     color: '#64748B',
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
-    fontSize: 8,
+    fontSize: 7.5,
     marginTop: 2,
+    textAlign: 'center',
   },
   searchBoxContainer: {
     position: 'relative',
@@ -1447,8 +1522,10 @@ const styles = StyleSheet.create({
   },
   skillsCountHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 4,
     marginBottom: SYSTEM_SPACING.sm,
     paddingHorizontal: 2,
   },
@@ -1458,12 +1535,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.5,
+    flexShrink: 1,
   },
   skillsCountSubtitle: {
     color: '#38bdf8',
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
     fontSize: 9,
     fontWeight: '700',
+    flexShrink: 1,
   },
   skillCardWrapper: {
     marginBottom: SYSTEM_SPACING.md,
@@ -1963,6 +2042,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#38bdf8',
     padding: SYSTEM_SPACING.lg,
+    maxHeight: '88%',
   },
   modalTitle: {
     color: '#f8fafc',

@@ -1,4 +1,5 @@
 import type { SqlDatabaseDriver } from '../client.ts';
+import { calculateLevelProgress } from '../../services/xp-engine/index.ts';
 import type {
   PlayerAttributePoints,
   ShadowSoldierRecord,
@@ -460,13 +461,24 @@ export class SoloLevelingRepository {
       const coinRow = this.db.getFirst<any>(
         `SELECT coin_balance FROM player_master_attributes WHERE player_id = 'player-1';`
       );
+      const now = new Date().toISOString();
+      if (!coinRow) {
+        this.db.run(
+          `INSERT OR IGNORE INTO player_master_attributes (
+            id, player_id, focus_score, knowledge_score, discipline_score,
+            endurance_score, craft_score, resilience_score, creativity_score,
+            character_class, coin_balance, focus_tokens, learning_tokens,
+            endurance_tokens, active_companion_code, energy_state, updated_at
+          ) VALUES ('attrs_player-1', 'player-1', 45, 52, 60, 48, 55, 65, 42, 'Engineer', 100, 12, 8, 5, 'observer', 'High', ?);`,
+          [now]
+        );
+      }
       const balance = coinRow?.coin_balance ?? 100;
       if (balance < coinCost) {
         throw new Error(`Insufficient Hunter Coins. Required: ${coinCost}, available: ${balance}`);
       }
 
       const newBalance = balance - coinCost;
-      const now = new Date().toISOString();
       this.db.run(
         `UPDATE player_master_attributes SET coin_balance = ?, updated_at = ? WHERE player_id = 'player-1';`,
         [newBalance, now]
@@ -481,7 +493,7 @@ export class SoloLevelingRepository {
           [existing.id]
         );
       } else {
-        const id = `item_penalty_${Date.now()}`;
+        const id = `item_penalty_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         this.db.run(
           `INSERT INTO player_inventory_items (
             id, item_code, name, korean_name, item_type, tier,
@@ -712,23 +724,66 @@ export class SoloLevelingRepository {
 
   completeDailyWorkout(): { awardedXp: number; record: DailyWorkoutQuestRecord } {
     const current = this.getTodayDailyWorkout();
+    if (current.isCompleted) {
+      return {
+        awardedXp: 0,
+        record: current,
+      };
+    }
+
     const today = current.logDate;
     const now = new Date().toISOString();
+    const xpReward = 100;
 
-    this.db.run(
-      `UPDATE daily_workout_quest_logs
-       SET is_completed = 1,
-           penalty_active = 0,
-           completed_at = ?
-       WHERE log_date = ?;`,
-      [now, today]
-    );
+    this.db.transaction(() => {
+      this.db.run(
+        `UPDATE daily_workout_quest_logs
+         SET is_completed = 1,
+             penalty_active = 0,
+             completed_at = ?
+         WHERE log_date = ?;`,
+        [now, today]
+      );
 
-    // Also award +3 Attribute Points (AP) to SQLite
-    this.awardAttributePoints(3);
+      // Award +3 Attribute Points (AP) to SQLite
+      this.awardAttributePoints(3);
+
+      // Award +100 Global XP idempotently once per day
+      const ledgerKey = `daily_workout:${today}`;
+      const existingLedger = this.db.getFirst<{ id: string }>(
+        'SELECT id FROM xp_ledger WHERE idempotency_key = ?;',
+        [ledgerKey]
+      );
+      if (!existingLedger) {
+        const player = this.db.getFirst<{ lifetime_xp: number }>(
+          "SELECT lifetime_xp FROM player_profile WHERE id = 'player-1';"
+        );
+        const newLifetimeXp = (player?.lifetime_xp ?? 0) + xpReward;
+        const newLevel = calculateLevelProgress(newLifetimeXp).level;
+        this.db.run(
+          `UPDATE player_profile SET lifetime_xp = ?, current_level = ?, updated_at = ? WHERE id = 'player-1';`,
+          [newLifetimeXp, newLevel, now]
+        );
+        this.db.run(
+          `INSERT INTO xp_ledger (
+            id, source_type, source_id, idempotency_key, global_xp_awarded,
+            branch_allocations_json, calculation_inputs_json, created_at
+          ) VALUES (?, 'consistency_bonus', ?, ?, ?, ?, ?, ?);`,
+          [
+            `xpl-dw-${today}`,
+            current.id,
+            ledgerKey,
+            xpReward,
+            JSON.stringify({ STR: 40, END: 40, VIT: 20 }),
+            JSON.stringify({ protocol: 'daily_workout', bonus: xpReward }),
+            now,
+          ]
+        );
+      }
+    });
 
     return {
-      awardedXp: 100,
+      awardedXp: xpReward,
       record: this.getTodayDailyWorkout(),
     };
   }

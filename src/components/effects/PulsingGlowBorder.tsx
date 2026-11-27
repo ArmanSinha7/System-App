@@ -30,7 +30,7 @@ export interface PulsingGlowBorderProps {
 
 export const PulsingGlowBorder = React.memo(function PulsingGlowBorder({
   color = SYSTEM_COLORS.accentPrimary,
-  pulse = true,
+  pulse = false,
   cornerAccents = true,
   statusTag = '[ SYSTEM HUD // ONLINE ]',
   showStatusTag = true,
@@ -73,31 +73,55 @@ export const PulsingGlowBorder = React.memo(function PulsingGlowBorder({
     };
   }, [pulse, isFocused, pulseSpeed, pulseAnim]);
 
-  const glowOpacity = pulseAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.3, 0.95],
-  });
+  const glowOpacity = React.useMemo(
+    () =>
+      pulseAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0.3, 0.95],
+      }),
+    [pulseAnim],
+  );
 
-  const glowScale = pulseAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.998, 1.008],
-  });
+  const glowScale = React.useMemo(
+    () =>
+      pulseAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0.998, 1.008],
+      }),
+    [pulseAnim],
+  );
 
   return (
-    <View style={[styles.card, { borderColor: color + '35' }, style]}>
-      {/* Animated Pulsing Outer Glow Aura */}
-      <Animated.View
+    <View style={[styles.card, { borderColor: color + '44' }, style]}>
+      <View
         pointerEvents="none"
-        style={[
-          styles.glowBorder,
-          {
-            borderColor: color,
-            shadowColor: color,
-            opacity: glowOpacity,
-            transform: [{ scale: glowScale }],
-          },
-        ]}
+        style={[styles.topSpecularEdge, { backgroundColor: color }]}
       />
+      {/* Animated Pulsing Outer Glow Aura (static light border when pulse=false) */}
+      {pulse ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.glowBorder,
+            {
+              borderColor: color,
+              opacity: glowOpacity,
+              transform: [{ scale: glowScale }],
+            },
+          ]}
+        />
+      ) : (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.glowBorder,
+            {
+              borderColor: color,
+              opacity: 0.38,
+            },
+          ]}
+        />
+      )}
 
       {/* 4 Precision HUD Targeting Brackets ┌ ┐ └ ┘ */}
       {cornerAccents && (
@@ -155,25 +179,46 @@ export const PulsingGlowBorder = React.memo(function PulsingGlowBorder({
       {showStatusTag && statusTag ? (
         <View style={[styles.statusTagWrapper, { borderColor: color + '70' }]}>
           <View style={[styles.statusDot, { backgroundColor: color }]} />
-          <Text style={[styles.statusTagText, { color }]}>
+          <Text
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            style={[styles.statusTagText, { color }]}
+          >
             {statusTag.toUpperCase()}
           </Text>
         </View>
       ) : null}
 
       {/* Card Body Content */}
-      <View style={[styles.body, contentStyle]}>{children}</View>
+      <View
+        style={[
+          styles.body,
+          showStatusTag && statusTag ? styles.bodyWithTag : null,
+          contentStyle,
+        ]}
+      >
+        {children}
+      </View>
     </View>
   );
 });
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: SYSTEM_COLORS.card,
+    backgroundColor: SYSTEM_COLORS.surfaceGlass,
     borderRadius: SYSTEM_RADII.lg,
     borderWidth: 1,
     position: 'relative',
     marginVertical: SYSTEM_SPACING.sm,
+  },
+  topSpecularEdge: {
+    position: 'absolute',
+    top: 0,
+    left: 26,
+    right: 26,
+    height: 1.5,
+    borderRadius: 1,
+    opacity: 0.62,
   },
   glowBorder: {
     ...StyleSheet.absoluteFillObject,
@@ -183,6 +228,9 @@ const styles = StyleSheet.create({
   body: {
     padding: SYSTEM_SPACING.cardPadding,
     zIndex: 2,
+  },
+  bodyWithTag: {
+    paddingTop: SYSTEM_SPACING.cardPadding + 4,
   },
   cornerBracket: {
     position: 'absolute',
@@ -241,6 +289,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -10,
     alignSelf: 'center',
+    maxWidth: '90%',
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: SYSTEM_COLORS.backgroundPrimary,
@@ -264,6 +313,7 @@ const styles = StyleSheet.create({
     fontSize: 9.5,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
-    letterSpacing: 1.2,
+    letterSpacing: 0.9,
+    flexShrink: 1,
   },
 });

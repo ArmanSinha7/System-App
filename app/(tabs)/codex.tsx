@@ -12,6 +12,8 @@ import {
   Alert,
   ImageBackground,
   Image,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { MotivationalContextBanner } from '../../src/components/common/MotivationalContextBanner.tsx';
 import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
@@ -149,8 +151,12 @@ export default function CodexScreen() {
 
   // Toggle Favorite
   const handleToggleFavorite = (id: string) => {
-    SystemHaptics.tap();
-    toggleCodexFavorite(id);
+    try {
+      SystemHaptics.tap();
+      toggleCodexFavorite(id);
+    } catch (err: any) {
+      Alert.alert('ARCHIVE ERROR', err?.message || 'Unable to update bookmark.');
+    }
   };
 
   // Open Create Modal
@@ -251,7 +257,12 @@ export default function CodexScreen() {
       SystemHaptics.tap();
     }
 
-    recordSpacedReview(currentCard.id, rating);
+    try {
+      recordSpacedReview(currentCard.id, rating);
+    } catch (err: any) {
+      Alert.alert('ARCHIVE ERROR', err?.message || 'Failed to persist recall grade.');
+      return;
+    }
 
     // Update session stats
     setReviewStats((prev) => {
@@ -278,7 +289,7 @@ export default function CodexScreen() {
       showCrosshairs={true}
       showCoordinates={true}
     >
-      <ScrollView
+      <FlatList
         style={styles.scrollView}
         contentContainerStyle={[
           styles.scrollContent,
@@ -288,14 +299,22 @@ export default function CodexScreen() {
           },
         ]}
         showsVerticalScrollIndicator={false}
-      >
+        keyboardShouldPersistTaps="handled"
+        data={filteredEntries}
+        keyExtractor={(entry) => entry.id}
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={5}
+        removeClippedSubviews={true}
+        ListHeaderComponent={
+          <View>
         {/* Atmospheric Vagabond Mastery Hero Banner */}
         <View style={styles.codexHeroWrapper}>
           <ImageBackground
-            source={require('../../assets/images/musashi_vagabond.png')}
+            source={require('../../assets/images/musashi_vagabond.webp')}
             style={styles.codexHeroBg}
             imageStyle={{ opacity: 0.35, borderRadius: SYSTEM_RADII.md }}
-            blurRadius={2}
+            fadeDuration={0}
             resizeMode="cover"
           >
             <View style={styles.codexHeroOverlay}>
@@ -599,9 +618,9 @@ export default function CodexScreen() {
             </TouchableOpacity>
           )}
         </View>
-
-        {/* Codex Entries List */}
-        {filteredEntries.length === 0 ? (
+          </View>
+        }
+        ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyIcon}>📂</Text>
             <Text style={styles.emptyTitle}>NO CODEX ENTRIES LOCATED</Text>
@@ -617,20 +636,13 @@ export default function CodexScreen() {
               <Text style={styles.emptyActionBtnText}>＋ INITIALIZE NEW CODEX ENTRY</Text>
             </TouchableOpacity>
           </View>
-        ) : (
-          <FlatList
-            data={filteredEntries}
-            keyExtractor={(entry) => entry.id}
-            scrollEnabled={false}
-            initialNumToRender={6}
-            maxToRenderPerBatch={6}
-            windowSize={5}
-            renderItem={({ item: entry }) => {
-              const catColors = CATEGORY_COLORS[entry.category] || CATEGORY_COLORS.concepts;
-              const isDue = isCardDue(entry);
+        }
+        renderItem={({ item: entry }) => {
+          const catColors = CATEGORY_COLORS[entry.category] || CATEGORY_COLORS.concepts;
+          const isDue = isCardDue(entry);
 
-              return (
-                <View style={styles.entryCard}>
+          return (
+            <View style={styles.entryCard}>
                   {/* Entry Header: Category, Subject & Star */}
                   <View style={styles.entryHeaderRow}>
                     <View style={styles.entryBadgesRow}>
@@ -712,7 +724,7 @@ export default function CodexScreen() {
                       </Text>
                       <Text style={styles.smTelemetryDot}>•</Text>
                       <Text style={styles.smTelemetryText}>
-                        EF: <Text style={styles.smTelemetryVal}>{entry.easeFactor.toFixed(2)}</Text>
+                        EF: <Text style={styles.smTelemetryVal}>{(entry.easeFactor ?? 2.5).toFixed(2)}</Text>
                       </Text>
                       <Text style={styles.smTelemetryDot}>•</Text>
                       <Text style={styles.smTelemetryText}>
@@ -761,8 +773,6 @@ export default function CodexScreen() {
               );
             }}
           />
-        )}
-      </ScrollView>
 
       {/* CREATE CODEX ENTRY MODAL */}
       <Modal
@@ -771,7 +781,10 @@ export default function CodexScreen() {
         animationType="slide"
         onRequestClose={() => setCreateModalVisible(false)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalBackdrop}
+        >
           <View style={styles.modalBox}>
             <PulsingGlowBorder
               color={SYSTEM_COLORS.accentPrimary}
@@ -936,7 +949,7 @@ export default function CodexScreen() {
               </View>
             </PulsingGlowBorder>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* SPACED REPETITION STUDY MODAL (SM-2 0-5 GRADING) */}
@@ -1044,7 +1057,7 @@ export default function CodexScreen() {
                       </View>
                       <View style={styles.studyIntervalBadge}>
                         <Text style={styles.studyIntervalBadgeText}>
-                          EF {currentStudyCard.easeFactor.toFixed(2)} • {currentStudyCard.intervalDays}d
+                          EF {(currentStudyCard.easeFactor ?? 2.5).toFixed(2)} • {currentStudyCard.intervalDays}d
                         </Text>
                       </View>
                     </View>
@@ -1295,6 +1308,7 @@ const styles = StyleSheet.create({
   },
   reviewBannerContent: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
   },
@@ -1678,8 +1692,10 @@ const styles = StyleSheet.create({
   },
   entryFooterRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255, 255, 255, 0.05)',
     paddingTop: 8,
@@ -1689,6 +1705,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    flexShrink: 1,
   },
   smTelemetryText: {
     color: SYSTEM_COLORS.textMuted,
@@ -1860,8 +1877,10 @@ const styles = StyleSheet.create({
   },
   studyMetaRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginVertical: SYSTEM_SPACING.xs,
   },
   studyCatBadge: {
@@ -1869,6 +1888,8 @@ const styles = StyleSheet.create({
     borderRadius: SYSTEM_RADII.pill,
     paddingHorizontal: 8,
     paddingVertical: 2,
+    flexShrink: 1,
+    maxWidth: '100%',
   },
   studyCatBadgeText: {
     color: SYSTEM_COLORS.textSecondary,
@@ -1984,30 +2005,34 @@ const styles = StyleSheet.create({
   },
   gradesGrid: {
     flexDirection: 'row',
-    gap: 4,
+    flexWrap: 'wrap',
+    gap: 6,
   },
   gradeTile: {
-    flex: 1,
+    flexBasis: '31%',
+    flexGrow: 1,
+    minWidth: 82,
     borderRadius: SYSTEM_RADII.xs,
-    paddingVertical: 7,
+    paddingVertical: 8,
+    paddingHorizontal: 4,
     alignItems: 'center',
     borderWidth: 1,
   },
   gradeTileScore: {
     color: SYSTEM_COLORS.textMain,
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
     fontWeight: '900',
   },
   gradeTileName: {
     color: SYSTEM_COLORS.textMain,
-    fontSize: 7.5,
+    fontSize: 9.5,
     fontWeight: '700',
-    marginTop: 1,
+    marginTop: 2,
   },
   gradeTileHint: {
     color: SYSTEM_COLORS.textMuted,
-    fontSize: 7,
+    fontSize: 8,
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
     marginTop: 1,
   },

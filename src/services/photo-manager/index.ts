@@ -62,19 +62,21 @@ export function buildBeforeAfterComparison(
   beforeDateLabel: string;
   afterDateLabel: string;
 } {
-  const t1 = new Date(firstPhoto.capturedAt).getTime();
-  const t2 = new Date(secondPhoto.capturedAt).getTime();
+  const rawT1 = Date.parse(firstPhoto?.capturedAt ?? '');
+  const rawT2 = Date.parse(secondPhoto?.capturedAt ?? '');
+  const validDates = Number.isFinite(rawT1) && Number.isFinite(rawT2);
 
-  const [beforePhoto, afterPhoto] = t1 <= t2 ? [firstPhoto, secondPhoto] : [secondPhoto, firstPhoto];
-  const diffMs = Math.abs(t2 - t1);
-  const elapsedDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
+  const [beforePhoto, afterPhoto] =
+    !validDates || rawT1 <= rawT2 ? [firstPhoto, secondPhoto] : [secondPhoto, firstPhoto];
+  const diffMs = validDates ? Math.abs(rawT2 - rawT1) : 0;
+  const elapsedDays = Number.isFinite(diffMs) ? Math.round(diffMs / (1000 * 60 * 60 * 24)) : 0;
 
   return {
     beforePhoto,
     afterPhoto,
     elapsedDays,
-    beforeDateLabel: beforePhoto.capturedAt.slice(0, 10),
-    afterDateLabel: afterPhoto.capturedAt.slice(0, 10),
+    beforeDateLabel: (beforePhoto?.capturedAt ?? '').slice(0, 10) || 'UNKNOWN',
+    afterDateLabel: (afterPhoto?.capturedAt ?? '').slice(0, 10) || 'UNKNOWN',
   };
 }
 

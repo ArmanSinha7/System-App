@@ -18,7 +18,9 @@ import {
   SYSTEM_TYPOGRAPHY,
 } from '../../src/theme/tokens.ts';
 import { MotivationalContextBanner } from '../../src/components/common/MotivationalContextBanner.tsx';
+import { useSafeIsFocused } from '../../src/hooks/useSafeIsFocused.ts';
 import { useSystemState } from '../../src/hooks/useSystemState.ts';
+import { calculateLevelProgress } from '../../src/services/xp-engine/index.ts';
 import { SystemHaptics } from '../../src/services/haptics/index.ts';
 import {
   CyberneticGridBackground,
@@ -33,8 +35,11 @@ const ECG_BARS = [0.35, 0.5, 0.4, 0.9, 0.2, 0.7, 1.0, 0.3, 0.6, 0.45, 0.8, 0.4];
 export default function PenaltyZoneScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const isFocused = useSafeIsFocused();
   const {
     state,
+    driver,
+    refreshDomains,
     togglePenaltyZone,
     buyPenaltyImmunityCard,
     usePenaltyImmunityCard,
@@ -43,6 +48,7 @@ export default function PenaltyZoneScreen() {
 
   const [secondsRemaining, setSecondsRemaining] = React.useState(30 * 60);
   const [isActive, setIsActive] = React.useState(false);
+  const endTimestampRef = React.useRef<number | null>(null);
 
   const exemptionCards = (state?.inventoryItems ?? []).filter((i) =>
     (i.itemType === 'consumable' || i.itemType === 'artifact') &&
@@ -98,28 +104,81 @@ export default function PenaltyZoneScreen() {
   const heartbeatAnim = React.useRef(new Animated.Value(1)).current;
   const pulseLineAnim = React.useRef(new Animated.Value(0)).current;
 
-  React.useEffect(() => {
-    let timer: ReturnType<typeof setInterval> | null = null;
-    if (isActive && secondsRemaining > 0) {
-      timer = setInterval(() => {
-        setSecondsRemaining((prev) => prev - 1);
-      }, 1000);
-    } else if (secondsRemaining === 0 && isActive) {
-      setIsActive(false);
-      SystemHaptics.levelUp();
-      togglePenaltyZone(false);
-      Alert.alert(
-        'PENALTY ZONE SURVIVED',
-        'You have endured the 30-minute emergency survival protocol. Penalty status has been lifted!'
-      );
+  const awardWillpowerSurvivalXp = React.useCallback(() => {
+    if (!driver) return;
+    try {
+      const nowIso = new Date().toISOString();
+      const todayKey = nowIso.slice(0, 10);
+      const idempKey = `penalty_survival:${todayKey}`;
+      const ledgerId = `xp_penalty_clear_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      driver.transaction(() => {
+        const existing = driver.getFirst<{ id: string }>(
+          `SELECT id FROM xp_ledger WHERE idempotency_key = ?`,
+          [idempKey]
+        );
+        if (existing) return;
+        const player = driver.getFirst<{ lifetime_xp: number }>(
+          `SELECT lifetime_xp FROM player_profile WHERE id = 'player-1'`
+        );
+        const newLifetimeXp = (player?.lifetime_xp ?? 0) + 50;
+        const newLevel = calculateLevelProgress(newLifetimeXp).level;
+        driver.run(
+          `UPDATE player_profile SET lifetime_xp = ?, current_level = ?, updated_at = ? WHERE id = 'player-1'`,
+          [newLifetimeXp, newLevel, nowIso]
+        );
+        driver.run(
+          `INSERT INTO xp_ledger (
+            id, source_type, source_id, idempotency_key, global_xp_awarded,
+            branch_allocations_json, calculation_inputs_json, created_at
+          ) VALUES (?, 'consistency_bonus', 'penalty_zone_clear', ?, 50, ?, ?, ?)`,
+          [
+            ledgerId,
+            idempKey,
+            JSON.stringify({ END: 100 }),
+            JSON.stringify({ protocol: 'penalty_zone_survival', bonus: 50 }),
+            nowIso,
+          ]
+        );
+      });
+      refreshDomains('player');
+    } catch {
+      // Non-fatal if XP ledger write fails
     }
-    return () => {
-      if (timer) clearInterval(timer);
-    };
-  }, [isActive, secondsRemaining, togglePenaltyZone]);
+  }, [driver, refreshDomains]);
 
   React.useEffect(() => {
     if (!isActive) {
+      endTimestampRef.current = null;
+      return;
+    }
+    endTimestampRef.current = Date.now() + secondsRemaining * 1000;
+
+    const timer = setInterval(() => {
+      if (!endTimestampRef.current) return;
+      const remaining = Math.max(0, Math.ceil((endTimestampRef.current - Date.now()) / 1000));
+      setSecondsRemaining(remaining);
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [isActive]);
+
+  React.useEffect(() => {
+    if (isActive && secondsRemaining === 0) {
+      setIsActive(false);
+      endTimestampRef.current = null;
+      SystemHaptics.levelUp();
+      togglePenaltyZone(false);
+      awardWillpowerSurvivalXp();
+      Alert.alert(
+        'PENALTY ZONE SURVIVED',
+        'You have endured the 30-minute emergency survival protocol (+50 Willpower XP awarded). Penalty status has been lifted!',
+        [{ text: 'RETURN TO BASE', onPress: () => router.back() }]
+      );
+    }
+  }, [isActive, secondsRemaining, togglePenaltyZone, awardWillpowerSurvivalXp, router]);
+
+  React.useEffect(() => {
+    if (!isActive || !isFocused) {
       heartbeatAnim.setValue(1);
       pulseLineAnim.setValue(0);
       return;
@@ -172,7 +231,7 @@ export default function PenaltyZoneScreen() {
       heartbeatLoop.stop();
       pulseLineLoop.stop();
     };
-  }, [isActive, heartbeatAnim, pulseLineAnim]);
+  }, [isActive, isFocused, heartbeatAnim, pulseLineAnim]);
 
   const formatTime = (secs: number) => {
     const m = Math.floor(secs / 60);
@@ -187,13 +246,19 @@ export default function PenaltyZoneScreen() {
 
   const handleEmergencyClear = () => {
     setIsActive(false);
-    togglePenaltyZone(false);
-    SystemHaptics.questComplete();
-    Alert.alert(
-      'PENALTY CLEARED',
-      'Survival directive complete. Return to standard evolution mode.'
-    );
-    router.back();
+    endTimestampRef.current = null;
+    try {
+      togglePenaltyZone(false);
+      awardWillpowerSurvivalXp();
+      SystemHaptics.questComplete();
+      Alert.alert(
+        'PENALTY CLEARED',
+        'Survival directive complete (+50 Willpower XP awarded). Return to standard evolution mode.',
+        [{ text: 'RETURN TO BASE', onPress: () => router.back() }]
+      );
+    } catch (err: any) {
+      Alert.alert('SYSTEM NOTICE', err?.message || 'Unable to clear penalty zone.');
+    }
   };
 
   return (
@@ -211,7 +276,7 @@ export default function PenaltyZoneScreen() {
       {/* Burning Embers Mana Particles */}
       <AnimatedManaParticles
         particleColor="#EF4444"
-        count={20}
+        count={6}
         speed="fast"
         style={StyleSheet.absoluteFillObject}
       />
@@ -237,7 +302,7 @@ export default function PenaltyZoneScreen() {
         <PulsingGlowBorder
           color="#EF4444"
           statusTag="[ EMERGENCY RED ALERT // LEV.5 VIOLATION ]"
-          pulse={true}
+          pulse={false}
           pulseSpeed={1400}
           cornerAccents={true}
           style={styles.heroGlowCard}
@@ -289,7 +354,7 @@ export default function PenaltyZoneScreen() {
         <PulsingGlowBorder
           color="#F5C66A"
           statusTag="[ STORE ITEM // PENALTY IMMUNITY ]"
-          pulse={exemptionCount > 0}
+          pulse={false}
           pulseSpeed={2000}
           cornerAccents={true}
           style={styles.immunityDeckWrapper}
@@ -375,7 +440,7 @@ export default function PenaltyZoneScreen() {
         <PulsingGlowBorder
           color="#EF4444"
           statusTag="[ EMERGENCY PROTOCOL // ACTIVE ]"
-          pulse={isActive}
+          pulse={false}
           pulseSpeed={900}
           cornerAccents={true}
           style={styles.timerGlowBox}
@@ -539,7 +604,7 @@ export default function PenaltyZoneScreen() {
                 color="#EF4444"
                 statusTag="[ENGAGE]"
                 showStatusTag={false}
-                pulse={true}
+                pulse={false}
                 pulseSpeed={1000}
                 style={{ width: '100%' }}
               >
@@ -904,8 +969,10 @@ const styles = StyleSheet.create({
   },
   immunityHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginBottom: 8,
   },
   immunityTitle: {
@@ -914,6 +981,8 @@ const styles = StyleSheet.create({
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
     letterSpacing: 0.8,
+    flex: 1,
+    minWidth: 140,
   },
   immunitySubtitle: {
     color: SYSTEM_COLORS.textSecondary,

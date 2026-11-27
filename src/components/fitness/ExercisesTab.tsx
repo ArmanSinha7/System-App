@@ -9,6 +9,8 @@ import {
   Modal,
   Alert,
   StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { ShimmerBadge } from '../effects/ShimmerBadge.tsx';
 import { DeleteActionButton } from '../common/DeleteActionButton.tsx';
@@ -43,6 +45,8 @@ export interface ExercisesTabProps {
   }) => ExerciseRecord;
   onDeleteExercise: (id: string) => void;
   onOpenQuickQuest: (prefill?: QuickQuestPrefill) => void;
+  externalHeader?: React.ReactElement | null;
+  contentContainerStyle?: any;
 }
 
 export const ExercisesTab = React.memo(function ExercisesTab({
@@ -51,6 +55,8 @@ export const ExercisesTab = React.memo(function ExercisesTab({
   onCreateCustomExercise,
   onDeleteExercise,
   onOpenQuickQuest,
+  externalHeader = null,
+  contentContainerStyle,
 }: ExercisesTabProps) {
   const [exerciseCategory, setExerciseCategory] = React.useState<string>('ALL');
   const [exerciseSearch, setExerciseSearch] = React.useState<string>('');
@@ -106,75 +112,83 @@ export const ExercisesTab = React.memo(function ExercisesTab({
   };
 
   return (
-    <View style={styles.tabContent}>
-      <TextInput
-        style={styles.exerciseSearchInput}
-        placeholder="Search exercises, muscles, or equipment..."
-        placeholderTextColor={SYSTEM_COLORS.textMuted}
-        value={exerciseSearch}
-        onChangeText={setExerciseSearch}
-      />
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          <TouchableOpacity
-            style={[styles.categoryPill, exerciseCategory === 'ALL' && styles.categoryPillActive]}
-            onPress={() => setExerciseCategory('ALL')}
-          >
-            <Text style={[styles.categoryPillText, exerciseCategory === 'ALL' && styles.categoryPillTextActive]}>
-              ALL ({exercises.length})
-            </Text>
-          </TouchableOpacity>
-          {EXERCISE_CATEGORIES.map((cat) => (
-            <TouchableOpacity
-              key={cat}
-              style={[styles.categoryPill, exerciseCategory === cat && styles.categoryPillActive]}
-              onPress={() => setExerciseCategory(cat)}
-            >
-              <Text style={[styles.categoryPillText, exerciseCategory === cat && styles.categoryPillTextActive]}>
-                {cat.toUpperCase()}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </ScrollView>
-
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <TouchableOpacity
-          onPress={() => {
-            SystemHaptics.tap();
-            setCreateOpen(true);
-          }}
-          style={styles.addExBtn}
-        >
-          <Text style={styles.addExBtnText}>+ ADD CUSTOM EXERCISE</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={() =>
-            onOpenQuickQuest({
-              title: 'Master Strength Movement Form',
-              description: 'Execute strict biomechanical cues for all working sets.',
-              branch: 'STR',
-              category: 'Physical',
-              sourceLabel: 'Exercise Vault',
-            })
-          }
-          style={styles.questBtn}
-        >
-          <Text style={styles.questBtnText}>⚔️ + QUEST</Text>
-        </TouchableOpacity>
-      </View>
-
+    <View style={{ flex: 1 }}>
       <FlatList
+        style={{ flex: 1 }}
+        contentContainerStyle={contentContainerStyle}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         data={filteredExercises}
         keyExtractor={(ex) => ex.id}
-        scrollEnabled={false}
         initialNumToRender={7}
         maxToRenderPerBatch={7}
         windowSize={5}
+        removeClippedSubviews={true}
+        ListHeaderComponent={
+          <View style={styles.tabContent}>
+            {externalHeader}
+            <TextInput
+              style={styles.exerciseSearchInput}
+              placeholder="Search exercises, muscles, or equipment..."
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+              value={exerciseSearch}
+              onChangeText={setExerciseSearch}
+            />
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                <TouchableOpacity
+                  style={[styles.categoryPill, exerciseCategory === 'ALL' && styles.categoryPillActive]}
+                  onPress={() => setExerciseCategory('ALL')}
+                >
+                  <Text style={[styles.categoryPillText, exerciseCategory === 'ALL' && styles.categoryPillTextActive]}>
+                    ALL ({exercises.length})
+                  </Text>
+                </TouchableOpacity>
+                {EXERCISE_CATEGORIES.map((cat) => (
+                  <TouchableOpacity
+                    key={cat}
+                    style={[styles.categoryPill, exerciseCategory === cat && styles.categoryPillActive]}
+                    onPress={() => setExerciseCategory(cat)}
+                  >
+                    <Text style={[styles.categoryPillText, exerciseCategory === cat && styles.categoryPillTextActive]}>
+                      {cat.toUpperCase()}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </ScrollView>
+
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity
+                onPress={() => {
+                  SystemHaptics.tap();
+                  setCreateOpen(true);
+                }}
+                style={styles.addExBtn}
+              >
+                <Text style={styles.addExBtnText}>+ ADD CUSTOM EXERCISE</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() =>
+                  onOpenQuickQuest({
+                    title: 'Master Strength Movement Form',
+                    description: 'Execute strict biomechanical cues for all working sets.',
+                    branch: 'STR',
+                    category: 'Physical',
+                    sourceLabel: 'Exercise Vault',
+                  })
+                }
+                style={styles.questBtn}
+              >
+                <Text style={styles.questBtnText}>⚔️ + QUEST</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        }
         renderItem={({ item: ex }) => (
           <TouchableOpacity
-            style={styles.exerciseCard}
+            style={[styles.exerciseCard, { marginBottom: SYSTEM_SPACING.sm }]}
             onPress={() => {
               SystemHaptics.tap();
               onSelectExercise(ex);
@@ -189,7 +203,7 @@ export const ExercisesTab = React.memo(function ExercisesTab({
               PRIMARY: {ex.primaryMuscles.join(', ')} • {ex.equipment}
             </Text>
             <Text numberOfLines={2} style={styles.exerciseBreathing}>
-              CUE: {ex.breathingCues || ex.executionSteps[0]}
+              CUE: {ex.breathingCues || ex.executionSteps?.[0] || 'Controlled eccentric & full ROM'}
             </Text>
             <View style={styles.exerciseCardFooter}>
               <Text style={styles.viewGuideText}>BIOMECHANICAL CUES ▶</Text>
@@ -222,63 +236,68 @@ export const ExercisesTab = React.memo(function ExercisesTab({
       />
 
       <Modal visible={createOpen} transparent animationType="fade" onRequestClose={() => setCreateOpen(false)}>
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalBackdrop}
+        >
           <View style={styles.modalCard}>
-            <Text style={{ color: '#42BFFF', fontSize: 10, fontWeight: '800' }}>EXERCISE ARCHITECT</Text>
-            <Text style={{ color: '#FFF', fontSize: 16, fontWeight: '900', marginBottom: 10 }}>+ ADD CUSTOM EXERCISE</Text>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <Text style={{ color: '#42BFFF', fontSize: 10, fontWeight: '800' }}>EXERCISE ARCHITECT</Text>
+              <Text style={{ color: '#FFF', fontSize: 16, fontWeight: '900', marginBottom: 10 }}>+ ADD CUSTOM EXERCISE</Text>
 
-            <TextInput
-              style={styles.modalInput}
-              placeholder="Exercise Name (e.g.,Weighted Dips)"
-              placeholderTextColor="#64748B"
-              value={newName}
-              onChangeText={setNewName}
-            />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 8 }}>
-              <View style={{ flexDirection: 'row', gap: 6 }}>
-                {EXERCISE_CATEGORIES.map((c) => (
-                  <TouchableOpacity
-                    key={c}
-                    onPress={() => setNewCat(c)}
-                    style={[styles.categoryPill, newCat === c && styles.categoryPillActive]}
-                  >
-                    <Text style={[styles.categoryPillText, newCat === c && styles.categoryPillTextActive]}>{c}</Text>
-                  </TouchableOpacity>
-                ))}
+              <TextInput
+                style={styles.modalInput}
+                placeholder="Exercise Name (e.g., Weighted Dips)"
+                placeholderTextColor="#64748B"
+                value={newName}
+                onChangeText={setNewName}
+              />
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 8 }}>
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  {EXERCISE_CATEGORIES.map((c) => (
+                    <TouchableOpacity
+                      key={c}
+                      onPress={() => setNewCat(c)}
+                      style={[styles.categoryPill, newCat === c && styles.categoryPillActive]}
+                    >
+                      <Text style={[styles.categoryPillText, newCat === c && styles.categoryPillTextActive]}>{c}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </ScrollView>
+              <TextInput
+                style={styles.modalInput}
+                placeholder="Primary Muscles (comma-separated)"
+                placeholderTextColor="#64748B"
+                value={newMuscles}
+                onChangeText={setNewMuscles}
+              />
+              <TextInput
+                style={[styles.modalInput, { marginTop: 8 }]}
+                placeholder="Equipment"
+                placeholderTextColor="#64748B"
+                value={newEquip}
+                onChangeText={setNewEquip}
+              />
+              <TextInput
+                style={[styles.modalInput, { marginTop: 8, minHeight: 54 }]}
+                placeholder="Execution steps (period-separated)..."
+                placeholderTextColor="#64748B"
+                multiline
+                value={newSteps}
+                onChangeText={setNewSteps}
+              />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
+                <TouchableOpacity onPress={() => setCreateOpen(false)} style={{ flex: 1, minWidth: 90, padding: 11, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(148,163,184,0.35)', alignItems: 'center' }}>
+                  <Text style={{ color: '#94A3B8', fontWeight: '800' }}>CANCEL</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={handleSaveExercise} style={{ flex: 2, minWidth: 140, padding: 11, borderRadius: 8, backgroundColor: '#42BFFF', alignItems: 'center' }}>
+                  <Text style={{ color: '#050911', fontWeight: '900' }}>+ SAVE EXERCISE</Text>
+                </TouchableOpacity>
               </View>
             </ScrollView>
-            <TextInput
-              style={styles.modalInput}
-              placeholder="Primary Muscles (comma-separated)"
-              placeholderTextColor="#64748B"
-              value={newMuscles}
-              onChangeText={setNewMuscles}
-            />
-            <TextInput
-              style={[styles.modalInput, { marginTop: 8 }]}
-              placeholder="Equipment"
-              placeholderTextColor="#64748B"
-              value={newEquip}
-              onChangeText={setNewEquip}
-            />
-            <TextInput
-              style={[styles.modalInput, { marginTop: 8, minHeight: 54 }]}
-              placeholder="Execution steps (period-separated)..."
-              placeholderTextColor="#64748B"
-              multiline
-              value={newSteps}
-              onChangeText={setNewSteps}
-            />
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-              <TouchableOpacity onPress={() => setCreateOpen(false)} style={{ flex: 1, padding: 11, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(148,163,184,0.35)', alignItems: 'center' }}>
-                <Text style={{ color: '#94A3B8', fontWeight: '800' }}>CANCEL</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={handleSaveExercise} style={{ flex: 2, padding: 11, borderRadius: 8, backgroundColor: '#42BFFF', alignItems: 'center' }}>
-                <Text style={{ color: '#050911', fontWeight: '900' }}>+ SAVE EXERCISE</Text>
-              </TouchableOpacity>
-            </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -338,8 +357,8 @@ const styles = StyleSheet.create({
     padding: 12,
     marginBottom: 10,
   },
-  exerciseCardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  exerciseCardName: { color: '#F8FAFC', fontSize: 14, fontWeight: '800' },
+  exerciseCardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  exerciseCardName: { color: '#F8FAFC', fontSize: 14, fontWeight: '800', flex: 1, minWidth: 0 },
   exerciseMuscles: { color: '#38BDF8', fontSize: 10, fontWeight: '700', marginTop: 4 },
   exerciseBreathing: { color: '#94A3B8', fontSize: 11, marginTop: 4, lineHeight: 16 },
   exerciseCardFooter: {
@@ -362,7 +381,7 @@ const styles = StyleSheet.create({
   },
   miniQuestText: { color: '#42BFFF', fontSize: 9, fontWeight: '800' },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(4,8,16,0.88)', justifyContent: 'center', padding: 16 },
-  modalCard: { backgroundColor: '#0D1526', borderRadius: 14, borderWidth: 1.5, borderColor: '#42BFFF', padding: 16 },
+  modalCard: { backgroundColor: '#0D1526', borderRadius: 14, borderWidth: 1.5, borderColor: '#42BFFF', padding: 16, maxHeight: '88%' },
   modalInput: {
     backgroundColor: '#070B14',
     borderRadius: 8,

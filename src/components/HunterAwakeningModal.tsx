@@ -6,9 +6,12 @@ import {
   TextInput,
   TouchableOpacity,
   ScrollView,
+  KeyboardAvoidingView,
+  Platform,
   StyleSheet,
   Alert,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../theme/tokens.ts';
 import {
   CyberneticGridBackground,
@@ -66,6 +69,7 @@ export const HunterAwakeningModal = React.memo(function HunterAwakeningModal({
   onClose,
   onConfirmAwakening,
 }: HunterAwakeningModalProps) {
+  const insets = useSafeAreaInsets();
   const [step, setStep] = React.useState<1 | 2 | 3 | 4>(1);
 
   // Form State
@@ -86,18 +90,32 @@ export const HunterAwakeningModal = React.memo(function HunterAwakeningModal({
     'Algorithms & LeetCode',
   ]);
 
+  // Sync modal form state whenever modal opens
+  React.useEffect(() => {
+    if (visible) {
+      setStep(1);
+      setName(initialName);
+    }
+  }, [visible, initialName]);
+
+  const parsedAge = parseInt(age, 10);
+  const parsedHeight = parseFloat(heightCm);
+  const parsedWeight = parseFloat(weightKg);
+  const parsedPushups = parseInt(pushupMax, 10);
+  const parsedCgpa = parseFloat(currentCgpa);
+
   // Derived Awakening Result
   const currentInput: HunterAwakeningInput = {
     displayName: name.trim() || 'PLAYER ONE',
-    age: parseInt(age, 10) || 21,
-    heightCm: parseFloat(heightCm) || 175,
-    weightKg: parseFloat(weightKg) || 70,
-    pushupMax: parseInt(pushupMax, 10) || 25,
+    age: Number.isFinite(parsedAge) && parsedAge > 0 ? parsedAge : 21,
+    heightCm: Number.isFinite(parsedHeight) && parsedHeight > 0 ? parsedHeight : 175,
+    weightKg: Number.isFinite(parsedWeight) && parsedWeight > 0 ? parsedWeight : 70,
+    pushupMax: Number.isFinite(parsedPushups) && parsedPushups >= 0 ? parsedPushups : 25,
     fitnessTier,
     martialArts: selectedMartialArts,
     degreeLevel,
     competitiveExam,
-    currentCgpa: parseFloat(currentCgpa) || 8.5,
+    currentCgpa: Number.isFinite(parsedCgpa) && parsedCgpa >= 0 ? parsedCgpa : 8.5,
     technicalSkills: selectedTechSkills,
   };
 
@@ -166,8 +184,12 @@ export const HunterAwakeningModal = React.memo(function HunterAwakeningModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}
+      >
       <CyberneticGridBackground
-        style={styles.container}
+        style={[styles.container, { paddingTop: Math.max(insets.top + 8, 24) }]}
         lineColor="rgba(66, 191, 255, 0.1)"
         animatedGrid={true}
       >
@@ -551,7 +573,7 @@ export const HunterAwakeningModal = React.memo(function HunterAwakeningModal({
         </ScrollView>
 
         {/* Footer Navigation Buttons */}
-        <View style={styles.footerBar}>
+        <View style={[styles.footerBar, { paddingBottom: Math.max(insets.bottom + 10, 14) }]}>
           {step > 1 ? (
             <TouchableOpacity style={styles.backBtn} onPress={handleBack}>
               <Text style={styles.backBtnText}>◀ PREVIOUS</Text>
@@ -571,6 +593,7 @@ export const HunterAwakeningModal = React.memo(function HunterAwakeningModal({
           )}
         </View>
       </CyberneticGridBackground>
+      </KeyboardAvoidingView>
     </Modal>
   );
 });

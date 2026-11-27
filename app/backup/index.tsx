@@ -1,5 +1,16 @@
 import * as React from 'react';
-import { ScrollView, View, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import {
+  ScrollView,
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ActivityIndicator,
+} from 'react-native';
 import { HologramCard } from '../../src/components/HologramCard.tsx';
 import {
   CyberneticGridBackground,
@@ -16,11 +27,19 @@ export default function BackupScreen() {
   const [passphrase, setPassphrase] = React.useState('');
   const [exportedEnvelopeJson, setExportedEnvelopeJson] = React.useState<string | null>(null);
   const [restoreInputJson, setRestoreInputJson] = React.useState('');
+  const [isProcessing, setIsProcessing] = React.useState(false);
+  const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  React.useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
   const [statusMessage, setStatusMessage] = React.useState(
-    'Ready to generate PBKDF2-HMAC-SHA256 (100k iterations) + AES-256-GCM encrypted .systembackup archive.'
+    'Ready to generate PBKDF2-HMAC-SHA256 + AES-256-GCM / HMAC-CTR encrypted .systembackup archive.'
   );
 
   const handleExport = () => {
+    if (isProcessing) return;
     if (passphrase.length < 8) {
       Alert.alert('Security Policy', 'Passphrase must be at least 8 characters long to derive AES-256 key.');
       return;
@@ -30,20 +49,29 @@ export default function BackupScreen() {
       return;
     }
 
-    try {
-      const { archiveJson, manifest } = backupManager.exportEncryptedBackup(passphrase);
-      setExportedEnvelopeJson(archiveJson);
-      setRestoreInputJson(archiveJson);
-      setStatusMessage(
-        `[✓] Encrypted backup created successfully!\n• Cipher: AES-256-GCM\n• KDF: PBKDF2-HMAC-SHA256 (100,000 iterations)\n• Schema Version: v${manifest.schemaVersion}\n• SHA-256 Integrity: ${manifest.payloadSha256.slice(0, 16)}...\n• Payload Size: ${archiveJson.length.toLocaleString()} bytes`
-      );
-      Alert.alert('BACKUP ENCRYPTED & GENERATED', 'Your .systembackup payload is ready and can be safely archived offline.');
-    } catch (err: any) {
-      Alert.alert('Export Error', err.message);
-    }
+    setIsProcessing(true);
+    setStatusMessage('Deriving encryption key and serializing offline SQLite tables...');
+    // Yield one frame so loading indicator renders before CPU-bound PBKDF2 runs offline
+    timerRef.current = setTimeout(() => {
+      try {
+        const { archiveJson, manifest } = backupManager.exportEncryptedBackup(passphrase);
+        setExportedEnvelopeJson(archiveJson);
+        setRestoreInputJson(archiveJson);
+        setStatusMessage(
+          `[✓] Encrypted backup created successfully!\n• Schema Version: v${manifest.schemaVersion}\n• SHA-256 Integrity: ${manifest.payloadSha256.slice(0, 16)}...\n• Payload Size: ${archiveJson.length.toLocaleString()} bytes`
+        );
+        Alert.alert('BACKUP ENCRYPTED & GENERATED', 'Your .systembackup payload is ready and can be safely archived offline.');
+      } catch (err: any) {
+        setStatusMessage('Backup export aborted.');
+        Alert.alert('Export Error', err.message);
+      } finally {
+        setIsProcessing(false);
+      }
+    }, 35);
   };
 
   const handleRestore = () => {
+    if (isProcessing) return;
     if (passphrase.length < 8) {
       Alert.alert('Security Policy', 'Please enter your 8+ character encryption passphrase.');
       return;
@@ -57,33 +85,44 @@ export default function BackupScreen() {
       return;
     }
 
-    try {
-      const res = backupManager.restoreFromEncryptedBackup(restoreInputJson, passphrase);
-      refreshState();
-      setStatusMessage(
-        `[✓] ATOMIC RESTORE COMPLETE!\n• Restored ${res.restoredTables} tables successfully.\n• Timestamp: ${res.manifest.exportedAt}\n• SQLite integrity verified.`
-      );
-      Alert.alert(
-        'RESTORE SUCCESSFUL',
-        `Successfully restored ${res.restoredTables} tables without data loss.`
-      );
-    } catch (err: any) {
-      Alert.alert('Decryption / Integrity Error', err.message);
-    }
+    setIsProcessing(true);
+    setStatusMessage('Verifying passphrase, HMAC/GCM tag, and SHA-256 checksum before restore...');
+    timerRef.current = setTimeout(() => {
+      try {
+        const res = backupManager.restoreFromEncryptedBackup(restoreInputJson, passphrase);
+        refreshState();
+        setStatusMessage(
+          `[✓] ATOMIC RESTORE COMPLETE!\n• Restored ${res.restoredTables} tables successfully.\n• Timestamp: ${res.manifest.exportedAt}\n• SQLite integrity verified.`
+        );
+        Alert.alert(
+          'RESTORE SUCCESSFUL',
+          `Successfully restored ${res.restoredTables} tables without data loss.`
+        );
+      } catch (err: any) {
+        setStatusMessage('Verification failed — existing database remains untouched.');
+        Alert.alert('Decryption / Integrity Error', err.message);
+      } finally {
+        setIsProcessing(false);
+      }
+    }, 35);
   };
 
   return (
-    <View style={styles.screen}>
-      <CyberneticGridBackground
-        lineColor="rgba(245, 198, 106, 0.08)"
-        gridOpacity={0.12}
-        animatedGrid={true}
-        showCrosshairs={true}
-        showCoordinates={true}
-      />
-      <AnimatedManaParticles particleColor="#F5C66A" count={12} speed="slow" />
+    <CyberneticGridBackground
+      style={styles.screen}
+      lineColor="rgba(245, 198, 106, 0.08)"
+      gridOpacity={0.12}
+      animatedGrid={true}
+      showCrosshairs={true}
+      showCoordinates={true}
+    >
+      <AnimatedManaParticles particleColor="#F5C66A" count={6} speed="slow" />
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}
+      >
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {/* Header Badge */}
         <View style={styles.topBadgeRow}>
           <ShimmerBadge rank="S" text="MILITARY-GRADE AES-256" color="#F5C66A" crest="★" size="md" />
@@ -114,12 +153,16 @@ export default function BackupScreen() {
             />
 
             <View style={styles.btnRow}>
-              <TouchableOpacity style={styles.exportBtn} onPress={handleExport}>
-                <Text style={styles.exportBtnText}>EXPORT .SYSTEMBACKUP</Text>
+              <TouchableOpacity style={[styles.exportBtn, isProcessing && { opacity: 0.6 }]} onPress={handleExport} disabled={isProcessing}>
+                {isProcessing ? (
+                  <ActivityIndicator size="small" color={SYSTEM_COLORS.backgroundPrimary} />
+                ) : (
+                  <Text style={styles.exportBtnText}>EXPORT .SYSTEMBACKUP</Text>
+                )}
               </TouchableOpacity>
 
-              <TouchableOpacity style={styles.restoreBtn} onPress={handleRestore}>
-                <Text style={styles.restoreBtnText}>VALIDATE & RESTORE</Text>
+              <TouchableOpacity style={[styles.restoreBtn, isProcessing && { opacity: 0.6 }]} onPress={handleRestore} disabled={isProcessing}>
+                <Text style={styles.restoreBtnText}>{isProcessing ? 'PROCESSING...' : 'VALIDATE & RESTORE'}</Text>
               </TouchableOpacity>
             </View>
 
@@ -152,7 +195,8 @@ export default function BackupScreen() {
           </View>
         </PulsingGlowBorder>
       </ScrollView>
-    </View>
+      </KeyboardAvoidingView>
+    </CyberneticGridBackground>
   );
 }
 
@@ -161,7 +205,9 @@ const styles = StyleSheet.create({
   content: { padding: SYSTEM_SPACING.md, paddingBottom: SYSTEM_SPACING.xxl, gap: SYSTEM_SPACING.md },
   topBadgeRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: SYSTEM_SPACING.xs,
   },
   cardInner: {
@@ -209,13 +255,16 @@ const styles = StyleSheet.create({
     backgroundColor: SYSTEM_COLORS.achievementGold,
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 12,
+    paddingHorizontal: 8,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   exportBtnText: {
     color: SYSTEM_COLORS.backgroundPrimary,
     fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
-    letterSpacing: 0.8,
+    letterSpacing: 0.6,
+    textAlign: 'center',
   },
   restoreBtn: {
     flex: 1,
@@ -224,13 +273,16 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(66, 191, 255, 0.1)',
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 12,
+    paddingHorizontal: 8,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   restoreBtnText: {
     color: SYSTEM_COLORS.accentPrimary,
     fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.bold,
-    letterSpacing: 0.8,
+    letterSpacing: 0.6,
+    textAlign: 'center',
   },
   statusBox: {
     backgroundColor: 'rgba(245, 198, 106, 0.08)',

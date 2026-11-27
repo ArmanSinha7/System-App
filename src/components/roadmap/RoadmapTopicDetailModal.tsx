@@ -7,6 +7,8 @@ import {
   Modal,
   ScrollView,
   TextInput,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_TYPOGRAPHY } from '../../theme/tokens.ts';
 import { RoadmapTopicItem } from '../../types/roadmap10Stages.ts';
@@ -65,9 +67,12 @@ export const RoadmapTopicDetailModal = React.memo(
         transparent={true}
         onRequestClose={onClose}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalOverlay}
+        >
           <View style={styles.modalContent}>
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               {/* Modal Header */}
               <View style={styles.modalHeader}>
                 <View style={styles.modalMetaRow}>
@@ -179,7 +184,7 @@ export const RoadmapTopicDetailModal = React.memo(
                       }}
                       onPress={() => {
                         onClose();
-                        onCreateQuest(topic);
+                        setTimeout(() => onCreateQuest(topic), 250);
                       }}
                     >
                       <Text style={{ color: '#42BFFF', fontSize: 11, fontWeight: '800' }}>
@@ -203,7 +208,7 @@ export const RoadmapTopicDetailModal = React.memo(
               <View style={{ height: 40 }} />
             </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     );
   }
@@ -227,19 +232,24 @@ const styles = StyleSheet.create({
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    gap: 8,
     marginBottom: 10,
   },
   modalMetaRow: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   modalCategoryBadge: {
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
     fontSize: 9,
     color: '#38BDF8',
     fontWeight: '800',
+    flexShrink: 1,
   },
   importanceBadge: {
     paddingHorizontal: 6,

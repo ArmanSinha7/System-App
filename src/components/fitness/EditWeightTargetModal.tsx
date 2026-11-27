@@ -74,7 +74,7 @@ export const EditWeightTargetModal = React.memo(function EditWeightTargetModal({
           <ScrollView showsVerticalScrollIndicator={false}>
             {/* Modal Header */}
             <View style={styles.modalHeaderRow}>
-              <View>
+              <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
                 <Text style={styles.modalTag}>[ TARGET WEIGHT PROTOCOL // CALIBRATION ]</Text>
                 <Text style={styles.modalTitle}>BODY COMPOSITION TARGET</Text>
               </View>
@@ -270,16 +270,17 @@ const styles = StyleSheet.create({
   },
   stepperRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 5,
   },
   stepBtn: {
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.15)',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
     borderRadius: 8,
   },
   stepBtnText: {
@@ -292,8 +293,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.04)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
-    paddingHorizontal: 8,
-    paddingVertical: 10,
+    paddingHorizontal: 7,
+    paddingVertical: 9,
     borderRadius: 6,
   },
   stepBtnSmallText: {
@@ -304,12 +305,12 @@ const styles = StyleSheet.create({
   weightDisplay: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    paddingHorizontal: 16,
-    gap: 4,
+    paddingHorizontal: 8,
+    gap: 3,
   },
   weightValue: {
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
-    fontSize: 32,
+    fontSize: 28,
     fontWeight: '900',
   },
   weightUnit: {
@@ -342,20 +343,24 @@ const styles = StyleSheet.create({
   },
   analysisRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginBottom: 6,
   },
   analysisLabel: {
     fontSize: 10,
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
     color: '#94A3B8',
+    flexShrink: 1,
   },
   analysisValue: {
     fontSize: 11,
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
     fontWeight: '800',
     color: '#F8FAFC',
+    flexShrink: 1,
   },
   presetsLabel: {
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,

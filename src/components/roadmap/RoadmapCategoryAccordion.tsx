@@ -98,7 +98,10 @@ export const RoadmapCategoryAccordion = React.memo(
       prev.category.topicsCount === next.category.topicsCount &&
       prev.filterStatus === next.filterStatus &&
       prev.searchQuery === next.searchQuery &&
-      prev.category.topics === next.category.topics
+      prev.category.topics === next.category.topics &&
+      prev.onToggleExpand === next.onToggleExpand &&
+      prev.onToggleTopic === next.onToggleTopic &&
+      prev.onOpenTopic === next.onOpenTopic
     );
   }
 );

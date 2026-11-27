@@ -44,7 +44,7 @@ export const AnimatedManaParticles = React.memo(function AnimatedManaParticles({
   style,
 }: AnimatedManaParticlesProps) {
   const [containerHeight, setContainerHeight] = React.useState<number>(800);
-  const effectiveCount = Math.max(6, Math.min(18, count));
+  const effectiveCount = Math.max(4, Math.min(8, count));
   const speedSpec = SPEED_CONFIG[speed] ?? SPEED_CONFIG.normal;
 
   // Generate deterministic particle definitions
@@ -109,70 +109,52 @@ export const AnimatedManaParticles = React.memo(function AnimatedManaParticles({
     }
   };
 
+  const particleInterpolations = React.useMemo(() => {
+    return particles.map((p) => ({
+      particle: p,
+      translateY: p.anim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [containerHeight + 30, -40],
+      }),
+      translateX: p.anim.interpolate({
+        inputRange: [0, 0.25, 0.5, 0.75, 1],
+        outputRange: [0, p.driftAmp, -p.driftAmp * 0.7, p.driftAmp * 0.4, 0],
+      }),
+      opacity: p.anim.interpolate({
+        inputRange: [0, 0.15, 0.5, 0.85, 1],
+        outputRange: [0, p.maxOpacity, p.maxOpacity * 0.9, p.maxOpacity * 0.6, 0],
+      }),
+      scale: p.anim.interpolate({
+        inputRange: [0, 0.2, 0.7, 1],
+        outputRange: [0.4, 1.25, 0.95, 0.2],
+      }),
+    }));
+  }, [particles, containerHeight]);
+
   return (
     <View
       pointerEvents="none"
       style={[styles.container, style]}
       onLayout={handleLayout}
     >
-      {particles.map((p) => {
-        const translateY = p.anim.interpolate({
-          inputRange: [0, 1],
-          outputRange: [containerHeight + 30, -40],
-        });
-
-        const translateX = p.anim.interpolate({
-          inputRange: [0, 0.25, 0.5, 0.75, 1],
-          outputRange: [
-            0,
-            p.driftAmp,
-            -p.driftAmp * 0.7,
-            p.driftAmp * 0.4,
-            0,
-          ],
-        });
-
-        const opacity = p.anim.interpolate({
-          inputRange: [0, 0.15, 0.5, 0.85, 1],
-          outputRange: [0, p.maxOpacity, p.maxOpacity * 0.9, p.maxOpacity * 0.6, 0],
-        });
-
-        const scale = p.anim.interpolate({
-          inputRange: [0, 0.2, 0.7, 1],
-          outputRange: [0.4, 1.25, 0.95, 0.2],
-        });
-
-        return (
-          <Animated.View
-            key={`mana-particle-${p.id}`}
-            renderToHardwareTextureAndroid={true}
-            style={[
-              styles.particle,
-              {
-                left: `${p.startX}%`,
-                width: p.size,
-                height: p.size,
-                borderRadius: p.size / 2,
-                backgroundColor: particleColor,
-                opacity,
-                transform: [{ translateY }, { translateX }, { scale }],
-              },
-            ]}
-          >
-            {/* Bright core ember */}
-            <View
-              style={[
-                styles.particleCore,
-                {
-                  width: Math.max(1.5, p.size * 0.5),
-                  height: Math.max(1.5, p.size * 0.5),
-                  borderRadius: p.size * 0.25,
-                },
-              ]}
-            />
-          </Animated.View>
-        );
-      })}
+      {particleInterpolations.map(({ particle: p, translateY, translateX, opacity, scale }) => (
+        <Animated.View
+          key={`mana-particle-${p.id}`}
+          renderToHardwareTextureAndroid={true}
+          style={[
+            styles.particle,
+            {
+              left: `${p.startX}%`,
+              width: p.size,
+              height: p.size,
+              borderRadius: p.size / 2,
+              backgroundColor: particleColor,
+              opacity,
+              transform: [{ translateY }, { translateX }, { scale }],
+            },
+          ]}
+        />
+      ))}
     </View>
   );
 });

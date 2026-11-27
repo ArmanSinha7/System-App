@@ -9,8 +9,11 @@ import {
   Modal,
   Animated,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   SYSTEM_COLORS,
   SYSTEM_RADII,
@@ -89,6 +92,7 @@ const INITIAL_ATTEMPT_FORM: AttemptFormState = {
 
 export default function RegressionArchiveScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const {
     state,
     recordRegressionAttempt,
@@ -276,17 +280,20 @@ export default function RegressionArchiveScreen() {
     }
 
     try {
+      const parsedTime = parseInt(attemptForm.timeSpentMinutes, 10);
+      const parsedSolved = parseInt(attemptForm.independentSolvedCount, 10);
+      const parsedTotal = parseInt(attemptForm.totalProblemsCount, 10);
       recordRegressionAttempt({
         activityName: attemptForm.activityName.trim(),
-        timeSpentMinutes: parseInt(attemptForm.timeSpentMinutes, 10) || 30,
+        timeSpentMinutes: Number.isFinite(parsedTime) && parsedTime > 0 ? parsedTime : 30,
         expectedOutcome: attemptForm.expectedOutcome.trim(),
         actualOutcome: attemptForm.actualOutcome.trim() || 'Attempt executed with full analytical retention.',
         problemsEncountered: attemptForm.problemsEncountered.trim() || 'None recorded under steady execution.',
         mistakesIdentified: attemptForm.mistakesIdentified.trim() || 'Refined previous errors; form maintained.',
         lessonsLearned: attemptForm.lessonsLearned.trim() || 'Continuous repetition strengthens baseline intuition.',
         suggestedNextAttempt: attemptForm.suggestedNextAttempt.trim() || 'Increase load intensity by +10% on next regression.',
-        independentSolvedCount: parseInt(attemptForm.independentSolvedCount, 10) || 1,
-        totalProblemsCount: parseInt(attemptForm.totalProblemsCount, 10) || 1,
+        independentSolvedCount: Number.isFinite(parsedSolved) && parsedSolved >= 0 ? parsedSolved : 0,
+        totalProblemsCount: Number.isFinite(parsedTotal) && parsedTotal >= 1 ? parsedTotal : 1,
         supportingNotes: attemptForm.supportingNotes.trim() || undefined,
       });
 
@@ -304,7 +311,13 @@ export default function RegressionArchiveScreen() {
   return (
     <CyberneticGridBackground style={styles.screen}>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingTop: Math.max(insets.top + 8, SYSTEM_SPACING.md),
+            paddingBottom: Math.max(insets.bottom + 24, 64),
+          },
+        ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
@@ -928,7 +941,7 @@ export default function RegressionArchiveScreen() {
                   <View style={{ flex: 1, marginRight: 8 }}>
                     <Text style={styles.failureCardTitle}>{fa.missionTitle}</Text>
                     <Text style={styles.failureCardMeta}>
-                      TYPE: {fa.missionType.toUpperCase()} • DIFFICULTY: {'★'.repeat(fa.difficultyRating)} • LACKING: {fa.lackingArea.toUpperCase()}
+                      TYPE: {fa.missionType.toUpperCase()} • DIFFICULTY: {'★'.repeat(Math.min(5, Math.max(0, Math.round(fa.difficultyRating || 0))))} • LACKING: {fa.lackingArea.toUpperCase()}
                     </Text>
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -1003,7 +1016,10 @@ export default function RegressionArchiveScreen() {
         animationType="fade"
         onRequestClose={() => setIsFailureModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalOverlay}
+        >
           <View style={styles.modalContainer}>
             {/* Modal Header */}
             <View style={styles.modalHeader}>
@@ -1331,7 +1347,7 @@ export default function RegressionArchiveScreen() {
               </View>
             )}
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* ------------------------------------------------------------- */}
@@ -1343,7 +1359,10 @@ export default function RegressionArchiveScreen() {
         animationType="fade"
         onRequestClose={() => setIsAttemptModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalOverlay}
+        >
           <View style={styles.modalContainer}>
             {/* Modal Header */}
             <View style={styles.modalHeader}>
@@ -1493,7 +1512,7 @@ export default function RegressionArchiveScreen() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </CyberneticGridBackground>
   );

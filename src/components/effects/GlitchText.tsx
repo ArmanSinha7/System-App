@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { View, Text, StyleSheet, Animated, TextStyle, StyleProp } from 'react-native';
+import { useSafeIsFocused } from '../../hooks/useSafeIsFocused.ts';
 
 export interface GlitchTextProps {
   text: string;
@@ -7,6 +8,8 @@ export interface GlitchTextProps {
   glitchColor?: string;
   secondaryGlitchColor?: string;
   active?: boolean;
+  numberOfLines?: number;
+  ellipsizeMode?: 'head' | 'middle' | 'tail' | 'clip';
 }
 
 /**
@@ -22,13 +25,16 @@ export const GlitchText = React.memo(function GlitchText({
   glitchColor = '#EF4444',
   secondaryGlitchColor = '#42BFFF',
   active = true,
+  numberOfLines,
+  ellipsizeMode,
 }: GlitchTextProps) {
   const redOffsetAnim = React.useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const cyanOffsetAnim = React.useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const ghostOpacityAnim = React.useRef(new Animated.Value(0)).current;
+  const isFocused = useSafeIsFocused();
 
   React.useEffect(() => {
-    if (!active) {
+    if (!active || !isFocused) {
       redOffsetAnim.setValue({ x: 0, y: 0 });
       cyanOffsetAnim.setValue({ x: 0, y: 0 });
       ghostOpacityAnim.setValue(0);
@@ -38,7 +44,7 @@ export const GlitchText = React.memo(function GlitchText({
     let isMounted = true;
 
     let activeAnim: Animated.CompositeAnimation | null = null;
-    let timeoutId: NodeJS.Timeout | null = null;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
     const triggerGlitch = () => {
       if (!isMounted) return;
@@ -77,16 +83,20 @@ export const GlitchText = React.memo(function GlitchText({
       if (activeAnim) activeAnim.stop();
       if (timeoutId) clearTimeout(timeoutId);
     };
-  }, [active, redOffsetAnim, cyanOffsetAnim, ghostOpacityAnim]);
+  }, [active, isFocused, redOffsetAnim, cyanOffsetAnim, ghostOpacityAnim]);
 
   return (
     <View style={styles.container}>
       {/* Primary Clean Text */}
-      <Text style={style}>{text}</Text>
+      <Text numberOfLines={numberOfLines} ellipsizeMode={ellipsizeMode} style={style}>
+        {text}
+      </Text>
 
       {/* Crimson Aberration Ghost */}
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <Animated.Text
+          numberOfLines={numberOfLines}
+          ellipsizeMode={ellipsizeMode}
           style={[
             style,
             styles.ghostText,
@@ -102,6 +112,8 @@ export const GlitchText = React.memo(function GlitchText({
 
         {/* Cyan Aberration Ghost */}
         <Animated.Text
+          numberOfLines={numberOfLines}
+          ellipsizeMode={ellipsizeMode}
           style={[
             style,
             styles.ghostText,

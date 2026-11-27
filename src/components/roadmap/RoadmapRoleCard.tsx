@@ -22,7 +22,7 @@ export const RoadmapRoleCard = React.memo(
         <View style={styles.roleHeaderRow}>
           <View style={styles.roleHeaderLeft}>
             <Text style={styles.roleIcon}>{role.icon}</Text>
-            <View>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.roleTitle}>{role.title}</Text>
               <Text style={[styles.roleFocus, { color: role.color }]}>{role.primaryFocus}</Text>
             </View>
@@ -87,8 +87,10 @@ const styles = StyleSheet.create({
   },
   roleHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     marginBottom: 8,
   },
   roleHeaderLeft: {
@@ -96,6 +98,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     flex: 1,
+    minWidth: 160,
   },
   roleIcon: {
     fontSize: 22,

@@ -31,15 +31,15 @@ export default function PhotoComparisonScreen() {
 
   if (photos.length === 0) {
     return (
-      <View style={styles.screen}>
-        <CyberneticGridBackground
-          lineColor="rgba(66, 191, 255, 0.08)"
-          gridOpacity={0.12}
-          animatedGrid={true}
-          showCrosshairs={true}
-          showCoordinates={true}
-        />
-        <AnimatedManaParticles particleColor="#42BFFF" count={12} speed="slow" />
+      <CyberneticGridBackground
+        style={styles.screen}
+        lineColor="rgba(66, 191, 255, 0.08)"
+        gridOpacity={0.12}
+        animatedGrid={true}
+        showCrosshairs={true}
+        showCoordinates={true}
+      >
+        <AnimatedManaParticles particleColor="#42BFFF" count={6} speed="slow" />
 
         <ScrollView contentContainerStyle={styles.content}>
           <PulsingGlowBorder color="#42BFFF" statusTag="[TRANSFORMATION SENSORS]" pulse={false}>
@@ -61,7 +61,7 @@ export default function PhotoComparisonScreen() {
                 </Text>
                 <TouchableOpacity
                   style={styles.actionBtn}
-                  onPress={() => router.push('/track')}
+                  onPress={() => router.back()}
                 >
                   <Text style={styles.actionBtnText}>GO TO TRACK CHRONICLE</Text>
                 </TouchableOpacity>
@@ -69,7 +69,7 @@ export default function PhotoComparisonScreen() {
             </View>
           </PulsingGlowBorder>
         </ScrollView>
-      </View>
+      </CyberneticGridBackground>
     );
   }
 
@@ -78,21 +78,21 @@ export default function PhotoComparisonScreen() {
   const comparison = buildBeforeAfterComparison(beforePhoto, afterPhoto);
 
   return (
-    <View style={styles.screen}>
-      <CyberneticGridBackground
-        lineColor="rgba(66, 191, 255, 0.08)"
-        gridOpacity={0.12}
-        animatedGrid={true}
-        showCrosshairs={true}
-        showCoordinates={true}
-      />
-      <AnimatedManaParticles particleColor="#42BFFF" count={12} speed="slow" />
+    <CyberneticGridBackground
+      style={styles.screen}
+      lineColor="rgba(66, 191, 255, 0.08)"
+      gridOpacity={0.12}
+      animatedGrid={true}
+      showCrosshairs={true}
+      showCoordinates={true}
+    >
+      <AnimatedManaParticles particleColor="#42BFFF" count={6} speed="slow" />
 
       <ScrollView contentContainerStyle={styles.content}>
-        <PulsingGlowBorder color="#42BFFF" statusTag={`[${comparison.elapsedDays} DAYS ELAPSED]`} pulse={true}>
+        <PulsingGlowBorder color="#42BFFF" statusTag={`[${comparison.elapsedDays} DAYS ELAPSED]`} pulse={false}>
           <View style={styles.cardInner}>
             <View style={styles.headerRow}>
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
                 <GlitchText
                   text="BEFORE // AFTER TRANSFORMATION"
                   style={styles.cardTitle}
@@ -108,30 +108,36 @@ export default function PhotoComparisonScreen() {
 
             {/* Side by side images */}
             <View style={styles.sideBySideRow}>
-              <View style={styles.photoPane}>
+              <View style={[styles.photoPane, { flex: sliderPercent }]}>
                 <Image
                   source={{ uri: comparison.beforePhoto.localUri }}
                   style={styles.image}
+                  fadeDuration={0}
                   resizeMode="cover"
                 />
                 <View style={styles.paneOverlay}>
                   <Text style={styles.paneTag}>BEFORE</Text>
-                  <Text style={styles.paneDate}>{comparison.beforeDateLabel}</Text>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.paneDate}>
+                    {comparison.beforeDateLabel}
+                  </Text>
                   <Text style={styles.paneNote} numberOfLines={1}>
                     {comparison.beforePhoto.caption || `${comparison.beforePhoto.category}`}
                   </Text>
                 </View>
               </View>
 
-              <View style={styles.photoPane}>
+              <View style={[styles.photoPane, { flex: Math.max(10, 100 - sliderPercent) }]}>
                 <Image
                   source={{ uri: comparison.afterPhoto.localUri }}
                   style={styles.image}
+                  fadeDuration={0}
                   resizeMode="cover"
                 />
                 <View style={styles.paneOverlay}>
                   <Text style={[styles.paneTag, { color: SYSTEM_COLORS.success }]}>AFTER</Text>
-                  <Text style={styles.paneDate}>{comparison.afterDateLabel}</Text>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.paneDate}>
+                    {comparison.afterDateLabel}
+                  </Text>
                   <Text style={styles.paneNote} numberOfLines={1}>
                     {comparison.afterPhoto.caption || `${comparison.afterPhoto.category}`}
                   </Text>
@@ -175,7 +181,7 @@ export default function PhotoComparisonScreen() {
                         }
                       }}
                     >
-                      <Image source={{ uri: p.localUri }} style={styles.thumbMini} />
+                      <Image source={{ uri: p.localUri }} style={styles.thumbMini} fadeDuration={0} />
                       <Text style={styles.thumbLabel}>{p.capturedAt.slice(5, 10)}</Text>
                     </TouchableOpacity>
                   ))}
@@ -185,7 +191,7 @@ export default function PhotoComparisonScreen() {
           </View>
         </PulsingGlowBorder>
       </ScrollView>
-    </View>
+    </CyberneticGridBackground>
   );
 }
 

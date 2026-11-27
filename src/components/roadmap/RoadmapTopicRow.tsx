@@ -76,10 +76,17 @@ export const RoadmapTopicRow = React.memo(
   (prev, next) => {
     return (
       prev.topic.id === next.topic.id &&
+      prev.topic.title === next.topic.title &&
+      prev.topic.description === next.topic.description &&
+      prev.topic.importance === next.topic.importance &&
+      prev.topic.estimatedMinutes === next.topic.estimatedMinutes &&
+      prev.topic.xpReward === next.topic.xpReward &&
       prev.topic.isCompleted === next.topic.isCompleted &&
       prev.topic.status === next.topic.status &&
       prev.topic.personalNotes === next.topic.personalNotes &&
-      prev.topic.evidenceUrl === next.topic.evidenceUrl
+      prev.topic.evidenceUrl === next.topic.evidenceUrl &&
+      prev.onToggle === next.onToggle &&
+      prev.onOpen === next.onOpen
     );
   }
 );

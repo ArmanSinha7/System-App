@@ -9,6 +9,8 @@ import {
   Alert,
   TextInput,
   Modal,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { HologramCard } from '../../src/components/HologramCard.tsx';
 import { SpacedRepetitionStudyModal } from '../../src/components/SpacedRepetitionStudyModal.tsx';
@@ -36,8 +38,10 @@ const CITADEL_BANNER = require('../../assets/images/banners/citadel_knowledge.jp
 export default function SystemsLabScreen() {
   const {
     state,
+    driver,
     systemsRepo,
     refreshState,
+    refreshDomains,
     deleteKnowledgeEntry,
     createHabitRitual,
     deleteHabitRitual,
@@ -46,7 +50,24 @@ export default function SystemsLabScreen() {
     openQuickQuestModal,
   } = useSystemState();
 
-  const [ritualDoneToday, setRitualDoneToday] = React.useState(false);
+  const todayStr = React.useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const [ritualDoneIds, setRitualDoneIds] = React.useState<Set<string>>(() => new Set());
+  React.useEffect(() => {
+    if (!driver) return;
+    try {
+      const row = driver.getFirst<{ value_json: string }>(
+        `SELECT value_json FROM app_settings WHERE key = ?`,
+        [`ritual_done_${todayStr}`]
+      );
+      if (row?.value_json) {
+        const parsed = JSON.parse(row.value_json);
+        if (Array.isArray(parsed)) setRitualDoneIds(new Set(parsed));
+      }
+    } catch {
+      // Ignore parse issues
+    }
+  }, [driver, todayStr]);
+
   const [modalVisible, setModalVisible] = React.useState(false);
   const [studyModalVisible, setStudyModalVisible] = React.useState(false);
   const [newTitle, setNewTitle] = React.useState('');
@@ -81,7 +102,7 @@ export default function SystemsLabScreen() {
   const timeCapsules = state?.timeCapsules ?? [];
   const decisions = React.useMemo(
     () => (systemsRepo ? systemsRepo.listDecisions() : []),
-    [systemsRepo, state]
+    [systemsRepo, state?.domainVersions?.systems]
   );
 
   // Average retention calculation for Vault
@@ -89,7 +110,8 @@ export default function SystemsLabScreen() {
     if (knowledgeCards.length === 0) return 85;
     const total = knowledgeCards.reduce((acc, c) => {
       // Ebbinghaus exponential approximation: R = e^(-t/S)
-      const factor = Math.min(100, Math.round((c.easeFactor / 2.5) * 88));
+      const ease = Number.isFinite(c.easeFactor) ? c.easeFactor : 2.5;
+      const factor = Math.min(100, Math.max(0, Math.round((ease / 2.5) * 88)));
       return acc + factor;
     }, 0);
     return Math.round(total / knowledgeCards.length);
@@ -105,12 +127,8 @@ export default function SystemsLabScreen() {
   const handleGradeCard = (id: string, quality: number) => {
     try {
       if (!systemsRepo) return;
-      const res = systemsRepo.reviewKnowledgeEntry(id, quality);
-      refreshState();
-      Alert.alert(
-        'RECALL LOGGED',
-        `Interval: ${res.updatedEntry.intervalDays}d | Ease: ${res.updatedEntry.easeFactor.toFixed(2)} | Retention: ~${res.estimatedRetentionPct}%`
-      );
+      systemsRepo.reviewKnowledgeEntry(id, quality);
+      refreshDomains('systems', 'player');
     } catch (err: any) {
       Alert.alert('Error', err.message);
     }
@@ -129,7 +147,7 @@ export default function SystemsLabScreen() {
         conceptSummary: newConcept.trim(),
         firstPrinciplesProof: newProof.trim() || 'First-principles proof verified.',
       });
-      refreshState();
+      refreshDomains('systems', 'player');
       setModalVisible(false);
       setNewTitle('');
       setNewConcept('');
@@ -144,8 +162,23 @@ export default function SystemsLabScreen() {
     try {
       if (!systemsRepo) return;
       systemsRepo.executeHabitRitual(ritualId);
-      refreshState();
-      setRitualDoneToday(true);
+      setRitualDoneIds((prev) => {
+        const next = new Set(prev);
+        next.add(ritualId);
+        if (driver) {
+          try {
+            driver.run(
+              `INSERT INTO app_settings (key, value_json, updated_at) VALUES (?, ?, ?)
+               ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+              [`ritual_done_${todayStr}`, JSON.stringify(Array.from(next)), new Date().toISOString()]
+            );
+          } catch {
+            // Non-fatal
+          }
+        }
+        return next;
+      });
+      refreshDomains('systems', 'player');
       Alert.alert('RITUAL EXECUTED', 'Momentum chain incremented and recorded in SQLite.');
     } catch (err: any) {
       Alert.alert('Error', err.message);
@@ -167,7 +200,7 @@ export default function SystemsLabScreen() {
         expectedOutcome: decOutcome.trim() || 'Verified against architectural invariants.',
         reviewDate: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
       });
-      refreshState();
+      refreshDomains('systems', 'player');
       setDecisionModalVisible(false);
       setDecTitle('');
       setDecContext('');
@@ -224,7 +257,7 @@ export default function SystemsLabScreen() {
         unlockDate,
         targetLevelPrediction: Number.isFinite(targetLvl) && targetLvl > 0 ? targetLvl : undefined,
       });
-      refreshState();
+      refreshDomains('systems', 'player');
       SystemHaptics.levelUp();
       setCapsuleModalVisible(false);
       setCapsuleTitle('');
@@ -246,7 +279,7 @@ export default function SystemsLabScreen() {
     >
       <AnimatedManaParticles
         particleColor="#778CFF"
-        count={12}
+        count={6}
         speed="slow"
       />
 
@@ -267,6 +300,7 @@ export default function SystemsLabScreen() {
           <Image
             source={CITADEL_BANNER}
             style={{ width: '100%', height: '100%' }}
+            fadeDuration={0}
             resizeMode="cover"
           />
           <View
@@ -373,11 +407,9 @@ export default function SystemsLabScreen() {
               <View style={styles.vaultHeader}>
                 <Text style={styles.vaultTitle}>{card.title}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <ShimmerBadge
-                    text={`EF ${card.easeFactor.toFixed(2)}`}
-                    color="#778CFF"
-                    size="sm"
-                  />
+                  <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#778CFF', backgroundColor: 'rgba(119,140,255,0.12)' }}>
+                    <Text style={{ color: '#778CFF', fontSize: 10, fontWeight: '800' }}>EF {card.easeFactor.toFixed(2)}</Text>
+                  </View>
                   <DeleteActionButton
                     compact
                     itemName={card.title}
@@ -468,7 +500,10 @@ export default function SystemsLabScreen() {
             </Text>
           </TouchableOpacity>
 
-          {habitRituals.map((ritual) => (
+          {habitRituals.map((ritual) => {
+            const isRitualDoneToday = ritualDoneIds.has(ritual.id);
+            const momentumPct = Math.min(100, Math.max(0, Math.round(ritual.momentumScore)));
+            return (
             <View
               key={ritual.id}
               style={{
@@ -483,11 +518,11 @@ export default function SystemsLabScreen() {
               <View style={styles.ritualHeaderRow}>
                 <Text style={styles.ritualTitle}>{ritual.title}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <ShimmerBadge
-                    text={`CHAIN: ${ritual.currentChain}D`}
-                    color={SYSTEM_COLORS.accentSecondary}
-                    size="sm"
-                  />
+                  <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: SYSTEM_COLORS.accentSecondary, backgroundColor: 'rgba(245, 198, 106, 0.12)' }}>
+                    <Text style={{ color: SYSTEM_COLORS.accentSecondary, fontSize: 10, fontWeight: '800' }}>
+                      CHAIN: {ritual.currentChain}D
+                    </Text>
+                  </View>
                   <DeleteActionButton
                     compact
                     itemName={ritual.title}
@@ -498,15 +533,20 @@ export default function SystemsLabScreen() {
                 </View>
               </View>
 
-              {/* Ritual Momentum Gauge */}
-              <CyberneticGauge
-                label={`${ritual.title.toUpperCase()} RETENTION`}
-                value={Math.round(ritual.momentumScore)}
-                maxValue={100}
-                variant="stamina"
-                color="#F5C66A"
-                sublabel={`MOMENTUM: ${ritual.momentumScore.toFixed(1)}% // CHAIN: ${ritual.currentChain}d`}
-              />
+              {/* Lightweight Ritual Momentum Bar */}
+              <View style={{ marginVertical: 6 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                  <Text style={{ color: '#F5C66A', fontSize: 10, fontWeight: '800', flex: 1, minWidth: 120 }}>
+                    {ritual.title.toUpperCase()} RETENTION
+                  </Text>
+                  <Text style={{ color: '#94A3B8', fontSize: 10, fontWeight: '700', flexShrink: 1 }}>
+                    MOMENTUM: {Number(ritual.momentumScore ?? 0).toFixed(1)}% • CHAIN: {ritual.currentChain}d
+                  </Text>
+                </View>
+                <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+                  <View style={{ height: '100%', width: `${momentumPct}%`, backgroundColor: '#F5C66A' }} />
+                </View>
+              </View>
 
               <View style={styles.ritualTelemetryBox}>
                 <Text style={styles.ritualTelemetryLine}>
@@ -524,18 +564,19 @@ export default function SystemsLabScreen() {
               </View>
 
               <TouchableOpacity
-                style={[styles.ritualBtn, ritualDoneToday && styles.ritualBtnDone]}
-                disabled={ritualDoneToday}
+                style={[styles.ritualBtn, isRitualDoneToday && styles.ritualBtnDone]}
+                disabled={isRitualDoneToday}
                 onPress={() => handleLogRitual(ritual.id)}
               >
                 <Text style={styles.ritualBtnText}>
-                  {ritualDoneToday
+                  {isRitualDoneToday
                     ? '[✓] RITUAL EXECUTED (MOMENTUM PRESERVED)'
                     : '⚡ LOG RITUAL EXECUTION (+MOMENTUM)'}
                 </Text>
               </TouchableOpacity>
             </View>
-          ))}
+            );
+          })}
         </HologramCard>
 
         {/* Sealed Future Self Time Capsules */}
@@ -574,11 +615,11 @@ export default function SystemsLabScreen() {
                   {capsule.isOpened ? '[OPENED]' : '[SEALED]'} {capsule.title}
                 </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <ShimmerBadge
-                    text={capsule.isOpened ? 'UNLOCKED' : 'CRYPTO-LOCKED'}
-                    color="#F5C66A"
-                    size="sm"
-                  />
+                  <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#F5C66A', backgroundColor: 'rgba(245, 198, 106, 0.12)' }}>
+                    <Text style={{ color: '#F5C66A', fontSize: 10, fontWeight: '800' }}>
+                      {capsule.isOpened ? 'UNLOCKED' : 'CRYPTO-LOCKED'}
+                    </Text>
+                  </View>
                   <DeleteActionButton
                     compact
                     itemName={capsule.title}
@@ -706,11 +747,15 @@ export default function SystemsLabScreen() {
           animationType="slide"
           onRequestClose={() => setModalVisible(false)}
         >
-          <View style={styles.modalBackdrop}>
-            <ScrollView contentContainerStyle={styles.modalScroll}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.modalBackdrop}
+          >
+            <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
               <PulsingGlowBorder
                 color="#778CFF"
                 statusTag="[NEW KNOWLEDGE CARD]"
+                pulse={false}
                 contentStyle={styles.modalCardGlow}
               >
                 <Text style={styles.modalTitle}>
@@ -760,7 +805,7 @@ export default function SystemsLabScreen() {
                 </View>
               </PulsingGlowBorder>
             </ScrollView>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
 
         {/* Add Decision Modal */}
@@ -770,11 +815,15 @@ export default function SystemsLabScreen() {
           animationType="slide"
           onRequestClose={() => setDecisionModalVisible(false)}
         >
-          <View style={styles.modalBackdrop}>
-            <ScrollView contentContainerStyle={styles.modalScroll}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.modalBackdrop}
+          >
+            <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
               <PulsingGlowBorder
                 color="#778CFF"
                 statusTag="[RECORD ADR ARCHITECTURE]"
+                pulse={false}
                 contentStyle={styles.modalCardGlow}
               >
                 <Text style={styles.modalTitle}>
@@ -842,7 +891,7 @@ export default function SystemsLabScreen() {
                 </View>
               </PulsingGlowBorder>
             </ScrollView>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
 
         {/* Spaced Repetition Active Recall Chamber Modal */}
@@ -860,8 +909,11 @@ export default function SystemsLabScreen() {
           animationType="fade"
           onRequestClose={() => setRitualModalVisible(false)}
         >
-          <View style={styles.modalBackdrop}>
-            <ScrollView contentContainerStyle={styles.modalScroll}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.modalBackdrop}
+          >
+            <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
               <View style={styles.modalCardGlow}>
                 <Text style={styles.modalTitle}>[ CREATE BAYESIAN HABIT RITUAL ]</Text>
 
@@ -917,7 +969,7 @@ export default function SystemsLabScreen() {
                 </View>
               </View>
             </ScrollView>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
 
         {/* Seal Time Capsule Modal */}
@@ -927,8 +979,11 @@ export default function SystemsLabScreen() {
           animationType="fade"
           onRequestClose={() => setCapsuleModalVisible(false)}
         >
-          <View style={styles.modalBackdrop}>
-            <ScrollView contentContainerStyle={styles.modalScroll}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.modalBackdrop}
+          >
+            <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
               <View style={styles.modalCardGlow}>
                 <Text style={styles.modalTitle}>[ SEAL TIME CAPSULE ]</Text>
 
@@ -990,7 +1045,7 @@ export default function SystemsLabScreen() {
                 </View>
               </View>
             </ScrollView>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
     </CyberneticGridBackground>
   );

@@ -4,6 +4,8 @@ import {
   View,
   Text,
   TouchableOpacity,
+  KeyboardAvoidingView,
+  Platform,
   StyleSheet,
   Modal,
   TextInput,
@@ -34,6 +36,7 @@ import { calculateBanisterImpulseResponse } from '../../src/services/systems-thi
 import { SystemHaptics } from '../../src/services/haptics/index.ts';
 import { ModeTransitionView } from '../../src/components/common/ModeTransitionView.tsx';
 import { MotivationalContextBanner } from '../../src/components/common/MotivationalContextBanner.tsx';
+import { SystemPressable } from '../../src/components/common/SystemPressable.tsx';
 
 type OperationalPhase = string;
 
@@ -51,11 +54,39 @@ const DEFAULT_PHASES: PhaseItem[] = [
   { id: 'VAULTS', label: 'PHASE IV: VAULTS', isDefault: true },
 ];
 
+type CmdVariantKey =
+  | 'cmdBtnCyan'
+  | 'cmdBtnPurple'
+  | 'cmdBtnGold'
+  | 'cmdBtnRed'
+  | 'cmdBtnGreen'
+  | 'cmdBtnBlue';
+
+const COMMAND_DECK_ROUTE_TILES: ReadonlyArray<{
+  route: string;
+  glyph: string;
+  label: string;
+  tag: string;
+  variant: CmdVariantKey;
+}> = [
+  { route: '/shadow-army', glyph: '👑', label: 'SHADOW ARMY', tag: '[ARISE]', variant: 'cmdBtnCyan' },
+  { route: '/inventory', glyph: '⚔️', label: 'HUNTER VAULT', tag: '[VAULT]', variant: 'cmdBtnPurple' },
+  { route: '/penalty-zone', glyph: '⚠️', label: 'PENALTY ZONE', tag: '[SURVIVE]', variant: 'cmdBtnRed' },
+  { route: '/regression', glyph: '🔄', label: 'REGRESSION', tag: '[RETRIES]', variant: 'cmdBtnCyan' },
+  { route: '/repetition', glyph: '⚡', label: 'REPETITION', tag: '[DRILLS]', variant: 'cmdBtnGold' },
+  { route: '/habit-matrix', glyph: '📊', label: 'HABIT MATRIX', tag: '[99-DAYS]', variant: 'cmdBtnGreen' },
+  { route: '/reward-shop', glyph: '🪙', label: 'REWARD SHOP', tag: '[COMMERCE]', variant: 'cmdBtnGold' },
+  { route: '/crafting', glyph: '🔥', label: 'THE FORGE', tag: '[RELICS]', variant: 'cmdBtnPurple' },
+  { route: '/companions', glyph: '🦅', label: 'COMPANIONS', tag: '[FAMILIARS]', variant: 'cmdBtnBlue' },
+  { route: '/backup', glyph: '🔐', label: 'BACKUP ARCHIVE', tag: '[.BACKUP]', variant: 'cmdBtnBlue' },
+];
+
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const {
     state,
+    driver,
     recordFocusSession,
     refreshState,
     updateCustomProfile,
@@ -63,15 +94,50 @@ export default function HomeScreen() {
     revertQuest,
     openQuickQuestModal,
   } = useSystemState();
-  const [selectedPhase, setSelectedPhase] = React.useState<OperationalPhase>('ALL');
+  const [selectedPhase, setSelectedPhase] = React.useState<OperationalPhase>('MISSION');
   const [profileModalVisible, setProfileModalVisible] = React.useState(false);
 
-  // Operational Phases Customization State
+  // Operational Phases Customization State (persisted in app_settings)
   const [phases, setPhases] = React.useState<PhaseItem[]>(DEFAULT_PHASES);
   const [managePhasesModalVisible, setManagePhasesModalVisible] = React.useState(false);
   const [newPhaseName, setNewPhaseName] = React.useState('');
   const [editingPhaseId, setEditingPhaseId] = React.useState<string | null>(null);
   const [editPhaseName, setEditPhaseName] = React.useState('');
+
+  React.useEffect(() => {
+    if (!driver) return;
+    try {
+      const row = driver.getFirst<{ value_json: string }>(
+        'SELECT value_json FROM app_settings WHERE key = ?',
+        ['custom_operational_phases']
+      );
+      if (row?.value_json) {
+        const parsed = JSON.parse(row.value_json);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setPhases(parsed);
+        }
+      }
+    } catch {
+      // Non-blocking fallback
+    }
+  }, [driver]);
+
+  const persistPhases = React.useCallback(
+    (nextPhases: PhaseItem[]) => {
+      if (!driver) return;
+      try {
+        driver.run(
+          `INSERT INTO app_settings (key, value_json, updated_at)
+           VALUES (?, ?, ?)
+           ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+          ['custom_operational_phases', JSON.stringify(nextPhases), new Date().toISOString()]
+        );
+      } catch {
+        // Non-blocking fallback
+      }
+    },
+    [driver]
+  );
 
   const handleAddPhase = () => {
     if (!newPhaseName.trim()) {
@@ -85,7 +151,11 @@ export default function HomeScreen() {
       label: newPhaseName.trim().toUpperCase(),
       isDefault: false,
     };
-    setPhases((prev) => [...prev, newPhase]);
+    setPhases((prev) => {
+      const next = [...prev, newPhase];
+      persistPhases(next);
+      return next;
+    });
     setNewPhaseName('');
     Alert.alert('PHASE ESTABLISHED', `Operational phase "${newPhase.label}" added to mission pipeline.`);
   };
@@ -93,29 +163,77 @@ export default function HomeScreen() {
   const handleSaveRenamePhase = (id: string) => {
     if (!editPhaseName.trim()) return;
     SystemHaptics.tap();
-    setPhases((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, label: editPhaseName.trim().toUpperCase() } : p))
-    );
+    setPhases((prev) => {
+      const next = prev.map((p) => (p.id === id ? { ...p, label: editPhaseName.trim().toUpperCase() } : p));
+      persistPhases(next);
+      return next;
+    });
     setEditingPhaseId(null);
     setEditPhaseName('');
   };
 
   const handleDeletePhase = (id: string) => {
     SystemHaptics.tap();
-    setPhases((prev) => prev.filter((p) => p.id !== id));
+    setPhases((prev) => {
+      const next = prev.filter((p) => p.id !== id);
+      persistPhases(next);
+      return next;
+    });
     if (selectedPhase === id) {
-      setSelectedPhase('ALL');
+      setSelectedPhase('MISSION');
     }
   };
 
   const banisterSnapshot = React.useMemo(() => {
     const lifetimeXp = state?.profile.lifetimeXp ?? 0;
     const runMins = state?.profile.continuousRunMinutes ?? 10;
+    const recentFocus = (state?.focusSessions ?? []).slice(0, 7).map((s) => s.xpAwarded || 25);
+    const series =
+      recentFocus.length > 0
+        ? [...recentFocus.reverse(), 40 + Math.round(lifetimeXp * 0.02)]
+        : [40, 55, 60, 45, 70, 65, 80 + Math.round(lifetimeXp * 0.05)];
     return calculateBanisterImpulseResponse({
-      dailyImpulses: [40, 55, 60, 45, 70, 65, 80 + Math.round(lifetimeXp * 0.05)],
+      dailyImpulses: series,
       continuousRunMinutes: runMins || 10,
     });
-  }, [state?.profile.lifetimeXp, state?.profile.continuousRunMinutes]);
+  }, [state?.profile.lifetimeXp, state?.profile.continuousRunMinutes, state?.focusSessions]);
+
+  const handleOpenProfileModal = React.useCallback(() => {
+    SystemHaptics.tap();
+    setProfileModalVisible(true);
+  }, []);
+
+  const handleLogFocusSession = React.useCallback(
+    (durationMinutes: number, objective: string) => {
+      return recordFocusSession({
+        objectiveTitle: objective,
+        durationMinutes,
+        branchCode: 'DISC',
+        notes: 'Completed from Phased Focus Chamber',
+      });
+    },
+    [recordFocusSession]
+  );
+
+  const questById = React.useMemo(() => {
+    const map = new Map<string, NonNullable<typeof state>['quests'][number]>();
+    if (state?.quests) {
+      for (const item of state.quests) {
+        map.set(item.id, item);
+      }
+    }
+    return map;
+  }, [state?.quests]);
+
+  const todayCompletedSet = React.useMemo(
+    () => new Set(state?.todayCompletedQuestIds ?? []),
+    [state?.todayCompletedQuestIds]
+  );
+
+  const totalShadowCp = React.useMemo(
+    () => (state?.shadowSoldiers ?? []).reduce((a, s) => a + s.combatPower, 0),
+    [state?.shadowSoldiers]
+  );
 
   if (!state) {
     return (
@@ -126,15 +244,6 @@ export default function HomeScreen() {
   }
 
   const { profile, levelProgress, briefing, diagnostics } = state;
-
-  const handleLogFocusSession = (durationMinutes: number, objective: string) => {
-    return recordFocusSession({
-      objectiveTitle: objective,
-      durationMinutes,
-      branchCode: 'DISC',
-      notes: 'Completed from Phased Focus Chamber',
-    });
-  };
 
   const hunterRankTier: SystemRankTier =
     levelProgress.level >= 25
@@ -159,7 +268,7 @@ export default function HomeScreen() {
     >
       {/* Ambient Floating Mana Particles */}
       <AnimatedManaParticles
-        count={16}
+        count={6}
         particleColor="#42BFFF"
         speed="normal"
       />
@@ -198,19 +307,14 @@ export default function HomeScreen() {
             themeAura={profile.themeAura || '#42BFFF'}
             licenseId={`HL-7092-LV${levelProgress.level}`}
             verificationHash="0x9F42A1...C884"
-            onPress={() => {
-              SystemHaptics.tap();
-              setProfileModalVisible(true);
-            }}
-            onEditPress={() => {
-              SystemHaptics.tap();
-              setProfileModalVisible(true);
-            }}
+            onPress={handleOpenProfileModal}
+            onEditPress={handleOpenProfileModal}
           />
         </View>
 
         {/* Interactive Tactical Command Deck */}
         <View style={styles.commandDeckContainer}>
+          <View pointerEvents="none" style={styles.commandDeckTopEdge} />
           <View style={styles.commandDeckHeader}>
             <Text style={styles.commandDeckTitle}>// QUICK COMMAND DECK</Text>
             <Text style={styles.commandDeckSub}>DIRECT ACCESS PROTOCOLS</Text>
@@ -220,8 +324,9 @@ export default function HomeScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.commandDeckRow}
           >
-            <TouchableOpacity
+            <SystemPressable
               style={[styles.cmdBtn, styles.cmdBtnBlue]}
+              scaleTo={0.94}
               onPress={() => {
                 SystemHaptics.tap();
                 openQuickQuestModal({ sourceLabel: 'Command Deck', branch: 'DISC', category: 'Discipline' });
@@ -230,34 +335,11 @@ export default function HomeScreen() {
               <Text style={styles.cmdBtnGlyph}>➕</Text>
               <Text style={styles.cmdBtnLabel}>ADD QUEST</Text>
               <Text style={styles.cmdBtnTag}>[DIRECTIVE]</Text>
-            </TouchableOpacity>
+            </SystemPressable>
 
-            <TouchableOpacity
-              style={[styles.cmdBtn, styles.cmdBtnCyan]}
-              onPress={() => {
-                SystemHaptics.tap();
-                router.push('/shadow-army');
-              }}
-            >
-              <Text style={styles.cmdBtnGlyph}>👑</Text>
-              <Text style={styles.cmdBtnLabel}>SHADOW ARMY</Text>
-              <Text style={styles.cmdBtnTag}>[ARISE]</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.cmdBtn, styles.cmdBtnPurple]}
-              onPress={() => {
-                SystemHaptics.tap();
-                router.push('/inventory');
-              }}
-            >
-              <Text style={styles.cmdBtnGlyph}>⚔️</Text>
-              <Text style={styles.cmdBtnLabel}>HUNTER VAULT</Text>
-              <Text style={styles.cmdBtnTag}>[VAULT]</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
+            <SystemPressable
               style={[styles.cmdBtn, styles.cmdBtnGold]}
+              scaleTo={0.94}
               onPress={() => {
                 SystemHaptics.tap();
                 setSelectedPhase('DEEP_WORK');
@@ -266,103 +348,23 @@ export default function HomeScreen() {
               <Text style={styles.cmdBtnGlyph}>⏳</Text>
               <Text style={styles.cmdBtnLabel}>FOCUS CHAMBER</Text>
               <Text style={styles.cmdBtnTag}>[DEEP]</Text>
-            </TouchableOpacity>
+            </SystemPressable>
 
-            <TouchableOpacity
-              style={[styles.cmdBtn, styles.cmdBtnRed]}
-              onPress={() => {
-                SystemHaptics.tap();
-                router.push('/penalty-zone');
-              }}
-            >
-              <Text style={styles.cmdBtnGlyph}>⚠️</Text>
-              <Text style={styles.cmdBtnLabel}>PENALTY ZONE</Text>
-              <Text style={styles.cmdBtnTag}>[SURVIVE]</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.cmdBtn, styles.cmdBtnCyan]}
-              onPress={() => {
-                SystemHaptics.tap();
-                router.push('/regression');
-              }}
-            >
-              <Text style={styles.cmdBtnGlyph}>🔄</Text>
-              <Text style={styles.cmdBtnLabel}>REGRESSION</Text>
-              <Text style={styles.cmdBtnTag}>[RETRIES]</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.cmdBtn, styles.cmdBtnGold]}
-              onPress={() => {
-                SystemHaptics.tap();
-                router.push('/repetition');
-              }}
-            >
-              <Text style={styles.cmdBtnGlyph}>⚡</Text>
-              <Text style={styles.cmdBtnLabel}>REPETITION</Text>
-              <Text style={styles.cmdBtnTag}>[DRILLS]</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.cmdBtn, styles.cmdBtnGreen]}
-              onPress={() => {
-                SystemHaptics.tap();
-                router.push('/habit-matrix');
-              }}
-            >
-              <Text style={styles.cmdBtnGlyph}>📊</Text>
-              <Text style={styles.cmdBtnLabel}>HABIT MATRIX</Text>
-              <Text style={styles.cmdBtnTag}>[99-DAYS]</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.cmdBtn, styles.cmdBtnGold]}
-              onPress={() => {
-                SystemHaptics.tap();
-                router.push('/reward-shop');
-              }}
-            >
-              <Text style={styles.cmdBtnGlyph}>🪙</Text>
-              <Text style={styles.cmdBtnLabel}>REWARD SHOP</Text>
-              <Text style={styles.cmdBtnTag}>[COMMERCE]</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.cmdBtn, styles.cmdBtnPurple]}
-              onPress={() => {
-                SystemHaptics.tap();
-                router.push('/crafting');
-              }}
-            >
-              <Text style={styles.cmdBtnGlyph}>🔥</Text>
-              <Text style={styles.cmdBtnLabel}>THE FORGE</Text>
-              <Text style={styles.cmdBtnTag}>[RELICS]</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.cmdBtn, styles.cmdBtnBlue]}
-              onPress={() => {
-                SystemHaptics.tap();
-                router.push('/companions');
-              }}
-            >
-              <Text style={styles.cmdBtnGlyph}>🦅</Text>
-              <Text style={styles.cmdBtnLabel}>COMPANIONS</Text>
-              <Text style={styles.cmdBtnTag}>[FAMILIARS]</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.cmdBtn, styles.cmdBtnBlue]}
-              onPress={() => {
-                SystemHaptics.tap();
-                router.push('/backup');
-              }}
-            >
-              <Text style={styles.cmdBtnGlyph}>🔐</Text>
-              <Text style={styles.cmdBtnLabel}>BACKUP ARCHIVE</Text>
-              <Text style={styles.cmdBtnTag}>[.BACKUP]</Text>
-            </TouchableOpacity>
+            {COMMAND_DECK_ROUTE_TILES.map((tile) => (
+              <SystemPressable
+                key={tile.route}
+                style={[styles.cmdBtn, styles[tile.variant]]}
+                scaleTo={0.94}
+                onPress={() => {
+                  SystemHaptics.tap();
+                  router.push(tile.route as any);
+                }}
+              >
+                <Text style={styles.cmdBtnGlyph}>{tile.glyph}</Text>
+                <Text style={styles.cmdBtnLabel}>{tile.label}</Text>
+                <Text style={styles.cmdBtnTag}>{tile.tag}</Text>
+              </SystemPressable>
+            ))}
           </ScrollView>
         </View>
 
@@ -426,9 +428,10 @@ export default function HomeScreen() {
             {/* Monarch Determination Hero Banner */}
             <HardworkingCharacterHeroCard character="jinwoo_monarch" />
 
-            {/* Daily Tactical Briefing with Pulsing Glow Border */}
+            {/* Daily Tactical Briefing */}
             <PulsingGlowBorder
               color={SYSTEM_COLORS.accentPrimary}
+              pulse={false}
               statusTag="DAILY SYSTEM DIRECTIVE"
               style={styles.briefingWrapper}
             >
@@ -450,7 +453,12 @@ export default function HomeScreen() {
                   <View style={styles.priorityBox}>
                     <Text style={styles.priorityHeader}>CORE PRIORITIES TODAY:</Text>
                     {briefing.highPriorityQuests.map((q) => {
-                      const isCompleted = Boolean(state.quests.find((item) => item.id === q.id)?.completedAt);
+                      const questObj = questById.get(q.id);
+                      const isCompleted = questObj
+                        ? questObj.recurrence === 'none'
+                          ? questObj.status === 'completed' || Boolean(questObj.completedAt)
+                          : todayCompletedSet.has(q.id)
+                        : todayCompletedSet.has(q.id);
                       return (
                         <View key={q.id} style={styles.priorityItemRow}>
                           <TouchableOpacity
@@ -618,7 +626,7 @@ export default function HomeScreen() {
                   onPress={() => router.push('/shadow-army')}
                 >
                   <Text style={styles.vaultTitle}>Shadow Army [ARISE]</Text>
-                  <Text style={styles.vaultSub}>{state.shadowSoldiers.length} Shadows · CP: {state.shadowSoldiers.reduce((a, s) => a + s.combatPower, 0)}</Text>
+                  <Text style={styles.vaultSub}>{state.shadowSoldiers.length} Shadows · CP: {totalShadowCp}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -786,7 +794,10 @@ export default function HomeScreen() {
         animationType="slide"
         onRequestClose={() => setManagePhasesModalVisible(false)}
       >
-        <View style={styles.phaseModalBackdrop}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.phaseModalBackdrop}
+        >
           <View style={styles.phaseModalCard}>
             <View style={styles.phaseModalHeader}>
               <Text style={styles.phaseModalTitle}>// MANAGE MISSION PHASES</Text>
@@ -860,7 +871,7 @@ export default function HomeScreen() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </CyberneticGridBackground>
   );
@@ -891,16 +902,29 @@ const styles = StyleSheet.create({
   },
   commandDeckContainer: {
     marginBottom: SYSTEM_SPACING.lg,
-    backgroundColor: 'rgba(11, 20, 38, 0.75)',
-    borderRadius: SYSTEM_RADII.md,
+    backgroundColor: SYSTEM_COLORS.surfaceGlass,
+    borderRadius: SYSTEM_RADII.lg,
     borderWidth: 1,
-    borderColor: 'rgba(66, 191, 255, 0.22)',
+    borderColor: SYSTEM_COLORS.borderCrisp,
     padding: SYSTEM_SPACING.md,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  commandDeckTopEdge: {
+    position: 'absolute',
+    top: 0,
+    left: 22,
+    right: 22,
+    height: 1.5,
+    backgroundColor: SYSTEM_COLORS.accentPrimary,
+    opacity: 0.55,
   },
   commandDeckHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginBottom: 10,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(66, 191, 255, 0.15)',
@@ -912,12 +936,14 @@ const styles = StyleSheet.create({
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     letterSpacing: 1.2,
     fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    flexShrink: 1,
   },
   commandDeckSub: {
     color: SYSTEM_COLORS.textMuted,
     fontSize: 9,
     fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
     letterSpacing: 0.8,
+    flexShrink: 1,
   },
   commandDeckRow: {
     flexDirection: 'row',
@@ -925,32 +951,32 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   cmdBtn: {
-    width: 106,
-    paddingVertical: 10,
+    width: 108,
+    paddingVertical: 11,
     paddingHorizontal: 8,
-    borderRadius: SYSTEM_RADII.sm,
-    backgroundColor: 'rgba(15, 23, 42, 0.8)',
+    borderRadius: SYSTEM_RADII.md,
+    backgroundColor: 'rgba(9, 15, 29, 0.9)',
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   cmdBtnCyan: {
-    borderColor: 'rgba(66, 191, 255, 0.45)',
+    borderColor: 'rgba(66, 191, 255, 0.52)',
   },
   cmdBtnPurple: {
-    borderColor: 'rgba(167, 139, 250, 0.45)',
+    borderColor: 'rgba(167, 139, 250, 0.52)',
   },
   cmdBtnGold: {
-    borderColor: 'rgba(245, 198, 106, 0.45)',
+    borderColor: 'rgba(245, 198, 106, 0.52)',
   },
   cmdBtnRed: {
-    borderColor: 'rgba(248, 113, 113, 0.45)',
+    borderColor: 'rgba(248, 113, 113, 0.52)',
   },
   cmdBtnGreen: {
-    borderColor: 'rgba(52, 211, 153, 0.45)',
+    borderColor: 'rgba(52, 211, 153, 0.52)',
   },
   cmdBtnBlue: {
-    borderColor: 'rgba(119, 140, 255, 0.45)',
+    borderColor: 'rgba(119, 140, 255, 0.52)',
   },
   cmdBtnGlyph: {
     fontSize: 18,
@@ -962,20 +988,24 @@ const styles = StyleSheet.create({
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     textAlign: 'center',
     letterSpacing: 0.4,
+    includeFontPadding: false,
   },
   cmdBtnTag: {
     color: SYSTEM_COLORS.accentPrimary,
     fontSize: 8,
     fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
-    marginTop: 2,
+    marginTop: 3,
+    includeFontPadding: false,
   },
   phaseNavContainer: {
     marginBottom: SYSTEM_SPACING.lg,
   },
   phaseNavHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginBottom: 6,
   },
   managePhasesBtn: {
@@ -998,13 +1028,15 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     letterSpacing: 1.2,
+    flex: 1,
+    minWidth: 140,
   },
   phaseNavRow: {
     flexDirection: 'row',
     gap: 8,
   },
   phaseNavPill: {
-    backgroundColor: SYSTEM_COLORS.card,
+    backgroundColor: SYSTEM_COLORS.surfaceGlass,
     borderWidth: 1,
     borderColor: SYSTEM_COLORS.borderSubtle,
     borderRadius: SYSTEM_RADII.pill,
@@ -1013,7 +1045,7 @@ const styles = StyleSheet.create({
   },
   phaseNavPillActive: {
     borderColor: SYSTEM_COLORS.accentPrimary,
-    backgroundColor: 'rgba(66, 191, 255, 0.15)',
+    backgroundColor: SYSTEM_COLORS.surfaceHoloStrong,
   },
   phaseNavPillText: {
     color: SYSTEM_COLORS.textSecondary,
@@ -1047,8 +1079,10 @@ const styles = StyleSheet.create({
   },
   briefingHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginBottom: 2,
   },
   briefingTitle: {
@@ -1057,6 +1091,8 @@ const styles = StyleSheet.create({
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     letterSpacing: 1,
     fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    flex: 1,
+    minWidth: 140,
   },
   briefingDateText: {
     color: SYSTEM_COLORS.textMuted,
@@ -1104,7 +1140,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
   },
   priorityItemText: {
-    flex: 1,
     color: SYSTEM_COLORS.textMain,
     fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
     lineHeight: 16,
@@ -1141,6 +1176,7 @@ const styles = StyleSheet.create({
   },
   phaseModalCard: {
     width: '100%',
+    maxHeight: '88%',
     backgroundColor: SYSTEM_COLORS.backgroundSecondary,
     borderWidth: 1,
     borderColor: SYSTEM_COLORS.accentPrimary,
@@ -1151,6 +1187,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     marginBottom: 4,
   },
   phaseModalTitle: {
@@ -1159,6 +1196,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     letterSpacing: 1,
+    flex: 1,
+    minWidth: 0,
   },
   phaseModalCloseText: {
     color: SYSTEM_COLORS.textMuted,
@@ -1292,7 +1331,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   vaultCard: {
-    width: '48%',
+    flexBasis: '47%',
+    flexGrow: 1,
     backgroundColor: SYSTEM_COLORS.backgroundSecondary,
     borderRadius: SYSTEM_RADII.sm,
     borderWidth: 1,

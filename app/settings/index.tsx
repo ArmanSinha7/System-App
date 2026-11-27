@@ -13,16 +13,29 @@ import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '
 import { useSystemState } from '../../src/hooks/useSystemState.ts';
 
 export default function SettingsScreen() {
-  const { state, logPlannedRestDay } = useSystemState();
+  const { state, driver, logPlannedRestDay } = useSystemState();
   const [biometricEnabled, setBiometricEnabled] = React.useState(true);
   const [restDayFeedback, setRestDayFeedback] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!driver) return;
+    try {
+      const row = driver.getFirst<{ value_json: string }>(
+        `SELECT value_json FROM app_settings WHERE key = 'biometric_lock_enabled'`
+      );
+      if (row) {
+        setBiometricEnabled(row.value_json !== 'false');
+      }
+    } catch {
+      // Ignore if setting missing
+    }
+  }, [driver]);
 
   const handleToggleBiometric = async () => {
     try {
       const hasHardware = await LocalAuthentication.hasHardwareAsync();
       if (!hasHardware) {
         Alert.alert('Hardware Notice', 'Biometric scanner hardware not detected on this device.');
-        setBiometricEnabled((b) => !b);
         return;
       }
       const isEnrolled = await LocalAuthentication.isEnrolledAsync();
@@ -35,8 +48,16 @@ export default function SettingsScreen() {
         fallbackLabel: 'Use device passcode',
       });
       if (auth.success) {
-        setBiometricEnabled((prev) => !prev);
-        Alert.alert('BIOMETRIC AUTHENTICATION', `Local biometric security ${!biometricEnabled ? 'ENABLED' : 'DISABLED'}.`);
+        const nextVal = !biometricEnabled;
+        setBiometricEnabled(nextVal);
+        if (driver) {
+          driver.run(
+            `INSERT INTO app_settings (key, value_json, updated_at) VALUES (?, ?, ?)
+             ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+            ['biometric_lock_enabled', String(nextVal), new Date().toISOString()]
+          );
+        }
+        Alert.alert('BIOMETRIC AUTHENTICATION', `Local biometric security ${nextVal ? 'ENABLED' : 'DISABLED'}.`);
       }
     } catch (err: any) {
       Alert.alert('Biometric Error', err.message);
@@ -59,15 +80,15 @@ export default function SettingsScreen() {
   };
 
   return (
-    <View style={styles.screen}>
-      <CyberneticGridBackground
-        lineColor="rgba(52, 211, 153, 0.08)"
-        gridOpacity={0.12}
-        animatedGrid={true}
-        showCrosshairs={true}
-        showCoordinates={true}
-      />
-      <AnimatedManaParticles particleColor="#34D399" count={12} speed="slow" />
+    <CyberneticGridBackground
+      style={styles.screen}
+      lineColor="rgba(52, 211, 153, 0.08)"
+      gridOpacity={0.12}
+      animatedGrid={true}
+      showCrosshairs={true}
+      showCoordinates={true}
+    >
+      <AnimatedManaParticles particleColor="#34D399" count={6} speed="slow" />
 
       <ScrollView contentContainerStyle={styles.content}>
         {/* Security Shimmer Badges */}
@@ -115,10 +136,10 @@ export default function SettingsScreen() {
         </PulsingGlowBorder>
 
         {/* Recovery System & Planned Rest Protocol */}
-        <PulsingGlowBorder color="#34D399" statusTag="[VITALITY RECOVERY PROTOCOL]" pulse={true}>
+        <PulsingGlowBorder color="#34D399" statusTag="[VITALITY RECOVERY PROTOCOL]" pulse={false}>
           <View style={styles.cardInner}>
             <View style={styles.titleRow}>
-              <Text style={[styles.cardTitle, { color: SYSTEM_COLORS.success }]}>
+              <Text style={[styles.cardTitle, { color: SYSTEM_COLORS.success, flex: 1, minWidth: 0 }]}>
                 RECOVERY SYSTEM & PLANNED REST
               </Text>
               <ShimmerBadge
@@ -159,7 +180,7 @@ export default function SettingsScreen() {
           </View>
         </PulsingGlowBorder>
       </ScrollView>
-    </View>
+    </CyberneticGridBackground>
   );
 }
 
@@ -168,7 +189,9 @@ const styles = StyleSheet.create({
   content: { padding: SYSTEM_SPACING.md, paddingBottom: SYSTEM_SPACING.xxl, gap: SYSTEM_SPACING.md },
   badgeRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: SYSTEM_SPACING.xs,
   },
   cardInner: {
@@ -176,8 +199,10 @@ const styles = StyleSheet.create({
   },
   titleRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
   },
   cardTitle: {
     color: SYSTEM_COLORS.textMain,
@@ -218,11 +243,13 @@ const styles = StyleSheet.create({
   },
   infoRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
+    gap: 6,
     paddingVertical: 5,
   },
   infoKey: { color: SYSTEM_COLORS.textSecondary, fontSize: 11 },
-  infoVal: { color: SYSTEM_COLORS.accentPrimary, fontSize: 11, fontWeight: SYSTEM_TYPOGRAPHY.weights.bold },
+  infoVal: { color: SYSTEM_COLORS.accentPrimary, fontSize: 11, fontWeight: SYSTEM_TYPOGRAPHY.weights.bold, flexShrink: 1 },
   restDesc: {
     color: SYSTEM_COLORS.textSecondary,
     fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,

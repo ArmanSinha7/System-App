@@ -9,6 +9,8 @@ import {
   Modal,
   StyleSheet,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { HologramCard } from '../../src/components/HologramCard.tsx';
 import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
@@ -115,18 +117,35 @@ const MatrixRowCard = React.memo(function MatrixRowCard({
         </View>
 
         <View style={styles.slotBadgesRow}>
-          <ShimmerBadge
-            rank={slotRank}
-            text={`${row.completionRatePct}%`}
-            color={slotColor}
-            size="sm"
-          />
+          <View
+            style={{
+              paddingHorizontal: 7,
+              paddingVertical: 2,
+              borderRadius: 6,
+              borderWidth: 1,
+              borderColor: slotColor,
+              backgroundColor: 'rgba(10, 16, 30, 0.8)',
+            }}
+          >
+            <Text style={{ color: slotColor, fontSize: 10, fontWeight: '800' }}>
+              {slotRank} • {row.completionRatePct}%
+            </Text>
+          </View>
           {row.longestStreak > 0 && (
-            <ShimmerBadge
-              text={`${row.longestStreak}D`}
-              color={SYSTEM_COLORS.achievementGold}
-              size="sm"
-            />
+            <View
+              style={{
+                paddingHorizontal: 7,
+                paddingVertical: 2,
+                borderRadius: 6,
+                borderWidth: 1,
+                borderColor: SYSTEM_COLORS.achievementGold,
+                backgroundColor: 'rgba(245, 198, 106, 0.14)',
+              }}
+            >
+              <Text style={{ color: SYSTEM_COLORS.achievementGold, fontSize: 10, fontWeight: '800' }}>
+                {row.longestStreak}D
+              </Text>
+            </View>
           )}
         </View>
       </View>
@@ -196,7 +215,10 @@ const MatrixRowCard = React.memo(function MatrixRowCard({
 
 export default function HabitMatrixScreen() {
   const { systemsRepo, deleteHabitMatrixItem, openQuickQuestModal } = useSystemState();
-  const currentYearMonth = React.useMemo(() => new Date().toISOString().slice(0, 7), []);
+  const currentYearMonth = React.useMemo(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  }, []);
 
   const [matrixData, setMatrixData] = React.useState<{
     yearMonth: string;
@@ -233,15 +255,45 @@ export default function HabitMatrixScreen() {
     (habitId: string, day: number, currentCompleted: boolean) => {
       if (!systemsRepo) return;
       SystemHaptics.tap();
+      const nextDone = !currentCompleted;
+      setMatrixData((prev) => {
+        const updatedRows = prev.rows.map((r) => {
+          if (r.habitId !== habitId) return r;
+          const prevDays: number[] = Array.isArray(r.completedDays) ? r.completedDays : [];
+          const nextDays = nextDone
+            ? prevDays.includes(day)
+              ? prevDays
+              : [...prevDays, day].sort((a, b) => a - b)
+            : prevDays.filter((d) => d !== day);
+          const count = nextDays.length;
+          const target = Math.max(1, r.targetDaysPerMonth || 1);
+          const rate = Math.min(100, Math.round((count / target) * 100));
+          return {
+            ...r,
+            completedDays: nextDays,
+            completedDaysCount: count,
+            completionRatePct: rate,
+          };
+        });
+        const totalPct =
+          updatedRows.length > 0
+            ? Math.round(updatedRows.reduce((acc, r) => acc + (r.completionRatePct || 0), 0) / updatedRows.length)
+            : 0;
+        return {
+          ...prev,
+          rows: updatedRows,
+          overallCompletionPct: totalPct,
+        };
+      });
       try {
         systemsRepo.toggleHabitMatrixCell({
           habitId,
           yearMonth: currentYearMonth,
           dayOfMonth: day,
-          completed: !currentCompleted,
+          completed: nextDone,
         });
-        loadMatrix();
       } catch (err: any) {
+        loadMatrix();
         Alert.alert('Error', err.message);
       }
     },
@@ -434,7 +486,7 @@ export default function HabitMatrixScreen() {
       showCoordinates={true}
       style={styles.screen}
     >
-      <AnimatedManaParticles particleColor="#42BFFF" count={12} speed="slow" />
+      <AnimatedManaParticles particleColor="#42BFFF" count={6} speed="slow" />
 
       <FlatList
         data={filteredRows}
@@ -471,7 +523,11 @@ export default function HabitMatrixScreen() {
         animationType="fade"
         onRequestClose={() => setAddModalOpen(false)}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalOverlay}
+        >
+          <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <View style={styles.modalCard}>
             <Text style={styles.modalTag}>
               SLOT ALLOCATION #{nextAvailableSlot ?? '--'}
@@ -544,7 +600,8 @@ export default function HabitMatrixScreen() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </Modal>
     </CyberneticGridBackground>
   );
@@ -556,6 +613,7 @@ const styles = StyleSheet.create({
   headerBlock: { marginBottom: SYSTEM_SPACING.xs },
   badgeHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: SYSTEM_SPACING.sm,
@@ -563,6 +621,7 @@ const styles = StyleSheet.create({
   },
   actionRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     marginTop: SYSTEM_SPACING.sm,
   },
@@ -655,8 +714,10 @@ const styles = StyleSheet.create({
   },
   slotTopBar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginBottom: 6,
   },
   statusTagText: {
@@ -664,6 +725,8 @@ const styles = StyleSheet.create({
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
     fontWeight: '800',
     letterSpacing: 0.7,
+    flex: 1,
+    minWidth: 120,
   },
   slotActionGroup: {
     flexDirection: 'row',
@@ -702,14 +765,17 @@ const styles = StyleSheet.create({
   },
   slotHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginBottom: 4,
   },
   slotTitleGroup: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
+    minWidth: 150,
     marginRight: 8,
   },
   slotNumberBadge: {
@@ -733,8 +799,10 @@ const styles = StyleSheet.create({
   },
   slotTelemetryRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginBottom: 8,
     paddingBottom: 4,
     borderBottomWidth: 1,

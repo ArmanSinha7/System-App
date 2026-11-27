@@ -317,12 +317,15 @@ const styles = StyleSheet.create({
   },
   filterRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 6,
     marginVertical: SYSTEM_SPACING.sm,
   },
   filterChip: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: 68,
     paddingVertical: 6,
+    paddingHorizontal: 8,
     borderRadius: SYSTEM_RADII.sm,
     backgroundColor: 'rgba(15, 23, 42, 0.7)',
     borderWidth: 1,
@@ -381,12 +384,15 @@ const styles = StyleSheet.create({
   },
   itemHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: 6,
     marginBottom: 4,
   },
   nameBlock: {
     flex: 1,
+    minWidth: 120,
     paddingRight: 6,
   },
   itemName: {

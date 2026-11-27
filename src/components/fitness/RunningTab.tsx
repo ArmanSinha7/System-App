@@ -39,10 +39,11 @@ export const RunningTab = React.memo(function RunningTab({
       Alert.alert('INVALID INPUT', 'Please enter valid distance and duration.');
       return;
     }
+    const rpeClamped = Math.min(10, Math.max(1, parseInt(runRpe, 10) || 7));
     onLogRun({
       distanceKm: dist,
       durationMinutes: dur,
-      perceivedExertion: parseInt(runRpe, 10) || 7,
+      perceivedExertion: rpeClamped,
       targetMilestone: 'continuous_tempo',
       notes: `${runNotes} (Est. Burn: ${Math.round(dist * 65)} kcal)`,
     });
@@ -63,15 +64,15 @@ export const RunningTab = React.memo(function RunningTab({
       >
         <View style={styles.runInputRow}>
           <View style={styles.inputCol}>
-            <Text style={styles.inputLabel}>DISTANCE (KM)</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={styles.inputLabel}>DISTANCE (KM)</Text>
             <TextInput style={styles.numericInput} keyboardType="numeric" value={runDistanceKm} onChangeText={setRunDistanceKm} />
           </View>
           <View style={styles.inputCol}>
-            <Text style={styles.inputLabel}>DURATION (MIN)</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={styles.inputLabel}>DURATION (MIN)</Text>
             <TextInput style={styles.numericInput} keyboardType="numeric" value={runDurationMin} onChangeText={setRunDurationMin} />
           </View>
           <View style={styles.inputCol}>
-            <Text style={styles.inputLabel}>EXERTION (1-10)</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={styles.inputLabel}>EXERTION (1-10)</Text>
             <TextInput style={styles.numericInput} keyboardType="numeric" value={runRpe} onChangeText={setRunRpe} />
           </View>
         </View>
@@ -127,9 +128,9 @@ export const RunningTab = React.memo(function RunningTab({
         ) : (
           runningSessions.map((rs) => (
             <View key={rs.id} style={styles.historyRow}>
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.historyTitle}>
-                  {rs.distanceKm} km in {rs.durationMinutes} min ({rs.avgPaceMinKm.toFixed(2)} /km)
+                  {rs.distanceKm} km in {rs.durationMinutes} min ({Number(rs.avgPaceMinKm ?? 0).toFixed(2)} /km)
                 </Text>
                 <Text style={styles.historySub}>
                   {rs.sessionDate} • {rs.estimatedCalories ?? 0} kcal • +{rs.awardedXp} XP
@@ -151,8 +152,8 @@ export const RunningTab = React.memo(function RunningTab({
 
 const styles = StyleSheet.create({
   tabContent: { gap: SYSTEM_SPACING.md },
-  runInputRow: { flexDirection: 'row', gap: 8, marginBottom: 10 },
-  inputCol: { flex: 1 },
+  runInputRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
+  inputCol: { flexBasis: '30%', flexGrow: 1, minWidth: 85 },
   inputLabel: { color: '#94A3B8', fontSize: 9, fontWeight: '800', marginBottom: 4 },
   numericInput: {
     backgroundColor: '#070B14',

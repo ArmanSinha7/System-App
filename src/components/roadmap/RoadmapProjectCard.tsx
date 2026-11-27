@@ -106,8 +106,15 @@ export const RoadmapProjectCard = React.memo(
   (prev, next) => {
     return (
       prev.project.id === next.project.id &&
+      prev.project.title === next.project.title &&
+      prev.project.description === next.project.description &&
+      prev.project.tier === next.project.tier &&
+      prev.project.xpReward === next.project.xpReward &&
       prev.project.isCompleted === next.project.isCompleted &&
-      prev.project.status === next.project.status
+      prev.project.status === next.project.status &&
+      prev.onToggle === next.onToggle &&
+      prev.onDelete === next.onDelete &&
+      prev.onCreateQuest === next.onCreateQuest
     );
   }
 );
@@ -226,8 +233,10 @@ const styles = StyleSheet.create({
   },
   projectFooterRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255, 255, 255, 0.06)',
     paddingTop: 8,

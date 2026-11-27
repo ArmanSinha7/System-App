@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ScrollView, View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, Modal } from 'react-native';
+import { ScrollView, View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, Modal, KeyboardAvoidingView, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { HologramCard } from '../../src/components/HologramCard.tsx';
 import { XpProgressBar } from '../../src/components/XpProgressBar.tsx';
@@ -8,7 +8,6 @@ import { AttributeDistributionCard } from '../../src/components/AttributeDistrib
 import { TitleSelectionModal } from '../../src/components/TitleSelectionModal.tsx';
 import { HardworkingCharacterHeroCard } from '../../src/components/HardworkingCharacterHeroCard.tsx';
 import { EditHunterProfileModal } from '../../src/components/EditHunterProfileModal.tsx';
-import { ModeTransitionView } from '../../src/components/common/ModeTransitionView.tsx';
 import { MotivationalContextBanner } from '../../src/components/common/MotivationalContextBanner.tsx';
 import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
 import {
@@ -78,6 +77,13 @@ export default function PlayerScreen() {
     }
   }, [state?.profile]);
 
+  const feedbackTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  React.useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    };
+  }, []);
+
   const lifeBalanceScores = React.useMemo(() => {
     if (!playerRepo || activeTab !== 'RADAR') {
       return {
@@ -92,12 +98,17 @@ export default function PlayerScreen() {
       };
     }
     return playerRepo.getLifeBalanceScores();
-  }, [playerRepo, activeTab, state?.profile.updatedAt]);
+  }, [playerRepo, activeTab, state?.domainVersions.player]);
 
   const assessmentHistory = React.useMemo(() => {
     if (!playerRepo || activeTab !== 'BASELINE') return [];
     return playerRepo.listAssessmentHistory();
-  }, [playerRepo, activeTab, state?.profile.updatedAt]);
+  }, [playerRepo, activeTab, state?.domainVersions.player]);
+
+  const handleOpenProfileModal = React.useCallback(() => {
+    SystemHaptics.tap();
+    setProfileModalVisible(true);
+  }, []);
 
   if (!state) {
     return (
@@ -110,7 +121,7 @@ export default function PlayerScreen() {
   const { profile, branches, personalRecords } = state;
   const numericHeight = parseFloat(heightCm) || 174;
   const numericWeight = parseFloat(weightKg) || 69;
-  const computedBmi = calculateBmi(numericHeight, numericWeight);
+  const computedBmi = numericHeight > 0 && numericWeight > 0 ? calculateBmi(numericHeight, numericWeight) : 0;
 
   const hunterRankTier: SystemRankTier =
     profile.currentLevel >= 25
@@ -148,7 +159,8 @@ export default function PlayerScreen() {
         confirmBaseline: true,
       });
       setSaveFeedback('PLAYER BASELINE LOCKED & COMMITTED TO SQLITE');
-      setTimeout(() => setSaveFeedback(null), 3500);
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+      feedbackTimerRef.current = setTimeout(() => setSaveFeedback(null), 3500);
     } catch (err: any) {
       Alert.alert('Error', err.message);
     }
@@ -161,7 +173,7 @@ export default function PlayerScreen() {
       animatedGrid={true}
     >
       <AnimatedManaParticles
-        count={14}
+        count={6}
         particleColor="#A78BFA"
         speed="normal"
       />
@@ -183,14 +195,8 @@ export default function PlayerScreen() {
             themeAura={profile.themeAura || '#42BFFF'}
             licenseId={`HL-7092-LV${profile.currentLevel}`}
             verificationHash="0x9F42A1...C884"
-            onPress={() => {
-              SystemHaptics.tap();
-              setProfileModalVisible(true);
-            }}
-            onEditPress={() => {
-              SystemHaptics.tap();
-              setProfileModalVisible(true);
-            }}
+            onPress={handleOpenProfileModal}
+            onEditPress={handleOpenProfileModal}
           />
 
           <TouchableOpacity
@@ -386,7 +392,6 @@ export default function PlayerScreen() {
           </TouchableOpacity>
         </View>
 
-        <ModeTransitionView modeKey={activeTab}>
         {/* SECTION 1: HUNTER STATS & AP */}
         {activeTab === 'STATS' && (
           <>
@@ -728,12 +733,14 @@ export default function PlayerScreen() {
             </HologramCard>
           </>
         )}
-        </ModeTransitionView>
       </ScrollView>
 
       {/* Modal: Add Personal Record */}
       <Modal visible={prModalVisible} transparent animationType="fade" onRequestClose={() => setPrModalVisible(false)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(4,8,16,0.88)', justifyContent: 'center', padding: 16 }}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1, backgroundColor: 'rgba(4,8,16,0.88)', justifyContent: 'center', padding: 16 }}
+        >
           <View style={{ backgroundColor: '#0D1526', borderRadius: 14, borderWidth: 1.5, borderColor: '#F5C66A', padding: 16 }}>
             <Text style={{ color: '#F5C66A', fontSize: 10, fontWeight: '800' }}>HALL OF FAME</Text>
             <Text style={{ color: '#FFF', fontSize: 16, fontWeight: '900', marginBottom: 10 }}>LOG PERSONAL RECORD</Text>
@@ -799,7 +806,7 @@ export default function PlayerScreen() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Title Selection Modal */}
@@ -883,7 +890,9 @@ const styles = StyleSheet.create({
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
     fontSize: 10.5,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
-    letterSpacing: 0.8,
+    letterSpacing: 0.6,
+    flexShrink: 1,
+    textAlign: 'center',
   },
   gaugeCluster: {
     gap: 12,
@@ -901,7 +910,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: SYSTEM_COLORS.borderSubtle,
     paddingVertical: 10,
+    paddingHorizontal: 6,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   tabBtnActive: {
     borderColor: SYSTEM_COLORS.accentPrimary,
@@ -911,7 +922,8 @@ const styles = StyleSheet.create({
     color: SYSTEM_COLORS.textSecondary,
     fontSize: 10,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
-    letterSpacing: 0.8,
+    letterSpacing: 0.6,
+    textAlign: 'center',
   },
   tabBtnTextActive: {
     color: SYSTEM_COLORS.accentPrimary,
@@ -920,6 +932,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     backgroundColor: 'rgba(15, 23, 42, 0.6)',
     padding: SYSTEM_SPACING.sm,
     borderRadius: SYSTEM_RADII.sm,
@@ -928,18 +941,21 @@ const styles = StyleSheet.create({
   },
   titleInfoCol: {
     flex: 1,
+    minWidth: 0,
   },
   titleWithBadgeRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
     marginTop: 2,
   },
   activeTitleDisplay: {
     color: SYSTEM_COLORS.achievementGold,
     fontSize: SYSTEM_TYPOGRAPHY.sizes.md,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
-    letterSpacing: 1.2,
+    letterSpacing: 1.0,
+    flexShrink: 1,
   },
   changeTitleBtn: {
     backgroundColor: 'rgba(245, 198, 106, 0.15)',
@@ -1142,8 +1158,9 @@ const styles = StyleSheet.create({
   },
   guildHubTile: {
     flex: 1,
+    minWidth: 0,
     paddingVertical: 12,
-    paddingHorizontal: 8,
+    paddingHorizontal: 4,
     borderRadius: SYSTEM_RADII.md,
     backgroundColor: SYSTEM_COLORS.backgroundSecondary,
     borderWidth: 1,
@@ -1155,10 +1172,10 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   guildHubTitle: {
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: '800',
     fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
-    letterSpacing: 0.8,
+    letterSpacing: 0.4,
     textAlign: 'center',
   },
   guildHubSubtitle: {
@@ -1196,11 +1213,14 @@ const styles = StyleSheet.create({
   },
   awakeningTextCol: {
     flex: 1,
+    minWidth: 0,
   },
   awakeningHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 6,
     marginBottom: 4,
   },
   awakeningTitle: {
@@ -1209,6 +1229,8 @@ const styles = StyleSheet.create({
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     letterSpacing: 0.8,
     fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    flex: 1,
+    minWidth: 140,
   },
   awakeningSub: {
     color: SYSTEM_COLORS.textSecondary,

@@ -42,11 +42,16 @@ export const MotivationalContextBanner = React.memo(function MotivationalContext
   const posters = React.useMemo(() => getMotivationalPostersByContext(context), [context]);
   const [index, setIndex] = React.useState(0);
   const [galleryOpen, setGalleryOpen] = React.useState(false);
+  const [modalPosterId, setModalPosterId] = React.useState<string | null>(null);
   const fadeAnim = React.useRef(new Animated.Value(1)).current;
   const scanAnim = React.useRef(new Animated.Value(0)).current;
   const isFocused = useSafeIsFocused();
 
-  const poster = posters[index % posters.length] ?? MOTIVATIONAL_GALLERY[0];
+  const safePosters = posters.length > 0 ? posters : MOTIVATIONAL_GALLERY;
+  const safeIndex = safePosters.length > 0 ? index % safePosters.length : 0;
+  const poster = safePosters[safeIndex] ?? MOTIVATIONAL_GALLERY[0];
+  const modalPoster =
+    (modalPosterId ? MOTIVATIONAL_GALLERY.find((g) => g.id === modalPosterId) : null) ?? poster;
 
   React.useEffect(() => {
     if (!isFocused) {
@@ -73,15 +78,16 @@ export const MotivationalContextBanner = React.memo(function MotivationalContext
 
   const cyclePoster = React.useCallback(
     (delta: number) => {
+      if (safePosters.length === 0) return;
       fadeAnim.setValue(0.45);
-      setIndex((prev) => (prev + delta + posters.length) % posters.length);
+      setIndex((prev) => (prev + delta + safePosters.length) % safePosters.length);
       Animated.timing(fadeAnim, {
         toValue: 1,
         duration: 220,
         useNativeDriver: true,
       }).start();
     },
-    [posters.length, fadeAnim]
+    [safePosters.length, fadeAnim]
   );
 
   if (!poster) return null;
@@ -102,13 +108,17 @@ export const MotivationalContextBanner = React.memo(function MotivationalContext
 
         <TouchableOpacity
           activeOpacity={0.9}
-          onPress={() => setGalleryOpen(true)}
+          onPress={() => {
+            setModalPosterId(poster.id);
+            setGalleryOpen(true);
+          }}
           style={[styles.mediaFrame, compact && styles.mediaFrameCompact]}
         >
           <Animated.View style={[styles.imageWrap, { opacity: fadeAnim }]}>
             <Image
               source={poster.source}
               resizeMode="cover"
+              fadeDuration={0}
               style={styles.mediaImage}
             />
             {/* Multi-layer edge scrims: blends light manuscripts into the dark HUD without muting legibility */}
@@ -121,14 +131,16 @@ export const MotivationalContextBanner = React.memo(function MotivationalContext
             <View style={styles.edgeFrame} />
           </Animated.View>
           <View style={styles.tagPill}>
-            <Text style={[styles.tagText, { color: poster.accentColor }]}>{poster.tag}</Text>
+            <Text numberOfLines={1} style={[styles.tagText, { color: poster.accentColor }]}>
+              {poster.tag}
+            </Text>
           </View>
         </TouchableOpacity>
 
         <View style={styles.textCol}>
           <View style={styles.topRow}>
-            <Text style={[styles.eyebrow, { color: poster.accentColor }]}>
-              CHRONICLE ARCHIVE ({(index % posters.length) + 1}/{posters.length})
+            <Text numberOfLines={1} style={[styles.eyebrow, { color: poster.accentColor, flex: 1, minWidth: 0, marginRight: 6 }]}>
+              CHRONICLE ARCHIVE ({safeIndex + 1}/{safePosters.length})
             </Text>
             <View style={styles.cycleControls}>
               <TouchableOpacity onPress={() => cyclePoster(-1)} style={styles.cycleBtn}>
@@ -150,7 +162,13 @@ export const MotivationalContextBanner = React.memo(function MotivationalContext
           )}
 
           <View style={styles.actionsRow}>
-            <TouchableOpacity onPress={() => setGalleryOpen(true)} style={styles.viewBtn}>
+            <TouchableOpacity
+              onPress={() => {
+                setModalPosterId(poster.id);
+                setGalleryOpen(true);
+              }}
+              style={styles.viewBtn}
+            >
               <Text style={styles.viewBtnText}>FULL GALLERY</Text>
             </TouchableOpacity>
             {onForgeQuest && (
@@ -176,9 +194,9 @@ export const MotivationalContextBanner = React.memo(function MotivationalContext
         <View style={styles.modalBackdrop}>
           <View style={styles.modalContainer}>
             <View style={styles.modalHeader}>
-              <View>
+              <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
                 <Text style={styles.modalEyebrow}>CHRONICLE POSTER VAULT</Text>
-                <Text style={styles.modalTitle}>Hunter Mindset Gallery (20 Posters)</Text>
+                <Text style={styles.modalTitle}>Hunter Mindset Gallery ({MOTIVATIONAL_GALLERY.length} Posters)</Text>
               </View>
               <TouchableOpacity
                 onPress={() => setGalleryOpen(false)}
@@ -188,59 +206,60 @@ export const MotivationalContextBanner = React.memo(function MotivationalContext
               </TouchableOpacity>
             </View>
 
-            <View style={[styles.heroPreviewFrame, { borderColor: poster.accentColor }]}>
-              <Image
-                source={poster.source}
-                resizeMode="contain"
-                style={styles.heroPreviewImg}
-              />
-              <View style={styles.heroCaptionBox}>
-                <Text style={[styles.heroTag, { color: poster.accentColor }]}>{poster.tag}</Text>
-                <Text style={styles.heroTitle}>{poster.title}</Text>
-                <Text style={styles.heroCaption}>{poster.caption}</Text>
-                {onForgeQuest && (
-                  <TouchableOpacity
-                    onPress={() => {
-                      setGalleryOpen(false);
-                      onForgeQuest(poster);
-                    }}
-                    style={[styles.modalQuestCta, { backgroundColor: poster.accentColor }]}
-                  >
-                    <Text style={styles.modalQuestCtaText}>⚔️ FORGE QUEST FROM POSTER</Text>
-                  </TouchableOpacity>
-                )}
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <View style={[styles.heroPreviewFrame, { borderColor: modalPoster.accentColor }]}>
+                <Image
+                  source={modalPoster.source}
+                  resizeMode="contain"
+                  fadeDuration={0}
+                  style={styles.heroPreviewImg}
+                />
+                <View style={styles.heroCaptionBox}>
+                  <Text style={[styles.heroTag, { color: modalPoster.accentColor }]}>{modalPoster.tag}</Text>
+                  <Text style={styles.heroTitle}>{modalPoster.title}</Text>
+                  <Text style={styles.heroCaption}>{modalPoster.caption}</Text>
+                  {onForgeQuest && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setGalleryOpen(false);
+                        setTimeout(() => onForgeQuest(modalPoster), 250);
+                      }}
+                      style={[styles.modalQuestCta, { backgroundColor: modalPoster.accentColor }]}
+                    >
+                      <Text style={styles.modalQuestCtaText}>⚔️ FORGE QUEST FROM POSTER</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
               </View>
-            </View>
 
-            <Text style={styles.stripHeading}>TAP ANY POSTER TO INSPECT</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.stripScroll}>
-              {MOTIVATIONAL_GALLERY.map((item) => {
-                const selected = item.id === poster.id;
-                const ctxIndex = posters.findIndex((p) => p.id === item.id);
-                return (
-                  <TouchableOpacity
-                    key={item.id}
-                    onPress={() => {
-                      if (ctxIndex >= 0) {
-                        setIndex(ctxIndex);
-                      } else {
-                        const globalIdx = MOTIVATIONAL_GALLERY.findIndex((g) => g.id === item.id);
-                        setIndex(Math.max(0, globalIdx));
-                      }
-                    }}
-                    style={[
-                      styles.thumbCard,
-                      selected && { borderColor: item.accentColor, borderWidth: 2 },
-                    ]}
-                  >
-                    <Image source={item.source} resizeMode="cover" style={styles.thumbImg} />
-                    <View style={styles.thumbTint} />
-                    <Text style={styles.thumbTitle} numberOfLines={1}>
-                      {item.tag}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
+              <Text style={styles.stripHeading}>TAP ANY POSTER TO INSPECT</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.stripScroll}>
+                {MOTIVATIONAL_GALLERY.map((item) => {
+                  const selected = item.id === modalPoster.id;
+                  const ctxIndex = safePosters.findIndex((p) => p.id === item.id);
+                  return (
+                    <TouchableOpacity
+                      key={item.id}
+                      onPress={() => {
+                        setModalPosterId(item.id);
+                        if (ctxIndex >= 0) {
+                          setIndex(ctxIndex);
+                        }
+                      }}
+                      style={[
+                        styles.thumbCard,
+                        selected && { borderColor: item.accentColor, borderWidth: 2 },
+                      ]}
+                    >
+                      <Image source={item.source} resizeMode="cover" fadeDuration={0} style={styles.thumbImg} />
+                      <View style={styles.thumbTint} />
+                      <Text style={styles.thumbTitle} numberOfLines={1}>
+                        {item.tag}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
             </ScrollView>
           </View>
         </View>
@@ -405,6 +424,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(66,191,255,0.4)',
     padding: 14,
+    maxHeight: '88%',
   },
   modalHeader: {
     flexDirection: 'row',

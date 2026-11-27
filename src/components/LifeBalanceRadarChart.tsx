@@ -9,13 +9,17 @@ interface LifeBalanceRadarChartProps {
 }
 
 export const LifeBalanceRadarChart = React.memo(function LifeBalanceRadarChart({ scores }: LifeBalanceRadarChartProps) {
+  const cleanScore = (val: unknown) => {
+    const n = Number(val);
+    return Number.isFinite(n) ? Math.min(10, Math.max(0, n)) : 0;
+  };
   const axes = [
-    { label: 'ACADEMICS', value: scores.academics, color: SYSTEM_COLORS.accentPrimary, glyph: '📐' },
-    { label: 'CAREER', value: scores.career, color: SYSTEM_COLORS.accentSecondary, glyph: '💼' },
-    { label: 'FITNESS', value: scores.fitness, color: SYSTEM_COLORS.success, glyph: '⚡' },
-    { label: 'DISCIPLINE', value: scores.discipline, color: SYSTEM_COLORS.achievementGold, glyph: '🛡️' },
-    { label: 'SOCIAL LIFE', value: scores.socialLife, color: '#38BDF8', glyph: '🤝' },
-    { label: 'PERSONAL DEV', value: scores.personalDevelopment, color: '#A78BFA', glyph: '🔮' },
+    { label: 'ACADEMICS', value: cleanScore(scores?.academics), color: SYSTEM_COLORS.accentPrimary, glyph: '📐' },
+    { label: 'CAREER', value: cleanScore(scores?.career), color: SYSTEM_COLORS.accentSecondary, glyph: '💼' },
+    { label: 'FITNESS', value: cleanScore(scores?.fitness), color: SYSTEM_COLORS.success, glyph: '⚡' },
+    { label: 'DISCIPLINE', value: cleanScore(scores?.discipline), color: SYSTEM_COLORS.achievementGold, glyph: '🛡️' },
+    { label: 'SOCIAL LIFE', value: cleanScore(scores?.socialLife), color: '#38BDF8', glyph: '🤝' },
+    { label: 'PERSONAL DEV', value: cleanScore(scores?.personalDevelopment), color: '#A78BFA', glyph: '🔮' },
   ];
 
   const totalPoints = axes.reduce((acc, a) => acc + a.value, 0);
@@ -105,10 +109,10 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   axisLabelContainer: {
-    width: 110,
+    width: 96,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
   },
   axisGlyph: {
     fontSize: 11,

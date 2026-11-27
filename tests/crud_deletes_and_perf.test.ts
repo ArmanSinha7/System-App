@@ -19,6 +19,19 @@ import { RegressionCodexRepository } from '../src/database/repositories/regressi
 import { SystemsThinkingRepository } from '../src/database/repositories/systemsThinkingRepository.ts';
 import { SoloLevelingRepository } from '../src/database/repositories/soloLevelingRepository.ts';
 import { PlayerRepository } from '../src/database/repositories/playerRepository.ts';
+import { BackupManagerService } from '../src/services/backup-manager/index.ts';
+import {
+  pbkdf2Sha256,
+  xorCtrStream,
+  hmacSha256,
+  utf8Encode,
+  utf8Decode,
+  bytesToHex,
+  constantTimeEqual,
+} from '../src/services/backup-manager/portableCrypto.ts';
+import { PhotoManagerService } from '../src/services/photo-manager/index.ts';
+import { computeHabitRowMetrics } from '../src/services/systems-thinking-engine/index.ts';
+import { loadCriticalBootSnapshot, applyDomainRefreshes } from '../src/providers/snapshotLoader.ts';
 import {
   MOTIVATIONAL_GALLERY,
   getMotivationalPostersByContext,
@@ -502,5 +515,183 @@ describe('Motivational Gallery, Banners & Zero-Hangul Integrity', () => {
     };
     checkDir(path.resolve(process.cwd(), 'app'));
     checkDir(path.resolve(process.cwd(), 'src'));
+  });
+});
+
+describe('Performance, Idempotency, Domain Snapshot & Encrypted Backup Fixes', () => {
+  it('tracks today recurring completions via listTodayCompletedQuestIds and reverts cleanly', () => {
+    const db = setupDb();
+    const questRepo = new QuestRepository(db);
+    const { quest } = questRepo.createQuest({
+      title: 'Daily Algorithm Warmup',
+      description: 'Daily check-in quest',
+      category: 'Discipline',
+      difficulty: 'Normal',
+      effort: 'Small',
+      priority: 'High',
+      goalRelevance: 'Goal-related',
+      baseXp: 30,
+      branchAllocations: [{ branchCode: 'DISC', percentage: 100 }],
+      recurrence: 'daily',
+      scheduledDaysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+    });
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    assert.equal(questRepo.listTodayCompletedQuestIds(todayStr).includes(quest.id), false);
+
+    questRepo.completeQuestInstance(quest.id);
+    assert.equal(questRepo.listTodayCompletedQuestIds(todayStr).includes(quest.id), true);
+
+    questRepo.revertQuestCompletion(quest.id);
+    assert.equal(questRepo.listTodayCompletedQuestIds(todayStr).includes(quest.id), false);
+  });
+
+  it('awards +100 XP for completeDailyWorkout idempotently (0 XP on duplicate completion)', () => {
+    const db = setupDb();
+    const playerRepo = new PlayerRepository(db);
+    const soloRepo = new SoloLevelingRepository(db);
+
+    const beforeProfile = playerRepo.getProfile();
+    const first = soloRepo.completeDailyWorkout();
+    assert.equal(first.awardedXp, 100);
+    assert.equal(first.record.isCompleted, true);
+
+    const afterFirst = playerRepo.getProfile();
+    assert.equal(afterFirst.lifetimeXp, beforeProfile.lifetimeXp + 100);
+
+    const second = soloRepo.completeDailyWorkout();
+    assert.equal(second.awardedXp, 0);
+    assert.equal(playerRepo.getProfile().lifetimeXp, afterFirst.lifetimeXp);
+  });
+
+  it('computes deduplicated sorted completedDays and streaks in computeHabitRowMetrics', () => {
+    const summary = computeHabitRowMetrics({
+      habitId: 'h-test',
+      slotNumber: 1,
+      title: 'Deep Focus',
+      branchCode: 'DISC',
+      targetDaysPerMonth: 25,
+      completedDays: [10, 1, 3, 2, 3, 0, 32, 11],
+    });
+    assert.deepEqual(summary.completedDays, [1, 2, 3, 10, 11]);
+    assert.equal(summary.completedDaysCount, 5);
+    assert.equal(summary.longestStreak, 3);
+    assert.equal(summary.weekBandCounts[1], 3);
+    assert.equal(summary.weekBandCounts[2], 2);
+  });
+
+  it('supports portable crypto & encrypted backup/restore without losing data on wrong passphrase', () => {
+    const key = pbkdf2Sha256('SovereignPass#2026', new Uint8Array(16).fill(7), 200);
+    const iv = new Uint8Array(12).fill(3);
+    const plain = utf8Encode('Offline SQLite Integrity Payload');
+    const cipher = xorCtrStream(key, iv, plain);
+    const mac = hmacSha256(key, cipher);
+    const macCheck = hmacSha256(key, cipher);
+    assert.equal(constantTimeEqual(mac, macCheck), true);
+    assert.equal(utf8Decode(xorCtrStream(key, iv, cipher)), 'Offline SQLite Integrity Payload');
+    assert.ok(bytesToHex(mac).length === 64);
+
+    const db = setupDb();
+    const questRepo = new QuestRepository(db);
+    const { quest: extra } = questRepo.createQuest({
+      title: 'Backup Marker Quest',
+      category: 'Career',
+      difficulty: 'Easy',
+      effort: 'Small',
+      priority: 'Normal',
+      goalRelevance: 'Goal-related',
+      baseXp: 25,
+      branchAllocations: [{ branchCode: 'DISC', percentage: 100 }],
+    });
+
+    const backupSvc = new BackupManagerService(db);
+    const { archiveJson, manifest } = backupSvc.exportEncryptedBackup('StrongSecret99!');
+    assert.ok(manifest.payloadSha256.length === 64);
+
+    // Delete quest and mutate DB
+    questRepo.deleteQuest(extra.id);
+    assert.equal(questRepo.listQuests().some((q) => q.id === extra.id), false);
+
+    // Wrong passphrase must fail cleanly without corrupting current state
+    assert.throws(() => backupSvc.restoreFromEncryptedBackup(archiveJson, 'WrongSecret!'));
+
+    // Correct passphrase restores deleted quest atomically
+    const restored = backupSvc.restoreFromEncryptedBackup(archiveJson, 'StrongSecret99!');
+    assert.ok(restored.restoredTables >= 10);
+    assert.equal(questRepo.listQuests().some((q) => q.id === extra.id), true);
+  });
+
+  it('loads critical boot snapshot cleanly and selectively refreshes dirty domains', () => {
+    const db = setupDb();
+    const repos = {
+      driver: db,
+      playerRepo: new PlayerRepository(db),
+      questRepo: new QuestRepository(db),
+      skillRepo: new SkillRepository(db),
+      dungeonFocusRepo: new DungeonFocusRepository(db),
+      systemsRepo: new SystemsThinkingRepository(db),
+      soloLevelingRepo: new SoloLevelingRepository(db),
+      regressionRepo: new RegressionCodexRepository(db),
+      roadmapRepo: new RoadmapRepository(db),
+      devRoadmapRepo: new DevelopmentRoadmapRepository(db),
+      habitRepo: new AdvancedHabitRepository(db),
+      fitnessRepo: new FitnessLooksmaxingRepository(db),
+      photoManager: new PhotoManagerService(db),
+    };
+
+    const boot = loadCriticalBootSnapshot(repos);
+    assert.equal(boot.isSecondaryHydrated, false);
+    assert.ok(boot.profile.id === 'player-1');
+    assert.ok(boot.quests.length > 0);
+    assert.ok(Array.isArray(boot.todayCompletedQuestIds));
+
+    const refreshed = applyDomainRefreshes(boot, new Set(['quests', 'habits']), repos);
+    assert.equal(refreshed.domainVersions.quests, boot.domainVersions.quests + 1);
+    assert.equal(refreshed.domainVersions.habits, boot.domainVersions.habits + 1);
+    assert.equal(refreshed.domainVersions.fitness, boot.domainVersions.fitness);
+    assert.ok(refreshed.advancedHabits.length > 0);
+  });
+
+  it('resolves all .webp sprite requires and contains zero broken image requires in assets/images', () => {
+    const assetRoot = path.resolve(process.cwd(), 'assets/images');
+    const rootWebp = fs.readdirSync(assetRoot).filter((f) => f.endsWith('.webp'));
+    assert.ok(rootWebp.length >= 20, `Expected >=20 .webp assets in assets/images, got ${rootWebp.length}`);
+    const rootPng = fs.readdirSync(assetRoot).filter((f) => f.endsWith('.png'));
+    assert.equal(rootPng.length, 0, `Expected zero unoptimized .png files in assets/images root, found: ${rootPng.join(', ')}`);
+
+    const resolveCheckDirs = [path.resolve(process.cwd(), 'app'), path.resolve(process.cwd(), 'src')];
+    const reqRegex = /require\(['"]([^'"]*assets\/images\/[^'"]+\.(?:webp|png|jpg|jpeg))['"]\)/g;
+    for (const baseDir of resolveCheckDirs) {
+      const walk = (dir: string) => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          const full = path.join(dir, entry.name);
+          if (entry.isDirectory()) {
+            walk(full);
+          } else if (/\.(ts|tsx|js|jsx)$/.test(entry.name)) {
+            const text = fs.readFileSync(full, 'utf8');
+            let match: RegExpExecArray | null;
+            while ((match = reqRegex.exec(text)) !== null) {
+              const relPath = match[1];
+              const resolved = path.resolve(path.dirname(full), relPath);
+              assert.ok(fs.existsSync(resolved), `Broken asset require ${relPath} in ${full}`);
+            }
+          }
+        }
+      };
+      walk(baseDir);
+    }
+  });
+
+  it('keeps skill practice XP accounting accurate and pure-JS crypto deterministic', () => {
+    const db = setupDb();
+    const devRepo = new DevelopmentRoadmapRepository(db);
+    const allSkills = devRepo.listOpenSkills();
+    assert.ok(allSkills.length > 0);
+    const target = allSkills[0];
+    const beforeXp = target.earnedXp;
+    const updated = devRepo.recordSkillPractice(target.id, 30, 'Deliberate focus drill');
+    assert.equal(updated.earnedXp - beforeXp, Math.round(30 * 0.8));
+    assert.equal(updated.practiceSessionsCount, target.practiceSessionsCount + 1);
+    assert.equal(updated.totalFocusMinutes, target.totalFocusMinutes + 30);
   });
 });

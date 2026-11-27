@@ -90,6 +90,7 @@ export interface HabitMatrixRowSummary {
   title: string;
   branchCode: AttributeCode;
   targetDaysPerMonth: number;
+  completedDays: number[];
   completedDaysCount: number;
   completionRatePct: number;
   currentStreak: number;
@@ -532,6 +533,7 @@ export function computeHabitRowMetrics(params: {
     title: params.title,
     branchCode: params.branchCode,
     targetDaysPerMonth: params.targetDaysPerMonth,
+    completedDays: uniqueDays,
     completedDaysCount,
     completionRatePct,
     currentStreak,

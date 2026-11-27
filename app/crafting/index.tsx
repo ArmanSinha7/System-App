@@ -9,8 +9,11 @@ import {
   TextInput,
   Modal,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../../src/theme/tokens.ts';
 import {
   CyberneticGridBackground,
@@ -27,6 +30,7 @@ const RELIC_FORGE_BANNER = require('../../assets/images/banners/relic_forge.jpg'
 
 export default function CraftingScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const {
     state,
     craftRelic,
@@ -116,9 +120,13 @@ export default function CraftingScreen() {
       return;
     }
 
-    const f = parseInt(customFocusReq, 10) || 1;
-    const l = parseInt(customLearningReq, 10) || 1;
-    const e = parseInt(customEnduranceReq, 10) || 1;
+    const parseTokenCost = (raw: string) => {
+      const n = parseInt(raw, 10);
+      return Number.isFinite(n) && n >= 0 ? n : 1;
+    };
+    const f = parseTokenCost(customFocusReq);
+    const l = parseTokenCost(customLearningReq);
+    const e = parseTokenCost(customEnduranceReq);
 
     try {
       createCustomCraftingRecipe({
@@ -166,7 +174,7 @@ export default function CraftingScreen() {
       <AnimatedManaParticles count={16} particleColor="#A855F7" speed="slow" />
 
       {/* Screen Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top + 8, 24) }]}>
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => {
@@ -180,8 +188,12 @@ export default function CraftingScreen() {
         </TouchableOpacity>
 
         <View style={styles.headerTitleContainer}>
-          <Text style={styles.headerSubtitle}>// SOVEREIGN TRANSMUTATION</Text>
-          <Text style={styles.headerTitle}>THE FORGE // RELIC & EMBLEM CRAFTING</Text>
+          <Text numberOfLines={1} ellipsizeMode="tail" style={styles.headerSubtitle}>
+            // SOVEREIGN TRANSMUTATION
+          </Text>
+          <Text numberOfLines={1} ellipsizeMode="tail" style={styles.headerTitle}>
+            THE FORGE // RELIC CRAFTING
+          </Text>
         </View>
 
         <TouchableOpacity
@@ -198,7 +210,10 @@ export default function CraftingScreen() {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom + 24, 60) },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {/* Dark Fantasy Forge Banner */}
@@ -216,6 +231,7 @@ export default function CraftingScreen() {
         >
           <Image
             source={RELIC_FORGE_BANNER}
+            fadeDuration={0}
             style={{ width: '100%', height: '100%' }}
             resizeMode="cover"
           />
@@ -287,12 +303,14 @@ export default function CraftingScreen() {
                 <Text style={[styles.tokenName, { color: '#38BDF8' }]}>FOCUS TOKENS</Text>
                 <Text style={styles.tokenSource}>Deep work & repetition drills &gt;= 80% quality</Text>
               </View>
-              <TouchableOpacity
-                style={styles.simulateTokenBtn}
-                onPress={() => handleSimulateToken('focus')}
-              >
-                <Text style={[styles.simulateTokenText, { color: '#38BDF8' }]}>+1 TEST</Text>
-              </TouchableOpacity>
+              {__DEV__ && (
+                <TouchableOpacity
+                  style={styles.simulateTokenBtn}
+                  onPress={() => handleSimulateToken('focus')}
+                >
+                  <Text style={[styles.simulateTokenText, { color: '#38BDF8' }]}>+1 TEST</Text>
+                </TouchableOpacity>
+              )}
             </View>
             <View style={styles.tokenValueRow}>
               <Text style={[styles.tokenAmount, { color: '#38BDF8' }]}>{focusTokens}</Text>
@@ -310,12 +328,14 @@ export default function CraftingScreen() {
                 <Text style={[styles.tokenName, { color: '#F5C66A' }]}>LEARNING TOKENS</Text>
                 <Text style={styles.tokenSource}>Knowledge Codex reviews &amp; skill mastery</Text>
               </View>
-              <TouchableOpacity
-                style={styles.simulateTokenBtn}
-                onPress={() => handleSimulateToken('learning')}
-              >
-                <Text style={[styles.simulateTokenText, { color: '#F5C66A' }]}>+1 TEST</Text>
-              </TouchableOpacity>
+              {__DEV__ && (
+                <TouchableOpacity
+                  style={styles.simulateTokenBtn}
+                  onPress={() => handleSimulateToken('learning')}
+                >
+                  <Text style={[styles.simulateTokenText, { color: '#F5C66A' }]}>+1 TEST</Text>
+                </TouchableOpacity>
+              )}
             </View>
             <View style={styles.tokenValueRow}>
               <Text style={[styles.tokenAmount, { color: '#F5C66A' }]}>{learningTokens}</Text>
@@ -333,12 +353,14 @@ export default function CraftingScreen() {
                 <Text style={[styles.tokenName, { color: '#34D399' }]}>ENDURANCE TOKENS</Text>
                 <Text style={styles.tokenSource}>Physical conditioning &amp; boss raids</Text>
               </View>
-              <TouchableOpacity
-                style={styles.simulateTokenBtn}
-                onPress={() => handleSimulateToken('endurance')}
-              >
-                <Text style={[styles.simulateTokenText, { color: '#34D399' }]}>+1 TEST</Text>
-              </TouchableOpacity>
+              {__DEV__ && (
+                <TouchableOpacity
+                  style={styles.simulateTokenBtn}
+                  onPress={() => handleSimulateToken('endurance')}
+                >
+                  <Text style={[styles.simulateTokenText, { color: '#34D399' }]}>+1 TEST</Text>
+                </TouchableOpacity>
+              )}
             </View>
             <View style={styles.tokenValueRow}>
               <Text style={[styles.tokenAmount, { color: '#34D399' }]}>{enduranceTokens}</Text>
@@ -486,7 +508,10 @@ export default function CraftingScreen() {
         animationType="fade"
         onRequestClose={() => setIsCustomModalOpen(false)}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalOverlay}
+        >
           <View style={styles.modalContainer}>
             <View style={styles.modalHeader}>
               <View>
@@ -628,7 +653,7 @@ export default function CraftingScreen() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* FORGED CELEBRATION MODAL */}
@@ -642,6 +667,7 @@ export default function CraftingScreen() {
           <PulsingGlowBorder
             color={SYSTEM_COLORS.achievementGold}
             statusTag="FORGE AWAKENING"
+            pulse={false}
             style={styles.celebrationBox}
           >
             <View style={styles.celebrationContent}>
@@ -694,7 +720,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: SYSTEM_SPACING.lg,
+    gap: 8,
+    paddingHorizontal: SYSTEM_SPACING.md,
     paddingTop: 56,
     paddingBottom: SYSTEM_SPACING.md,
     borderBottomWidth: 1,
@@ -725,6 +752,8 @@ const styles = StyleSheet.create({
   },
   headerTitleContainer: {
     alignItems: 'center',
+    flex: 1,
+    minWidth: 0,
   },
   headerSubtitle: {
     color: '#A855F7',

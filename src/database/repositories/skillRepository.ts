@@ -12,11 +12,6 @@ export class SkillRepository {
 
   constructor(driver: SqlDatabaseDriver) {
     this.driver = driver;
-    try {
-      this.driver.run('ALTER TABLE skill_nodes ADD COLUMN revision_count INTEGER DEFAULT 0;');
-    } catch {
-      // Column already exists
-    }
   }
 
   public listBranches(): SkillBranchRecord[] {
@@ -118,33 +113,28 @@ export class SkillRepository {
 
       const newlyUnlockedNodeIds: string[] = [];
       if (isNowCompleted) {
-        // Check all locked nodes in the same branch to see if all their prerequisites are now completed
-        const lockedNodes = this.driver.getAll<any>(
-          'SELECT id FROM skill_nodes WHERE is_unlocked = 0'
+        // Batch-find all locked nodes whose prerequisites are now 100% completed (avoids N+1 queries)
+        const unlockable = this.driver.getAll<{ id: string }>(
+          `SELECT sn.id
+           FROM skill_nodes sn
+           WHERE sn.is_unlocked = 0
+             AND EXISTS (SELECT 1 FROM skill_node_prerequisites p WHERE p.node_id = sn.id)
+             AND NOT EXISTS (
+               SELECT 1
+               FROM skill_node_prerequisites p
+               JOIN skill_nodes dep ON dep.id = p.prerequisite_node_id
+               WHERE p.node_id = sn.id AND dep.is_completed = 0
+             )`
         );
 
-        for (const candidate of lockedNodes) {
-          const prereqs = this.driver.getAll<{ prerequisite_node_id: string }>(
-            'SELECT prerequisite_node_id FROM skill_node_prerequisites WHERE node_id = ?',
-            [candidate.id]
+        if (unlockable.length > 0) {
+          const placeholders = unlockable.map(() => '?').join(',');
+          this.driver.run(
+            `UPDATE skill_nodes SET is_unlocked = 1, unlocked_at = ? WHERE id IN (${placeholders})`,
+            [now, ...unlockable.map((u) => u.id)]
           );
-
-          if (prereqs.length > 0) {
-            const incompleteCount = this.driver.getFirst<{ cnt: number }>(
-              `SELECT COUNT(*) as cnt
-               FROM skill_node_prerequisites p
-               JOIN skill_nodes n ON n.id = p.prerequisite_node_id
-               WHERE p.node_id = ? AND n.is_completed = 0`,
-              [candidate.id]
-            );
-
-            if ((incompleteCount?.cnt ?? 0) === 0) {
-              this.driver.run(
-                'UPDATE skill_nodes SET is_unlocked = 1, unlocked_at = ? WHERE id = ?',
-                [now, candidate.id]
-              );
-              newlyUnlockedNodeIds.push(candidate.id);
-            }
+          for (const u of unlockable) {
+            newlyUnlockedNodeIds.push(u.id);
           }
         }
       }

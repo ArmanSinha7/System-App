@@ -644,10 +644,25 @@ export class DevelopmentRoadmapRepository {
 
   public getRoadmapAnalytics(preloaded?: {
     stages?: RoadmapStageRecord[];
+    projects?: PortfolioProjectRecord[];
     roles?: CareerRoleRecord[];
+    skills?: OpenSkillRecord[];
   }): RoadmapAnalyticsMetrics {
+    const stages = preloaded?.stages ?? this.listStages();
+    const stageBreakdown = stages.map((s) => ({
+      stageNumber: s.stageNumber,
+      title: s.title,
+      percentage: s.percentage,
+      completed: s.completedTopicsCount,
+      total: s.totalTopicsCount,
+      earnedXp: s.earnedXp,
+      totalXp: s.totalXp,
+      accentColor: s.accentColor,
+    }));
+
+    // Single lightweight topic aggregate only for weighted global % + hours
     const topicStats = this.driver.getFirst<any>(
-      `SELECT 
+      `SELECT
          COUNT(*) as total_topics,
          SUM(CASE WHEN is_completed = 1 THEN 1 ELSE 0 END) as completed_topics,
          SUM(weight) as total_weight,
@@ -662,42 +677,47 @@ export class DevelopmentRoadmapRepository {
     const completedWeight = Number(topicStats?.completed_weight ?? 0);
     const overallPercentage = totalWeight > 0 ? Math.round((completedWeight / totalWeight) * 100) : 0;
 
-    const stages = preloaded?.stages ?? this.listStages();
-    const stageBreakdown = stages.map((s) => ({
-      stageNumber: s.stageNumber,
-      title: s.title,
-      percentage: s.percentage,
-      completed: s.completedTopicsCount,
-      total: s.totalTopicsCount,
-      earnedXp: s.earnedXp,
-      totalXp: s.totalXp,
-      accentColor: s.accentColor,
-    }));
-
-    // Project breakdown
-    const projStats = this.driver.getAll<any>(
-      'SELECT tier, is_completed, COUNT(*) as cnt FROM portfolio_projects GROUP BY tier, is_completed'
-    );
-
+    // Project breakdown (zero extra queries when preloaded)
     let microTotal = 0, microCompleted = 0;
     let coreTotal = 0, coreCompleted = 0;
     let prodTotal = 0, prodCompleted = 0;
     let eliteTotal = 0, eliteCompleted = 0;
 
-    for (const r of projStats) {
-      const count = Number(r.cnt);
-      if (r.tier === 'Micro') {
-        microTotal += count;
-        if (r.is_completed) microCompleted += count;
-      } else if (r.tier === 'Core') {
-        coreTotal += count;
-        if (r.is_completed) coreCompleted += count;
-      } else if (r.tier === 'Production') {
-        prodTotal += count;
-        if (r.is_completed) prodCompleted += count;
-      } else if (r.tier === 'Elite') {
-        eliteTotal += count;
-        if (r.is_completed) eliteCompleted += count;
+    if (preloaded?.projects) {
+      for (const p of preloaded.projects) {
+        if (p.tier === 'Micro') {
+          microTotal += 1;
+          if (p.isCompleted) microCompleted += 1;
+        } else if (p.tier === 'Core') {
+          coreTotal += 1;
+          if (p.isCompleted) coreCompleted += 1;
+        } else if (p.tier === 'Production') {
+          prodTotal += 1;
+          if (p.isCompleted) prodCompleted += 1;
+        } else if (p.tier === 'Elite') {
+          eliteTotal += 1;
+          if (p.isCompleted) eliteCompleted += 1;
+        }
+      }
+    } else {
+      const projStats = this.driver.getAll<any>(
+        'SELECT tier, is_completed, COUNT(*) as cnt FROM portfolio_projects GROUP BY tier, is_completed'
+      );
+      for (const r of projStats) {
+        const count = Number(r.cnt);
+        if (r.tier === 'Micro') {
+          microTotal += count;
+          if (r.is_completed) microCompleted += count;
+        } else if (r.tier === 'Core') {
+          coreTotal += count;
+          if (r.is_completed) coreCompleted += count;
+        } else if (r.tier === 'Production') {
+          prodTotal += count;
+          if (r.is_completed) prodCompleted += count;
+        } else if (r.tier === 'Elite') {
+          eliteTotal += count;
+          if (r.is_completed) eliteCompleted += count;
+        }
       }
     }
 
@@ -705,9 +725,9 @@ export class DevelopmentRoadmapRepository {
     const completedProj = microCompleted + coreCompleted + prodCompleted + eliteCompleted;
     const overallProjectsPercentage = totalProj > 0 ? Math.round((completedProj / totalProj) * 100) : 0;
 
-    const activeSkillsCount = this.driver.getFirst<any>(
-      'SELECT COUNT(*) as cnt FROM open_skills WHERE is_active = 1'
-    )?.cnt ?? 0;
+    const activeSkillsCount = preloaded?.skills
+      ? preloaded.skills.filter((s) => s.isActive).length
+      : (this.driver.getFirst<any>('SELECT COUNT(*) as cnt FROM open_skills WHERE is_active = 1')?.cnt ?? 0);
 
     const roles = preloaded?.roles ?? this.listCareerRoles();
     const targetRoles = roles.filter((r) => r.isTarget);

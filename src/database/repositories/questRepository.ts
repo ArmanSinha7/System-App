@@ -51,16 +51,6 @@ export class QuestRepository {
 
   constructor(driver: SqlDatabaseDriver) {
     this.driver = driver;
-    try {
-      this.driver.run('ALTER TABLE quests ADD COLUMN scheduled_days_of_week TEXT DEFAULT "[]";');
-    } catch {
-      // Column already exists
-    }
-    try {
-      this.driver.run('ALTER TABLE quests ADD COLUMN is_custom_daily INTEGER DEFAULT 0;');
-    } catch {
-      // Column already exists
-    }
   }
 
   public createQuest(params: CreateQuestParams): {
@@ -224,10 +214,11 @@ export class QuestRepository {
         throw new Error(`Duplicate completion prevented: Quest instance ${instance.id} is already completed.`);
       }
 
+      const keyPrefix = `quest_instance:${quest.id}:${instance.instanceDate}`;
       const instanceRecompletionCount =
         this.driver.getFirst<{ cnt: number }>(
-          'SELECT COUNT(*) as cnt FROM xp_ledger WHERE idempotency_key LIKE ?',
-          [`quest_instance:${quest.id}:${instance.instanceDate}%`]
+          'SELECT COUNT(*) as cnt FROM xp_ledger WHERE idempotency_key >= ? AND idempotency_key < ?',
+          [keyPrefix, `${keyPrefix}\uffff`]
         )?.cnt || 0;
 
       const idempotencyKey =
@@ -601,6 +592,19 @@ export class QuestRepository {
       'SELECT * FROM xp_ledger ORDER BY created_at DESC LIMIT ?',
       [limit]
     );
+  }
+
+  /**
+   * Returns quest IDs completed on the given local/UTC occurrence date (YYYY-MM-DD),
+   * enabling accurate Claimed/Undo state on recurring daily/weekly quests.
+   */
+  public listTodayCompletedQuestIds(occurrenceDate?: string): string[] {
+    const dateKey = (occurrenceDate ?? new Date().toISOString()).slice(0, 10);
+    const rows = this.driver.getAll<{ quest_id: string }>(
+      "SELECT quest_id FROM quest_instances WHERE instance_date = ? AND status = 'completed'",
+      [dateKey]
+    );
+    return rows.map((r) => r.quest_id);
   }
 
   private mapQuestRow(row: any): QuestRecord {

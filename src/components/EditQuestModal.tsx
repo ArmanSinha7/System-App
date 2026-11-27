@@ -6,6 +6,8 @@ import {
   TextInput,
   TouchableOpacity,
   ScrollView,
+  KeyboardAvoidingView,
+  Platform,
   StyleSheet,
   Alert,
 } from 'react-native';
@@ -17,6 +19,7 @@ import {
   ShimmerBadge,
   GlitchText,
 } from './effects/index.ts';
+import { SystemPressable } from './common/SystemPressable.tsx';
 import type {
   GoalRelevance,
   QuestCategory,
@@ -46,6 +49,39 @@ const DAYS_OF_WEEK = [
   { day: 6, label: 'SAT', full: 'Saturday' },
 ];
 
+const VALID_CATEGORIES: QuestCategory[] = [
+  'Academic',
+  'Technology',
+  'Physical',
+  'Career',
+  'Personal development',
+  'Health and fitness',
+  'Discipline',
+];
+const VALID_DIFFICULTIES: QuestDifficulty[] = ['Easy', 'Normal', 'Hard', 'Boss'];
+const VALID_EFFORTS: QuestEffort[] = ['Small', 'Medium', 'Large'];
+const VALID_RELEVANCE: GoalRelevance[] = ['General', 'Goal-related', 'Core life goal'];
+
+function normalizeDifficulty(val: string): QuestDifficulty {
+  if (VALID_DIFFICULTIES.includes(val as QuestDifficulty)) return val as QuestDifficulty;
+  if (val === 'Trivial') return 'Easy';
+  if (val === 'Extreme') return 'Boss';
+  return 'Normal';
+}
+
+function normalizeEffort(val: string): QuestEffort {
+  if (VALID_EFFORTS.includes(val as QuestEffort)) return val as QuestEffort;
+  if (val === 'Low') return 'Small';
+  if (val === 'High') return 'Large';
+  return 'Medium';
+}
+
+function normalizeRelevance(val: string): GoalRelevance {
+  if (VALID_RELEVANCE.includes(val as GoalRelevance)) return val as GoalRelevance;
+  if (val === 'Unrelated') return 'General';
+  return 'Goal-related';
+}
+
 export const EditQuestModal = React.memo(function EditQuestModal({
   visible,
   quest,
@@ -65,14 +101,14 @@ export const EditQuestModal = React.memo(function EditQuestModal({
   const [scheduledDays, setScheduledDays] = React.useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
 
   React.useEffect(() => {
-    if (quest) {
+    if (quest && visible) {
       setTitle(quest.title);
       setDescription(quest.description || '');
       setCategory(quest.category);
-      setDifficulty(quest.difficulty);
-      setEffort(quest.effort);
+      setDifficulty(normalizeDifficulty(quest.difficulty));
+      setEffort(normalizeEffort(quest.effort));
       setPriority(quest.priority);
-      setGoalRelevance(quest.goalRelevance);
+      setGoalRelevance(normalizeRelevance(quest.goalRelevance));
       setBaseXpStr(quest.baseXp.toString());
       setRecurrence(quest.recurrence);
       setScheduledDays(
@@ -81,18 +117,25 @@ export const EditQuestModal = React.memo(function EditQuestModal({
           : [0, 1, 2, 3, 4, 5, 6]
       );
     }
-  }, [quest]);
+  }, [quest, visible]);
 
-  if (!quest) return null;
+  const baseXp = Math.max(1, parseInt(baseXpStr, 10) || 40);
+  const calculatedXp = React.useMemo(() => {
+    if (!visible || !quest) return null;
+    try {
+      return calculateWeightedXp({
+        baseXp,
+        difficulty: normalizeDifficulty(difficulty),
+        effort: normalizeEffort(effort),
+        priority,
+        goalRelevance: normalizeRelevance(goalRelevance),
+      });
+    } catch {
+      return null;
+    }
+  }, [visible, quest, baseXp, difficulty, effort, priority, goalRelevance]);
 
-  const baseXp = parseInt(baseXpStr, 10) || 40;
-  const calculatedXp = calculateWeightedXp({
-    baseXp,
-    difficulty,
-    effort,
-    priority,
-    goalRelevance,
-  });
+  if (!visible || !quest) return null;
 
   const toggleDay = (day: number) => {
     SystemHaptics.tap();
@@ -187,8 +230,11 @@ export const EditQuestModal = React.memo(function EditQuestModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
-      <View style={styles.modalBackdrop}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.modalBackdrop}
+      >
         <View style={styles.sheetContainer}>
           <PulsingGlowBorder
             color={SYSTEM_COLORS.accentPrimary}
@@ -313,7 +359,7 @@ export const EditQuestModal = React.memo(function EditQuestModal({
                 <View style={styles.sectionDivider} />
                 <Text style={styles.fieldLabel}>CATEGORY</Text>
                 <View style={styles.pillRow}>
-                  {(['Academic', 'Professional', 'Fitness', 'Personal'] as QuestCategory[]).map((c) => (
+                  {VALID_CATEGORIES.map((c) => (
                     <TouchableOpacity
                       key={c}
                       style={[styles.pill, category === c && styles.pillActive]}
@@ -332,7 +378,7 @@ export const EditQuestModal = React.memo(function EditQuestModal({
                 {/* Difficulty */}
                 <Text style={styles.fieldLabel}>DIFFICULTY (WEIGHT: 0.35)</Text>
                 <View style={styles.pillRow}>
-                  {(['Trivial', 'Easy', 'Normal', 'Hard', 'Extreme'] as QuestDifficulty[]).map((d) => (
+                  {VALID_DIFFICULTIES.map((d) => (
                     <TouchableOpacity
                       key={d}
                       style={[styles.pill, difficulty === d && styles.pillActive]}
@@ -351,7 +397,7 @@ export const EditQuestModal = React.memo(function EditQuestModal({
                 {/* Effort */}
                 <Text style={styles.fieldLabel}>EFFORT LEVEL (WEIGHT: 0.25)</Text>
                 <View style={styles.pillRow}>
-                  {(['Low', 'Medium', 'High'] as QuestEffort[]).map((e) => (
+                  {VALID_EFFORTS.map((e) => (
                     <TouchableOpacity
                       key={e}
                       style={[styles.pill, effort === e && styles.pillActive]}
@@ -389,7 +435,7 @@ export const EditQuestModal = React.memo(function EditQuestModal({
                 {/* Goal Relevance */}
                 <Text style={styles.fieldLabel}>GOAL RELEVANCE (WEIGHT: 0.15)</Text>
                 <View style={styles.pillRow}>
-                  {(['Goal-related', 'Unrelated'] as GoalRelevance[]).map((g) => (
+                  {VALID_RELEVANCE.map((g) => (
                     <TouchableOpacity
                       key={g}
                       style={[styles.pill, goalRelevance === g && styles.pillActive]}
@@ -422,7 +468,7 @@ export const EditQuestModal = React.memo(function EditQuestModal({
                   <View style={styles.xpPreviewHeader}>
                     <Text style={styles.xpPreviewTag}>[ MATHEMATICAL INTEGRITY VERIFIED ]</Text>
                     <ShimmerBadge
-                      label={`+${calculatedXp.finalXp} XP`}
+                      label={`+${calculatedXp?.finalXp ?? baseXp} XP`}
                       color="#42BFFF"
                       size="sm"
                       variant="solid"
@@ -439,20 +485,20 @@ export const EditQuestModal = React.memo(function EditQuestModal({
 
                 {/* Action Buttons */}
                 <View style={styles.footerRow}>
-                  <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
+                  <SystemPressable style={styles.saveBtn} scaleTo={0.96} onPress={handleSave}>
                     <Text style={styles.saveBtnText}>LOCK & COMMIT DIRECTIVE</Text>
-                  </TouchableOpacity>
+                  </SystemPressable>
 
-                  <TouchableOpacity style={styles.deleteBtn} onPress={handleDelete}>
+                  <SystemPressable style={styles.deleteBtn} scaleTo={0.95} onPress={handleDelete}>
                     <Text style={styles.deleteBtnText}>PURGE</Text>
-                  </TouchableOpacity>
+                  </SystemPressable>
                 </View>
                 <View style={{ height: 40 }} />
               </ScrollView>
             </View>
           </PulsingGlowBorder>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 });
@@ -467,7 +513,7 @@ const styles = StyleSheet.create({
     maxHeight: '92%',
   },
   innerBox: {
-    backgroundColor: SYSTEM_COLORS.backgroundSecondary,
+    backgroundColor: SYSTEM_COLORS.surfaceGlassElevated,
     borderTopLeftRadius: SYSTEM_RADII.lg,
     borderTopRightRadius: SYSTEM_RADII.lg,
     padding: SYSTEM_SPACING.lg,
@@ -601,6 +647,7 @@ const styles = StyleSheet.create({
   },
   presetRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 6,
     marginBottom: 6,
   },

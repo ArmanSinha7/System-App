@@ -9,8 +9,11 @@ import {
   Modal,
   Animated,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   SYSTEM_COLORS,
   SYSTEM_RADII,
@@ -51,6 +54,7 @@ type DifficultyLevel = 'easy' | 'medium' | 'hard' | 'challenging';
 
 export default function RepetitionChamberScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const {
     state,
     recordRepetitionSession,
@@ -70,10 +74,12 @@ export default function RepetitionChamberScreen() {
   const [completedReps, setCompletedReps] = React.useState<number>(0);
   const [repTimestamps, setRepTimestamps] = React.useState<number[]>([]);
 
-  // Timer State
+  // Timestamp-calibrated timer state (survives frame drops / screen lock)
   const [elapsedSeconds, setElapsedSeconds] = React.useState<number>(0);
   const [isActive, setIsActive] = React.useState<boolean>(false);
   const [isPaused, setIsPaused] = React.useState<boolean>(false);
+  const startedAtRef = React.useRef<number | null>(null);
+  const baseElapsedRef = React.useRef<number>(0);
 
   // Big Rep Button Animation
   const repScaleAnim = React.useRef(new Animated.Value(1)).current;
@@ -86,20 +92,25 @@ export default function RepetitionChamberScreen() {
   const pastSessions = state?.repetitionSessions ?? [];
   const focusTokens = state?.masterAttributes?.focusTokens ?? 0;
 
-  // -------------------------------------------------------------
-  // Timer Effect
-  // -------------------------------------------------------------
   React.useEffect(() => {
-    let interval: NodeJS.Timeout | null = null;
-    if (isActive && !isPaused) {
-      interval = setInterval(() => {
-        setElapsedSeconds((prev) => prev + 1);
-      }, 1000);
-    } else if (interval) {
-      clearInterval(interval);
+    if (!isActive || isPaused) {
+      if (startedAtRef.current !== null) {
+        baseElapsedRef.current += Math.floor((Date.now() - startedAtRef.current) / 1000);
+        startedAtRef.current = null;
+        setElapsedSeconds(baseElapsedRef.current);
+      }
+      return;
     }
+
+    startedAtRef.current = Date.now();
+    const interval = setInterval(() => {
+      if (startedAtRef.current === null) return;
+      const runningDelta = Math.floor((Date.now() - startedAtRef.current) / 1000);
+      setElapsedSeconds(baseElapsedRef.current + runningDelta);
+    }, 1000);
+
     return () => {
-      if (interval) clearInterval(interval);
+      clearInterval(interval);
     };
   }, [isActive, isPaused]);
 
@@ -192,6 +203,8 @@ export default function RepetitionChamberScreen() {
 
   const handleResetCounter = () => {
     SystemHaptics.tap();
+    startedAtRef.current = null;
+    baseElapsedRef.current = 0;
     setCompletedReps(0);
     setRepTimestamps([]);
     setElapsedSeconds(0);
@@ -275,8 +288,18 @@ export default function RepetitionChamberScreen() {
 
   return (
     <CyberneticGridBackground style={styles.screen}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}
+      >
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingTop: Math.max(insets.top + 8, SYSTEM_SPACING.md),
+            paddingBottom: Math.max(insets.bottom + 24, 64),
+          },
+        ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
@@ -438,7 +461,7 @@ export default function RepetitionChamberScreen() {
                   style={styles.adjustBtn}
                   onPress={() => {
                     SystemHaptics.tap();
-                    setTimeLimitMinutes((p) => Math.max(1, p - 5));
+                    setTimeLimitMinutes((p) => Math.max(0, p - 5));
                   }}
                 >
                   <Text style={styles.adjustBtnText}>-5m</Text>
@@ -628,6 +651,7 @@ export default function RepetitionChamberScreen() {
         <PulsingGlowBorder
           color={completedReps >= targetReps ? SYSTEM_COLORS.achievementGold : SYSTEM_COLORS.accentPrimary}
           statusTag="[ REPETITION MATRIX // ACTIVE ]"
+          pulse={false}
           style={styles.repCounterCardWrapper}
         >
           <View style={styles.repCounterCard}>
@@ -832,6 +856,7 @@ export default function RepetitionChamberScreen() {
           )}
         </View>
       </ScrollView>
+      </KeyboardAvoidingView>
 
       {/* ------------------------------------------------------------- */}
       {/* GOLDEN MASTERY REWARD MODAL (When Quality Score >= 80%)       */}
