@@ -321,7 +321,7 @@ export default function QuestsScreen() {
 
   const createPreviewXp = modalVisible
     ? calculateWeightedXp({
-        baseXp: parseInt(baseXpStr, 10) || 40,
+        baseXp: Math.max(1, parseInt(baseXpStr, 10) || 40),
         difficulty,
         effort,
         priority,
@@ -334,7 +334,7 @@ export default function QuestsScreen() {
       Alert.alert('Validation Error', 'Quest title cannot be empty.');
       return;
     }
-    const baseXp = parseInt(baseXpStr, 10) || 40;
+    const baseXp = Math.max(1, parseInt(baseXpStr, 10) || 40);
     const branchAllocations: BranchXpAllocation[] = [
       { branchCode, percentage: 100 },
     ];
@@ -521,6 +521,7 @@ export default function QuestsScreen() {
 
   return (
     <CyberneticGridBackground
+      backdropRoute="quests"
       style={styles.screen}
       lineColor="rgba(66, 191, 255, 0.08)"
       animatedGrid={true}
@@ -555,7 +556,7 @@ export default function QuestsScreen() {
           initialNumToRender={6}
           maxToRenderPerBatch={6}
           windowSize={5}
-          removeClippedSubviews={true}
+          removeClippedSubviews={false}
           ListHeaderComponent={
             <View>
               {topCommandHeader}
@@ -686,7 +687,13 @@ export default function QuestsScreen() {
                       description={boss.description}
                       stages={boss.stages}
                       onDefeatStage={handleDefeatStage}
-                      onDeleteDungeon={() => deleteDungeonGate(boss.id)}
+                      onDeleteDungeon={() => {
+                        try {
+                          deleteDungeonGate(boss.id);
+                        } catch (err: any) {
+                          Alert.alert('SYSTEM NOTICE', err?.message || 'Unable to delete project dungeon.');
+                        }
+                      }}
                       onCreateQuest={() =>
                         openQuickQuestModal({
                           title: boss.title,
@@ -724,9 +731,13 @@ export default function QuestsScreen() {
                 statusTag="[ NEW DIRECTIVE // PROTOCOL ]"
                 pulse={false}
               >
-                <ScrollView contentContainerStyle={styles.modalContent} showsVerticalScrollIndicator={false}>
+                <ScrollView
+                  contentContainerStyle={styles.modalContent}
+                  showsVerticalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                >
                   <View style={styles.modalHeaderRow}>
-                    <View style={{ flex: 1 }}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={styles.modalHeaderTag}>SYSTEM PROTOCOL REGISTER</Text>
                       <GlitchText
                         text="ISSUE NEW SYSTEM DIRECTIVE"
@@ -781,7 +792,11 @@ export default function QuestsScreen() {
                             );
                           }}
                         >
-                          <Text style={[styles.dayPickerText, isSelected && styles.dayPickerTextActive]}>
+                          <Text
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            style={[styles.dayPickerText, isSelected && styles.dayPickerTextActive]}
+                          >
                             {dayLabel}
                           </Text>
                         </TouchableOpacity>
@@ -828,6 +843,8 @@ export default function QuestsScreen() {
                         value={baseXpStr}
                         onChangeText={setBaseXpStr}
                         keyboardType="numeric"
+                        placeholder="50"
+                        placeholderTextColor={SYSTEM_COLORS.textMuted}
                       />
                     </View>
                     <View style={styles.inputCol}>
@@ -1006,11 +1023,14 @@ const styles = StyleSheet.create({
   formulaNote: { color: SYSTEM_COLORS.textSecondary, fontSize: SYSTEM_TYPOGRAPHY.sizes.xs, lineHeight: 18, marginBottom: SYSTEM_SPACING.sm },
   deckButtonRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
     marginTop: SYSTEM_SPACING.xs,
   },
   newQuestBtn: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: 130,
+    minHeight: 40,
     backgroundColor: SYSTEM_COLORS.accentPrimary,
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 10,
@@ -1189,6 +1209,7 @@ const styles = StyleSheet.create({
   formulaCalc: { color: SYSTEM_COLORS.accentSecondary, fontSize: 10, fontFamily: 'monospace' },
   actionRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: SYSTEM_SPACING.xs,
     alignItems: 'center',
   },
@@ -1356,6 +1377,7 @@ const styles = StyleSheet.create({
   },
   dayPresetsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 6,
     marginBottom: 6,
   },
@@ -1401,16 +1423,27 @@ const styles = StyleSheet.create({
   smallChipActive: { borderColor: SYSTEM_COLORS.accentPrimary },
   smallChipText: { color: SYSTEM_COLORS.textSecondary, fontSize: 10 },
   smallChipTextActive: { color: SYSTEM_COLORS.accentPrimary, fontWeight: SYSTEM_TYPOGRAPHY.weights.bold },
-  modalBtnRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: SYSTEM_SPACING.lg },
-  modalCancelBtn: { flex: 1, paddingVertical: 10, alignItems: 'center', marginRight: 6 },
+  modalBtnRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', marginTop: SYSTEM_SPACING.lg },
+  modalCancelBtn: {
+    flexGrow: 1,
+    minWidth: 105,
+    minHeight: 40,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   modalCancelText: { color: SYSTEM_COLORS.textMuted, fontSize: SYSTEM_TYPOGRAPHY.sizes.xs },
   modalSaveBtn: {
-    flex: 1.5,
+    flexGrow: 1.5,
+    minWidth: 145,
+    minHeight: 40,
     backgroundColor: SYSTEM_COLORS.accentPrimary,
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 10,
+    paddingHorizontal: 10,
     alignItems: 'center',
-    marginLeft: 6,
+    justifyContent: 'center',
   },
   modalSaveText: { color: SYSTEM_COLORS.backgroundPrimary, fontSize: SYSTEM_TYPOGRAPHY.sizes.xs, fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy },
   filterBar: {

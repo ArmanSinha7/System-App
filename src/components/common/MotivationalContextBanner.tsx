@@ -45,7 +45,14 @@ export const MotivationalContextBanner = React.memo(function MotivationalContext
   const [modalPosterId, setModalPosterId] = React.useState<string | null>(null);
   const fadeAnim = React.useRef(new Animated.Value(1)).current;
   const scanAnim = React.useRef(new Animated.Value(0)).current;
+  const forgeTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const isFocused = useSafeIsFocused();
+
+  React.useEffect(() => {
+    return () => {
+      if (forgeTimerRef.current) clearTimeout(forgeTimerRef.current);
+    };
+  }, []);
 
   const safePosters = posters.length > 0 ? posters : MOTIVATIONAL_GALLERY;
   const safeIndex = safePosters.length > 0 ? index % safePosters.length : 0;
@@ -222,7 +229,8 @@ export const MotivationalContextBanner = React.memo(function MotivationalContext
                     <TouchableOpacity
                       onPress={() => {
                         setGalleryOpen(false);
-                        setTimeout(() => onForgeQuest(modalPoster), 250);
+                        if (forgeTimerRef.current) clearTimeout(forgeTimerRef.current);
+                        forgeTimerRef.current = setTimeout(() => onForgeQuest(modalPoster), 250);
                       }}
                       style={[styles.modalQuestCta, { backgroundColor: modalPoster.accentColor }]}
                     >
@@ -385,6 +393,7 @@ const styles = StyleSheet.create({
   },
   actionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     marginTop: 6,
   },

@@ -123,41 +123,55 @@ export default function FitnessScreen() {
 
   const handleGoalSelect = React.useCallback(
     (goalId: string) => {
-      saveTrainingProfile({ primaryPhysiqueGoal: goalId });
-      SystemHaptics.tap();
-      Alert.alert(
-        'PHYSIQUE PROTOCOL UPDATED',
-        `Primary training trajectory set to: ${goalId.toUpperCase()}`
-      );
+      try {
+        saveTrainingProfile({ primaryPhysiqueGoal: goalId });
+        SystemHaptics.tap();
+        Alert.alert(
+          'PHYSIQUE PROTOCOL UPDATED',
+          `Primary training trajectory set to: ${goalId.toUpperCase()}`
+        );
+      } catch (err: any) {
+        Alert.alert('SYSTEM NOTICE', err?.message || 'Unable to save physique goal.');
+      }
     },
     [saveTrainingProfile]
   );
 
   const handleSaveWeight = React.useCallback(
     (currentWeight: number, targetWeight: number) => {
-      saveTrainingProfile({
-        currentWeightKg: currentWeight,
-        targetWeightKg: targetWeight,
-      });
-      Alert.alert(
-        'SYSTEM WEIGHT PROFILE CALIBRATED',
-        `Target Weight set to ${targetWeight} kg (Current: ${currentWeight} kg). Body composition trajectory recalibrated.`
-      );
+      try {
+        const safeCurrent = Math.max(20, currentWeight);
+        const safeTarget = Math.max(20, targetWeight);
+        saveTrainingProfile({
+          currentWeightKg: safeCurrent,
+          targetWeightKg: safeTarget,
+        });
+        Alert.alert(
+          'SYSTEM WEIGHT PROFILE CALIBRATED',
+          `Target Weight set to ${safeTarget} kg (Current: ${safeCurrent} kg). Body composition trajectory recalibrated.`
+        );
+      } catch (err: any) {
+        Alert.alert('SYSTEM NOTICE', err?.message || 'Unable to calibrate target weight.');
+      }
     },
     [saveTrainingProfile]
   );
 
   const handleSelectArchetype = React.useCallback(
     (arch: PhysiqueArchetype) => {
-      setActiveArchetypeId(arch.id);
-      saveTrainingProfile({
-        targetWeightKg: arch.weightKg,
-        primaryPhysiqueGoal: arch.character,
-      });
-      Alert.alert(
-        'TARGET PHYSIQUE LOCKED',
-        `Target Body set to: ${arch.character.toUpperCase()} (${arch.name}). Target Weight adjusted to ${arch.weightKg} kg.`
-      );
+      try {
+        setActiveArchetypeId(arch.id);
+        saveTrainingProfile({
+          targetWeightKg: arch.weightKg,
+          primaryPhysiqueGoal: arch.character,
+        });
+        Alert.alert(
+          'TARGET PHYSIQUE LOCKED',
+          `Target Body set to: ${arch.character.toUpperCase()} (${arch.name}). Target Weight adjusted to ${arch.weightKg} kg.`
+        );
+      } catch (err: any) {
+        Alert.alert('SYSTEM NOTICE', err?.message || 'Unable to select physique archetype.');
+      }
     },
     [saveTrainingProfile]
   );
@@ -315,7 +329,7 @@ export default function FitnessScreen() {
   ];
 
   return (
-    <CyberneticGridBackground style={styles.screen} lineColor="rgba(66, 191, 255, 0.08)" animatedGrid={true}>
+    <CyberneticGridBackground backdropRoute="fitness" style={styles.screen} lineColor="rgba(66, 191, 255, 0.08)" animatedGrid={true}>
       <AnimatedManaParticles count={6} particleColor="#42BFFF" speed="normal" />
       {activeTab === 'EXERCISES' ? (
         <ExercisesTab

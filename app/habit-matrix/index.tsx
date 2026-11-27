@@ -12,6 +12,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HologramCard } from '../../src/components/HologramCard.tsx';
 import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
 import {
@@ -214,6 +215,7 @@ const MatrixRowCard = React.memo(function MatrixRowCard({
 });
 
 export default function HabitMatrixScreen() {
+  const insets = useSafeAreaInsets();
   const { systemsRepo, deleteHabitMatrixItem, openQuickQuestModal } = useSystemState();
   const currentYearMonth = React.useMemo(() => {
     const now = new Date();
@@ -480,6 +482,7 @@ export default function HabitMatrixScreen() {
 
   return (
     <CyberneticGridBackground
+      backdropRoute="habit_matrix"
       lineColor="rgba(66, 191, 255, 0.08)"
       animatedGrid={true}
       showCrosshairs={true}
@@ -509,11 +512,14 @@ export default function HabitMatrixScreen() {
             onCreateQuest={handleCreateQuestFromRow}
           />
         )}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: Math.max(insets.bottom, 16) + 64 },
+        ]}
         initialNumToRender={8}
         maxToRenderPerBatch={6}
         windowSize={5}
-        removeClippedSubviews
+        removeClippedSubviews={false}
       />
 
       {/* Modal: Add Matrix Habit Slot */}
@@ -561,6 +567,8 @@ export default function HabitMatrixScreen() {
                   keyboardType="numeric"
                   value={newTargetDays}
                   onChangeText={setNewTargetDays}
+                  placeholder="24"
+                  placeholderTextColor={SYSTEM_COLORS.textMuted}
                 />
               </View>
             </View>
@@ -626,13 +634,17 @@ const styles = StyleSheet.create({
     marginTop: SYSTEM_SPACING.sm,
   },
   primaryActionBtn: {
-    flex: 1.4,
+    flexGrow: 1.4,
+    minWidth: 165,
+    minHeight: 40,
     backgroundColor: 'rgba(52, 211, 153, 0.16)',
     borderWidth: 1,
     borderColor: '#34D399',
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 10,
+    paddingHorizontal: 10,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   primaryActionText: {
     color: '#34D399',
@@ -641,13 +653,17 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   secondaryQuestBtn: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: 120,
+    minHeight: 40,
     backgroundColor: 'rgba(66, 191, 255, 0.14)',
     borderWidth: 1,
     borderColor: '#42BFFF',
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 10,
+    paddingHorizontal: 10,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   secondaryQuestText: {
     color: '#42BFFF',
@@ -933,16 +949,21 @@ const styles = StyleSheet.create({
   },
   modalActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
     marginTop: 16,
   },
   cancelBtn: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: 105,
+    minHeight: 40,
     paddingVertical: 11,
+    paddingHorizontal: 10,
     borderRadius: SYSTEM_RADII.sm,
     borderWidth: 1,
     borderColor: 'rgba(148, 163, 184, 0.35)',
     alignItems: 'center',
+    justifyContent: 'center',
   },
   cancelText: {
     color: '#94A3B8',
@@ -950,11 +971,15 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   saveBtn: {
-    flex: 1.4,
+    flexGrow: 1.4,
+    minWidth: 145,
+    minHeight: 40,
     paddingVertical: 11,
+    paddingHorizontal: 10,
     borderRadius: SYSTEM_RADII.sm,
     backgroundColor: '#42BFFF',
     alignItems: 'center',
+    justifyContent: 'center',
   },
   saveText: {
     color: '#070B14',

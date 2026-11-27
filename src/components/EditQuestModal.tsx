@@ -260,7 +260,11 @@ export const EditQuestModal = React.memo(function EditQuestModal({
                 </TouchableOpacity>
               </View>
 
-              <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
+              <ScrollView
+                style={styles.body}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+              >
                 {/* Title */}
                 <Text style={styles.fieldLabel}>DIRECTIVE TITLE</Text>
                 <TextInput
@@ -699,15 +703,20 @@ const styles = StyleSheet.create({
   },
   footerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: SYSTEM_SPACING.sm,
     marginTop: SYSTEM_SPACING.sm,
   },
   saveBtn: {
-    flex: 2,
+    flexGrow: 2,
+    minWidth: 155,
+    minHeight: 40,
     backgroundColor: SYSTEM_COLORS.accentPrimary,
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 10,
+    paddingHorizontal: 10,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   saveBtnText: {
     color: SYSTEM_COLORS.backgroundPrimary,
@@ -716,13 +725,17 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   deleteBtn: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: 110,
+    minHeight: 40,
     backgroundColor: 'rgba(239, 68, 68, 0.15)',
     borderWidth: 1,
     borderColor: SYSTEM_COLORS.danger,
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 10,
+    paddingHorizontal: 10,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   deleteBtnText: {
     color: SYSTEM_COLORS.danger,

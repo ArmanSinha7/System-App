@@ -1,4 +1,5 @@
 import type { SqlDatabaseDriver } from '../client.ts';
+import { safeJsonParse } from '../../utils/safeJson.ts';
 import type {
   PlayerMasterAttributes,
   RegressionAttempt,
@@ -420,7 +421,7 @@ export class RegressionCodexRepository {
       linkedSkillId: r.linked_skill_id,
       linkedQuestId: r.linked_quest_id,
       linkedProjectId: r.linked_project_id,
-      tags: JSON.parse(r.tags || '[]'),
+      tags: safeJsonParse<string[]>(r.tags, []),
       isFavorite: r.is_favorite === 1,
       isBookmarked: r.is_bookmarked === 1,
       flashcardPrompt: r.flashcard_prompt,
@@ -848,20 +849,7 @@ export class RegressionCodexRepository {
   listDevelopmentArcs(): DevelopmentArc[] {
     this.ensureDefaultArcsSeeded();
     const rows = this.db.getAll<any>(`SELECT * FROM development_arcs ORDER BY start_date DESC;`);
-    return rows.map((r: any) => ({
-      id: r.id,
-      title: r.title,
-      theme: r.theme,
-      durationDays: r.duration_days,
-      startDate: r.start_date,
-      targetEndDate: r.target_end_date,
-      status: r.status,
-      goals: JSON.parse(r.goals_json || '[]'),
-      milestones: JSON.parse(r.milestones_json || '[]'),
-      endOfArcReview: r.end_of_arc_review,
-      completedAt: r.completed_at,
-      createdAt: r.created_at,
-    }));
+    return rows.map((r: any) => this.mapArcRow(r));
   }
 
   createDevelopmentArc(input: {
@@ -918,8 +906,8 @@ export class RegressionCodexRepository {
       startDate: r.start_date,
       targetEndDate: r.target_end_date,
       status: r.status,
-      goals: JSON.parse(r.goals_json || '[]'),
-      milestones: JSON.parse(r.milestones_json || '[]'),
+      goals: safeJsonParse<string[]>(r.goals_json, []),
+      milestones: safeJsonParse<string[]>(r.milestones_json, []),
       endOfArcReview: r.end_of_arc_review,
       createdAt: r.created_at,
       completedAt: r.completed_at,

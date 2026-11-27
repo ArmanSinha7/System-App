@@ -65,27 +65,27 @@ export const PhysiqueArchetypeCard = React.memo(
             {/* Core Physical Metrics Grid */}
             <View style={styles.metricsBar}>
               <View style={styles.metricItem}>
-                <Text style={styles.metricLabel}>HEIGHT</Text>
-                <Text style={styles.metricVal}>{archetype.heightCm} CM</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.metricLabel}>HEIGHT</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.metricVal}>{archetype.heightCm} CM</Text>
               </View>
               <View style={styles.metricDivider} />
               <View style={styles.metricItem}>
-                <Text style={styles.metricLabel}>WEIGHT</Text>
-                <Text style={[styles.metricVal, { color: archetype.accentColor }]}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.metricLabel}>WEIGHT</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.metricVal, { color: archetype.accentColor }]}>
                   {archetype.weightKg} KG
                 </Text>
               </View>
               <View style={styles.metricDivider} />
               <View style={styles.metricItem}>
-                <Text style={styles.metricLabel}>BODY FAT</Text>
-                <Text style={[styles.metricVal, { color: '#34D399' }]}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.metricLabel}>BODY FAT</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.metricVal, { color: '#34D399' }]}>
                   {archetype.bodyFatPct}
                 </Text>
               </View>
               <View style={styles.metricDivider} />
               <View style={styles.metricItem}>
-                <Text style={styles.metricLabel}>V-TAPER</Text>
-                <Text style={[styles.metricVal, { color: '#F5C66A' }]}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.metricLabel}>V-TAPER</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.metricVal, { color: '#F5C66A' }]}>
                   {archetype.vTaperRatio}
                 </Text>
               </View>
@@ -206,6 +206,7 @@ const styles = StyleSheet.create({
   },
   badgeRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
     marginBottom: 4,
@@ -216,6 +217,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     borderWidth: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    flexShrink: 1,
   },
   categoryTagText: {
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
@@ -241,6 +243,7 @@ const styles = StyleSheet.create({
   metricItem: {
     alignItems: 'center',
     flex: 1,
+    minWidth: 0,
   },
   metricLabel: {
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,

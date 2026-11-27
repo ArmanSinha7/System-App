@@ -70,15 +70,36 @@ export const RecoveryTab = React.memo(function RecoveryTab({
         <View style={styles.recoveryInputsRow}>
           <View style={styles.inputCol}>
             <Text style={styles.inputLabel}>SLEEP (HOURS)</Text>
-            <TextInput style={styles.numericInput} keyboardType="numeric" value={sleepHoursInput} onChangeText={setSleepHoursInput} />
+            <TextInput
+              style={styles.numericInput}
+              keyboardType="numeric"
+              value={sleepHoursInput}
+              onChangeText={setSleepHoursInput}
+              placeholder="8.0"
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+            />
           </View>
           <View style={styles.inputCol}>
             <Text style={styles.inputLabel}>QUALITY (1-10)</Text>
-            <TextInput style={styles.numericInput} keyboardType="numeric" value={sleepQualityInput} onChangeText={setSleepQualityInput} />
+            <TextInput
+              style={styles.numericInput}
+              keyboardType="numeric"
+              value={sleepQualityInput}
+              onChangeText={setSleepQualityInput}
+              placeholder="8"
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+            />
           </View>
           <View style={styles.inputCol}>
             <Text style={styles.inputLabel}>SORENESS (1-10)</Text>
-            <TextInput style={styles.numericInput} keyboardType="numeric" value={sorenessInput} onChangeText={setSorenessInput} />
+            <TextInput
+              style={styles.numericInput}
+              keyboardType="numeric"
+              value={sorenessInput}
+              onChangeText={setSorenessInput}
+              placeholder="3"
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+            />
           </View>
         </View>
 
@@ -90,7 +111,7 @@ export const RecoveryTab = React.memo(function RecoveryTab({
           }}
         >
           <Text style={styles.plannedRestCheck}>{isPlannedRest ? '✓' : '○'}</Text>
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.plannedRestTitle}>PLANNED RESTORATIVE REST DAY</Text>
             <Text style={styles.plannedRestSub}>
               Strategic recovery is necessary for muscle protein synthesis. Streak is preserved and Vitality XP awarded.
@@ -98,8 +119,44 @@ export const RecoveryTab = React.memo(function RecoveryTab({
           </View>
         </TouchableOpacity>
 
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TouchableOpacity style={[styles.saveRecoveryBtn, { flex: 2 }]} onPress={handleSaveRecoverySubmit}>
+        {(() => {
+          const hrs = parseFloat(sleepHoursInput) || 0;
+          const qual = parseFloat(sleepQualityInput) || 0;
+          const sore = parseFloat(sorenessInput) || 0;
+          const sleepFactor = Math.min(1, hrs / 8) * 45;
+          const qualFactor = Math.min(10, Math.max(0, qual)) * 3.5;
+          const sorePenalty = Math.max(0, Math.min(10, sore) - 2) * 2.5;
+          const readiness = Math.max(0, Math.min(100, Math.round(sleepFactor + qualFactor + 20 - sorePenalty)));
+          const badgeColor =
+            readiness >= 78 ? '#34D399' : readiness >= 52 ? '#F5C66A' : '#F87171';
+          const guidance =
+            readiness >= 78
+              ? 'PEAK CNS READINESS — Cleared for heavy overload or marathon study sprints.'
+              : readiness >= 52
+              ? 'MODERATE BANDWIDTH — Prioritize crisp technique, tempo cardio, or SM-2 review.'
+              : 'LOW RECOVERY — Favor Planned Rest, mobility decompression, and light recall.';
+          return (
+            <View
+              style={{
+                backgroundColor: '#0A1220',
+                borderWidth: 1,
+                borderColor: `${badgeColor}55`,
+                borderRadius: 8,
+                padding: 10,
+                marginBottom: 10,
+              }}
+            >
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
+                <Text style={{ color: '#94A3B8', fontSize: 9.5, fontWeight: '800' }}>ESTIMATED CNS READINESS</Text>
+                <Text style={{ color: badgeColor, fontSize: 13, fontWeight: '900' }}>{readiness}%</Text>
+              </View>
+              <Text style={{ color: '#E2E8F0', fontSize: 10.5, lineHeight: 15 }}>{guidance}</Text>
+            </View>
+          );
+        })()}
+
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <TouchableOpacity style={[styles.saveRecoveryBtn, { flexGrow: 2, minWidth: 165, minHeight: 40, justifyContent: 'center' }]} onPress={handleSaveRecoverySubmit}>
             <Text style={styles.saveRecoveryBtnText}>✓ RECORD RECOVERY LOG</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -130,7 +187,7 @@ export const RecoveryTab = React.memo(function RecoveryTab({
         ) : (
           recoveryLogs.map((rl) => (
             <View key={rl.id} style={styles.historyRow}>
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.historyTitle}>
                   {rl.logDate} • {rl.sleepHours}h Sleep (Quality {rl.sleepQuality}/10)
                 </Text>
@@ -154,8 +211,8 @@ export const RecoveryTab = React.memo(function RecoveryTab({
 
 const styles = StyleSheet.create({
   tabContent: { gap: SYSTEM_SPACING.md },
-  recoveryInputsRow: { flexDirection: 'row', gap: 8, marginBottom: 10 },
-  inputCol: { flex: 1 },
+  recoveryInputsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
+  inputCol: { flexBasis: '30%', flexGrow: 1, minWidth: 86 },
   inputLabel: { color: '#94A3B8', fontSize: 9, fontWeight: '800', marginBottom: 4 },
   numericInput: {
     backgroundColor: '#070B14',
@@ -185,13 +242,16 @@ const styles = StyleSheet.create({
   saveRecoveryBtn: { backgroundColor: '#778CFF', borderRadius: SYSTEM_RADII.sm, paddingVertical: 11, alignItems: 'center' },
   saveRecoveryBtnText: { color: '#050911', fontSize: 11, fontWeight: '900' },
   questBtn: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: 110,
+    minHeight: 40,
     borderWidth: 1,
     borderColor: '#42BFFF',
     backgroundColor: 'rgba(66,191,255,0.14)',
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 11,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   questBtnText: { color: '#42BFFF', fontSize: 11, fontWeight: '900' },
   historyRow: {

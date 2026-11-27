@@ -286,576 +286,592 @@ export default function RepetitionChamberScreen() {
     }
   };
 
+  if (!state) {
+    return (
+      <CyberneticGridBackground style={[styles.screen, { justifyContent: 'center', alignItems: 'center' }]}>
+        <Text style={styles.pastSessionsTitle}>INITIALIZING REPETITION CHAMBER...</Text>
+      </CyberneticGridBackground>
+    );
+  }
+
   return (
     <CyberneticGridBackground style={styles.screen}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
       >
-      <ScrollView
-        contentContainerStyle={[
-          styles.scrollContent,
-          {
-            paddingTop: Math.max(insets.top + 8, SYSTEM_SPACING.md),
-            paddingBottom: Math.max(insets.bottom + 24, 64),
-          },
-        ]}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* Header Bar */}
-        <View style={styles.header}>
-          <View style={styles.headerTopRow}>
-            <TouchableOpacity
-              onPress={() => {
-                SystemHaptics.tap();
-                router.back();
-              }}
-              style={styles.backButton}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.backButtonIcon}>‹</Text>
-              <Text style={styles.backButtonText}>SYSTEM HUD</Text>
-            </TouchableOpacity>
-
-            <View style={styles.tokenPill}>
-              <Text style={styles.tokenIcon}>🪙</Text>
-              <Text style={styles.tokenValue}>{focusTokens} FOCUS TOKENS</Text>
-            </View>
-          </View>
-
-          <View style={styles.titleContainer}>
-            <GlitchText
-              text="REPETITION CHAMBER"
-              style={styles.screenTitle}
-            />
-            <Text style={styles.screenSubtitle}>
-              DELIBERATE TECHNIQUE DRILL // ONE THOUSAND STRIKES
-            </Text>
-          </View>
-        </View>
-
-        <MotivationalContextBanner
-          context="grit_fatigue"
-          compact
-          style={{ marginBottom: 12 }}
-          onForgeQuest={(poster) =>
-            openQuickQuestModal({
-              title: poster.title,
-              description: poster.caption,
-              category: 'Discipline',
-              branch: 'END',
-              baseXp: 35,
-              sourceLabel: 'Repetition Chamber',
-            })
-          }
-        />
-
-        {/* Skill & Technique Configurator Card */}
-        <HologramCard
-          title="DRILL SPECIFICATION & TARGETS"
-          subtitle="DELIBERATE PRACTICE PARAMETERS"
-          badgeText="CHAMBER CONFIG"
-          accentColor={SYSTEM_COLORS.accentPrimary}
-          style={styles.configCard}
+        <ScrollView
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingTop: Math.max(insets.top + 8, SYSTEM_SPACING.md),
+              paddingBottom: Math.max(insets.bottom + 24, 64),
+            },
+          ]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
-          {/* Skill Selector / Custom Input */}
-          <Text style={styles.fieldLabel}>SKILL DOMAIN</Text>
-          <TextInput
-            style={styles.textInput}
-            value={skillName}
-            onChangeText={setSkillName}
-            placeholder="e.g. Vim Text Editing, Binary Search..."
-            placeholderTextColor={SYSTEM_COLORS.textMuted}
-          />
-
-          {/* Quick Preset Chips */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.presetScroll}>
-            {PRESET_SKILLS.map((sk) => (
+          {/* Header Bar */}
+          <View style={styles.header}>
+            <View style={styles.headerTopRow}>
               <TouchableOpacity
-                key={sk}
-                style={[styles.presetChip, skillName === sk && styles.presetChipActive]}
                 onPress={() => {
                   SystemHaptics.tap();
-                  setSkillName(sk);
+                  router.back();
                 }}
+                style={styles.backButton}
+                activeOpacity={0.7}
               >
-                <Text style={[styles.presetChipText, skillName === sk && styles.presetChipTextActive]}>
-                  {sk}
-                </Text>
+                <Text style={styles.backButtonIcon}>‹</Text>
+                <Text style={styles.backButtonText}>SYSTEM HUD</Text>
               </TouchableOpacity>
-            ))}
-          </ScrollView>
 
-          {/* Technique Name */}
-          <Text style={[styles.fieldLabel, { marginTop: SYSTEM_SPACING.sm }]}>SPECIFIC TECHNIQUE</Text>
-          <TextInput
-            style={styles.textInput}
-            value={techniqueName}
-            onChangeText={setTechniqueName}
-            placeholder="e.g. Invariant Guards, Macro Registers, Stride Rhythm"
-            placeholderTextColor={SYSTEM_COLORS.textMuted}
+              <View style={styles.tokenPill}>
+                <Text style={styles.tokenIcon}>🪙</Text>
+                <Text style={styles.tokenValue}>{focusTokens} FOCUS TOKENS</Text>
+              </View>
+            </View>
+
+            <View style={styles.titleContainer}>
+              <GlitchText
+                text="REPETITION CHAMBER"
+                style={styles.screenTitle}
+              />
+              <Text style={styles.screenSubtitle}>
+                DELIBERATE TECHNIQUE DRILL // ONE THOUSAND STRIKES
+              </Text>
+            </View>
+          </View>
+
+          <MotivationalContextBanner
+            context="grit_fatigue"
+            compact
+            style={{ marginBottom: 12 }}
+            onForgeQuest={(poster) =>
+              openQuickQuestModal({
+                title: poster.title,
+                description: poster.caption,
+                category: 'Discipline',
+                branch: 'END',
+                baseXp: 35,
+                sourceLabel: 'Repetition Chamber',
+              })
+            }
           />
 
-          {/* Target Repetitions & Difficulty Row */}
-          <View style={styles.configRow}>
-            {/* Target Reps */}
-            <View style={{ flex: 1, marginRight: SYSTEM_SPACING.sm }}>
-              <Text style={styles.fieldLabel}>TARGET REPETITIONS</Text>
-              <View style={styles.repsAdjustRow}>
+          {/* Skill & Technique Configurator Card */}
+          <HologramCard
+            title="DRILL SPECIFICATION & TARGETS"
+            subtitle="DELIBERATE PRACTICE PARAMETERS"
+            badgeText="CHAMBER CONFIG"
+            accentColor={SYSTEM_COLORS.accentPrimary}
+            style={styles.configCard}
+          >
+            {/* Skill Selector / Custom Input */}
+            <Text style={styles.fieldLabel}>SKILL DOMAIN</Text>
+            <TextInput
+              style={styles.textInput}
+              value={skillName}
+              onChangeText={setSkillName}
+              placeholder="e.g. Vim Text Editing, Binary Search..."
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+            />
+
+            {/* Quick Preset Chips */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.presetScroll}>
+              {PRESET_SKILLS.map((sk) => (
                 <TouchableOpacity
-                  style={styles.adjustBtn}
+                  key={sk}
+                  style={[styles.presetChip, skillName === sk && styles.presetChipActive]}
                   onPress={() => {
                     SystemHaptics.tap();
-                    setTargetReps((p) => Math.max(5, p - 5));
+                    setSkillName(sk);
                   }}
                 >
-                  <Text style={styles.adjustBtnText}>-5</Text>
-                </TouchableOpacity>
-
-                <TextInput
-                  style={styles.repsDisplayInput}
-                  keyboardType="number-pad"
-                  value={String(targetReps)}
-                  onChangeText={(val) => {
-                    const parsed = parseInt(val, 10);
-                    if (!isNaN(parsed) && parsed > 0) setTargetReps(parsed);
-                  }}
-                />
-
-                <TouchableOpacity
-                  style={styles.adjustBtn}
-                  onPress={() => {
-                    SystemHaptics.tap();
-                    setTargetReps((p) => p + 5);
-                  }}
-                >
-                  <Text style={styles.adjustBtnText}>+5</Text>
-                </TouchableOpacity>
-              </View>
-
-              {/* Target presets */}
-              <View style={styles.targetPresetRow}>
-                {TARGET_PRESETS.map((cnt) => (
-                  <TouchableOpacity
-                    key={cnt}
-                    style={[styles.targetMiniChip, targetReps === cnt && styles.targetMiniChipActive]}
-                    onPress={() => {
-                      SystemHaptics.tap();
-                      setTargetReps(cnt);
-                    }}
-                  >
-                    <Text style={[styles.targetMiniChipText, targetReps === cnt && styles.targetMiniChipTextActive]}>
-                      {cnt}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-
-            {/* Time Limit */}
-            <View style={{ flex: 1, marginLeft: SYSTEM_SPACING.sm }}>
-              <Text style={styles.fieldLabel}>TIME LIMIT</Text>
-              <View style={styles.repsAdjustRow}>
-                <TouchableOpacity
-                  style={styles.adjustBtn}
-                  onPress={() => {
-                    SystemHaptics.tap();
-                    setTimeLimitMinutes((p) => Math.max(0, p - 5));
-                  }}
-                >
-                  <Text style={styles.adjustBtnText}>-5m</Text>
-                </TouchableOpacity>
-
-                <Text style={styles.timeLimitText}>
-                  {timeLimitMinutes > 0 ? `${timeLimitMinutes} min` : 'FREE'}
-                </Text>
-
-                <TouchableOpacity
-                  style={styles.adjustBtn}
-                  onPress={() => {
-                    SystemHaptics.tap();
-                    setTimeLimitMinutes((p) => p + 5);
-                  }}
-                >
-                  <Text style={styles.adjustBtnText}>+5m</Text>
-                </TouchableOpacity>
-              </View>
-
-              {/* Time presets */}
-              <View style={styles.targetPresetRow}>
-                {TIME_LIMIT_PRESETS.map((m) => (
-                  <TouchableOpacity
-                    key={m}
-                    style={[styles.targetMiniChip, timeLimitMinutes === m && styles.targetMiniChipActive]}
-                    onPress={() => {
-                      SystemHaptics.tap();
-                      setTimeLimitMinutes(m);
-                    }}
-                  >
-                    <Text style={[styles.targetMiniChipText, timeLimitMinutes === m && styles.targetMiniChipTextActive]}>
-                      {m}m
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-          </View>
-
-          {/* Difficulty Selector */}
-          <Text style={[styles.fieldLabel, { marginTop: SYSTEM_SPACING.sm }]}>DIFFICULTY TIER</Text>
-          <View style={styles.difficultyRow}>
-            {(['easy', 'medium', 'hard', 'challenging'] as DifficultyLevel[]).map((lvl) => {
-              const isSel = difficulty === lvl;
-              return (
-                <TouchableOpacity
-                  key={lvl}
-                  style={[styles.difficultyBtn, isSel && styles.difficultyBtnActive]}
-                  onPress={() => {
-                    SystemHaptics.tap();
-                    setDifficulty(lvl);
-                  }}
-                >
-                  <Text style={[styles.difficultyText, isSel && styles.difficultyTextActive]}>
-                    {lvl.toUpperCase()}
+                  <Text style={[styles.presetChipText, skillName === sk && styles.presetChipTextActive]}>
+                    {sk}
                   </Text>
                 </TouchableOpacity>
-              );
-            })}
-          </View>
-        </HologramCard>
+              ))}
+            </ScrollView>
 
-        {/* Stopwatch & Cadence Visualizer Card */}
-        <View style={styles.timerCard}>
-          <View style={styles.timerTopRow}>
-            <View>
-              <Text style={styles.timerSubLabel}>
-                {timeLimitMinutes > 0 ? 'ELAPSED / TIME REMAINING' : 'ELAPSED TIME (STOPWATCH)'}
-              </Text>
-              <Text style={styles.timerDisplay}>
-                {formatTime(elapsedSeconds)}
-                {timeLimitMinutes > 0 && (
-                  <Text style={styles.timerRemainingText}> / {formatTime(remainingSec)}</Text>
-                )}
-              </Text>
+            {/* Technique Name */}
+            <Text style={[styles.fieldLabel, { marginTop: SYSTEM_SPACING.sm }]}>SPECIFIC TECHNIQUE</Text>
+            <TextInput
+              style={styles.textInput}
+              value={techniqueName}
+              onChangeText={setTechniqueName}
+              placeholder="e.g. Invariant Guards, Macro Registers, Stride Rhythm"
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+            />
+
+            {/* Target Repetitions & Difficulty Row */}
+            <View style={styles.configRow}>
+              {/* Target Reps */}
+              <View style={{ flex: 1, marginRight: SYSTEM_SPACING.sm }}>
+                <Text style={styles.fieldLabel}>TARGET REPETITIONS</Text>
+                <View style={styles.repsAdjustRow}>
+                  <TouchableOpacity
+                    style={styles.adjustBtn}
+                    onPress={() => {
+                      SystemHaptics.tap();
+                      setTargetReps((p) => Math.max(5, p - 5));
+                    }}
+                  >
+                    <Text style={styles.adjustBtnText}>-5</Text>
+                  </TouchableOpacity>
+
+                  <TextInput
+                    style={styles.repsDisplayInput}
+                    keyboardType="number-pad"
+                    placeholder="10"
+                    placeholderTextColor={SYSTEM_COLORS.textMuted}
+                    value={String(targetReps)}
+                    onChangeText={(val) => {
+                      const parsed = parseInt(val, 10);
+                      if (!isNaN(parsed) && parsed > 0) setTargetReps(parsed);
+                    }}
+                  />
+
+                  <TouchableOpacity
+                    style={styles.adjustBtn}
+                    onPress={() => {
+                      SystemHaptics.tap();
+                      setTargetReps((p) => p + 5);
+                    }}
+                  >
+                    <Text style={styles.adjustBtnText}>+5</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Target presets */}
+                <View style={styles.targetPresetRow}>
+                  {TARGET_PRESETS.map((cnt) => (
+                    <TouchableOpacity
+                      key={cnt}
+                      style={[styles.targetMiniChip, targetReps === cnt && styles.targetMiniChipActive]}
+                      onPress={() => {
+                        SystemHaptics.tap();
+                        setTargetReps(cnt);
+                      }}
+                    >
+                      <Text style={[styles.targetMiniChipText, targetReps === cnt && styles.targetMiniChipTextActive]}>
+                        {cnt}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+
+              {/* Time Limit */}
+              <View style={{ flex: 1, marginLeft: SYSTEM_SPACING.sm }}>
+                <Text style={styles.fieldLabel}>TIME LIMIT</Text>
+                <View style={styles.repsAdjustRow}>
+                  <TouchableOpacity
+                    style={styles.adjustBtn}
+                    onPress={() => {
+                      SystemHaptics.tap();
+                      setTimeLimitMinutes((p) => Math.max(0, p - 5));
+                    }}
+                  >
+                    <Text style={styles.adjustBtnText}>-5m</Text>
+                  </TouchableOpacity>
+
+                  <Text style={styles.timeLimitText}>
+                    {timeLimitMinutes > 0 ? `${timeLimitMinutes} min` : 'FREE'}
+                  </Text>
+
+                  <TouchableOpacity
+                    style={styles.adjustBtn}
+                    onPress={() => {
+                      SystemHaptics.tap();
+                      setTimeLimitMinutes((p) => p + 5);
+                    }}
+                  >
+                    <Text style={styles.adjustBtnText}>+5m</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Time presets */}
+                <View style={styles.targetPresetRow}>
+                  {TIME_LIMIT_PRESETS.map((m) => (
+                    <TouchableOpacity
+                      key={m}
+                      style={[styles.targetMiniChip, timeLimitMinutes === m && styles.targetMiniChipActive]}
+                      onPress={() => {
+                        SystemHaptics.tap();
+                        setTimeLimitMinutes(m);
+                      }}
+                    >
+                      <Text style={[styles.targetMiniChipText, timeLimitMinutes === m && styles.targetMiniChipTextActive]}>
+                        {m}m
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
             </View>
 
-            {/* Timer status badge */}
-            <View style={styles.timerStatusCol}>
-              <View
-                style={[
-                  styles.timerStatusBadge,
-                  isActive && !isPaused
-                    ? styles.timerStatusRunning
-                    : isPaused
-                    ? styles.timerStatusPaused
-                    : styles.timerStatusIdle,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.timerStatusText,
-                    isActive && !isPaused
-                      ? { color: SYSTEM_COLORS.success }
-                      : isPaused
-                      ? { color: SYSTEM_COLORS.achievementGold }
-                      : { color: SYSTEM_COLORS.textMuted },
-                  ]}
-                >
-                  {isActive && !isPaused ? '● RUNNING' : isPaused ? '❚❚ PAUSED' : '○ IDLE'}
+            {/* Difficulty Selector */}
+            <Text style={[styles.fieldLabel, { marginTop: SYSTEM_SPACING.sm }]}>DIFFICULTY TIER</Text>
+            <View style={styles.difficultyRow}>
+              {(['easy', 'medium', 'hard', 'challenging'] as DifficultyLevel[]).map((lvl) => {
+                const isSel = difficulty === lvl;
+                return (
+                  <TouchableOpacity
+                    key={lvl}
+                    style={[styles.difficultyBtn, isSel && styles.difficultyBtnActive]}
+                    onPress={() => {
+                      SystemHaptics.tap();
+                      setDifficulty(lvl);
+                    }}
+                  >
+                    <Text style={[styles.difficultyText, isSel && styles.difficultyTextActive]}>
+                      {lvl.toUpperCase()}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </HologramCard>
+
+          {/* Stopwatch & Cadence Visualizer Card */}
+          <View style={styles.timerCard}>
+            <View style={styles.timerTopRow}>
+              <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+                <Text style={styles.timerSubLabel}>
+                  {timeLimitMinutes > 0 ? 'ELAPSED / TIME REMAINING' : 'ELAPSED TIME (STOPWATCH)'}
+                </Text>
+                <Text style={styles.timerDisplay}>
+                  {formatTime(elapsedSeconds)}
+                  {timeLimitMinutes > 0 && (
+                    <Text style={styles.timerRemainingText}> / {formatTime(remainingSec)}</Text>
+                  )}
                 </Text>
               </View>
 
-              <TouchableOpacity
-                style={styles.timerToggleBtn}
-                onPress={handleToggleTimer}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.timerToggleText}>
-                  {!isActive ? 'START TIMER' : isPaused ? 'RESUME' : 'PAUSE'}
+              {/* Timer status badge */}
+              <View style={styles.timerStatusCol}>
+                <View
+                  style={[
+                    styles.timerStatusBadge,
+                    isActive && !isPaused
+                      ? styles.timerStatusRunning
+                      : isPaused
+                        ? styles.timerStatusPaused
+                        : styles.timerStatusIdle,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.timerStatusText,
+                      isActive && !isPaused
+                        ? { color: SYSTEM_COLORS.success }
+                        : isPaused
+                          ? { color: SYSTEM_COLORS.achievementGold }
+                          : { color: SYSTEM_COLORS.textMuted },
+                    ]}
+                  >
+                    {isActive && !isPaused ? '● RUNNING' : isPaused ? '❚❚ PAUSED' : '○ IDLE'}
+                  </Text>
+                </View>
+
+                <TouchableOpacity
+                  style={styles.timerToggleBtn}
+                  onPress={handleToggleTimer}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.timerToggleText}>
+                    {!isActive ? 'START TIMER' : isPaused ? 'RESUME' : 'PAUSE'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Soundwave cadence resonance */}
+            <View style={styles.soundwaveWrapper}>
+              <SoundwaveVisualizer
+                active={isActive && !isPaused}
+                barCount={15}
+                color={SYSTEM_COLORS.accentPrimary}
+                height={22}
+              />
+            </View>
+          </View>
+
+          {/* Live Quality Score Telemetry Card */}
+          <View style={styles.qualityCard}>
+            <View style={styles.qualityTopRow}>
+              <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+                <Text style={styles.qualityLabel}>LIVE QUALITY SCORE</Text>
+                <Text style={styles.qualitySub}>CADENCE CONSISTENCY & SMOOTH PACING</Text>
+              </View>
+
+              <View style={styles.qualityScoreContainer}>
+                <Text
+                  style={[
+                    styles.qualityScoreNumber,
+                    qualityScore >= 80 ? { color: SYSTEM_COLORS.achievementGold } : { color: SYSTEM_COLORS.accentPrimary },
+                  ]}
+                >
+                  {qualityScore}%
                 </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Soundwave cadence resonance */}
-          <View style={styles.soundwaveWrapper}>
-            <SoundwaveVisualizer
-              active={isActive && !isPaused}
-              barCount={15}
-              color={SYSTEM_COLORS.accentPrimary}
-              height={22}
-            />
-          </View>
-        </View>
-
-        {/* Live Quality Score Telemetry Card */}
-        <View style={styles.qualityCard}>
-          <View style={styles.qualityTopRow}>
-            <View>
-              <Text style={styles.qualityLabel}>LIVE QUALITY SCORE</Text>
-              <Text style={styles.qualitySub}>CADENCE CONSISTENCY & SMOOTH PACING</Text>
+              </View>
             </View>
 
-            <View style={styles.qualityScoreContainer}>
-              <Text
-                style={[
-                  styles.qualityScoreNumber,
-                  qualityScore >= 80 ? { color: SYSTEM_COLORS.achievementGold } : { color: SYSTEM_COLORS.accentPrimary },
-                ]}
-              >
-                {qualityScore}%
-              </Text>
-            </View>
-          </View>
-
-          {/* Quality Progress Gauge Bar */}
-          <View style={styles.qualityGaugeTrack}>
-            <View
-              style={[
-                styles.qualityGaugeFill,
-                {
-                  width: `${qualityScore}%`,
-                  backgroundColor: qualityScore >= 80 ? SYSTEM_COLORS.achievementGold : SYSTEM_COLORS.accentPrimary,
-                },
-              ]}
-            />
-            {/* 80% Threshold marker line */}
-            <View style={styles.qualityThresholdMarker} />
-          </View>
-
-          {/* Threshold label */}
-          <View style={styles.qualityDescriptorRow}>
-            <Text
-              style={[
-                styles.qualityDescriptorText,
-                qualityScore >= 80 ? { color: SYSTEM_COLORS.achievementGold } : { color: SYSTEM_COLORS.textSecondary },
-              ]}
-            >
-              {qualityScore >= 90
-                ? '★ SOVEREIGN FLOW // FLAWLESS CADENCE'
-                : qualityScore >= 80
-                ? '★ HIGH EFFICIENCY // TOKEN QUALIFIED (>=80%)'
-                : qualityScore >= 70
-                ? 'DISCIPLINED CADENCE // STABILIZE INTERVALS'
-                : 'ERRATIC INTERVALS // FOCUS ON FLUID FORM'}
-            </Text>
-
-            <Text style={styles.cadencePaceText}>
-              PACE: {Number(averageSecondsPerRep) > 0 ? `${averageSecondsPerRep}s / rep` : '--'}
-            </Text>
-          </View>
-        </View>
-
-        {/* Giant Interactive Rep Counter */}
-        <PulsingGlowBorder
-          color={completedReps >= targetReps ? SYSTEM_COLORS.achievementGold : SYSTEM_COLORS.accentPrimary}
-          statusTag="[ REPETITION MATRIX // ACTIVE ]"
-          pulse={false}
-          style={styles.repCounterCardWrapper}
-        >
-          <View style={styles.repCounterCard}>
-            {/* Target Ratio Header */}
-            <View style={styles.counterHeaderRow}>
-              <Text style={styles.counterHeaderLabel}>COMPLETED REPETITIONS</Text>
-              <Text style={styles.counterPercentLabel}>
-                {Math.round((completedReps / targetReps) * 100)}% COMPLETE
-              </Text>
-            </View>
-
-            {/* Giant Rep Numbers */}
-            <View style={styles.giantRepsContainer}>
-              <Text style={styles.giantRepsCurrent}>{completedReps}</Text>
-              <Text style={styles.giantRepsDivider}>/</Text>
-              <Text style={styles.giantRepsTarget}>{targetReps}</Text>
-            </View>
-
-            {/* Progress Bar */}
-            <View style={styles.progressTrack}>
+            {/* Quality Progress Gauge Bar */}
+            <View style={styles.qualityGaugeTrack}>
               <View
                 style={[
-                  styles.progressFill,
+                  styles.qualityGaugeFill,
                   {
-                    width: `${Math.min(100, (completedReps / targetReps) * 100)}%`,
-                    backgroundColor:
-                      completedReps >= targetReps ? SYSTEM_COLORS.achievementGold : SYSTEM_COLORS.accentPrimary,
+                    width: `${qualityScore}%`,
+                    backgroundColor: qualityScore >= 80 ? SYSTEM_COLORS.achievementGold : SYSTEM_COLORS.accentPrimary,
                   },
                 ]}
               />
+              {/* 80% Threshold marker line */}
+              <View style={styles.qualityThresholdMarker} />
             </View>
 
-            {/* GIANT TAP BUTTON (+1 REP) */}
-            <Animated.View style={{ transform: [{ scale: repScaleAnim }] }}>
-              <TouchableOpacity
-                style={styles.giantRepTapBtn}
-                onPress={handleAddRep}
-                activeOpacity={0.85}
+            {/* Threshold label */}
+            <View style={styles.qualityDescriptorRow}>
+              <Text
+                style={[
+                  styles.qualityDescriptorText,
+                  qualityScore >= 80 ? { color: SYSTEM_COLORS.achievementGold } : { color: SYSTEM_COLORS.textSecondary },
+                ]}
               >
-                <Text style={styles.giantRepBtnIcon}>⚡</Text>
-                <Text style={styles.giantRepBtnText}>+1 REP</Text>
-                <Text style={styles.giantRepBtnSub}>TAP TO REGISTER TECHNIQUE STRIKE</Text>
-              </TouchableOpacity>
-            </Animated.View>
+                {qualityScore >= 90
+                  ? '★ SOVEREIGN FLOW // FLAWLESS CADENCE'
+                  : qualityScore >= 80
+                    ? '★ HIGH EFFICIENCY // TOKEN QUALIFIED (>=80%)'
+                    : qualityScore >= 70
+                      ? 'DISCIPLINED CADENCE // STABILIZE INTERVALS'
+                      : 'ERRATIC INTERVALS // FOCUS ON FLUID FORM'}
+              </Text>
 
-            {/* Secondary Rep Controls */}
-            <View style={styles.counterSecondaryRow}>
-              <TouchableOpacity
-                style={styles.secondaryCounterBtn}
-                onPress={handleSubtractRep}
-                disabled={completedReps <= 0}
-              >
-                <Text style={styles.secondaryCounterBtnText}>-1 CORRECTION</Text>
-              </TouchableOpacity>
+              <Text style={styles.cadencePaceText}>
+                PACE: {Number(averageSecondsPerRep) > 0 ? `${averageSecondsPerRep}s / rep` : '--'}
+              </Text>
+            </View>
+          </View>
 
-              <TouchableOpacity
-                style={styles.secondaryCounterBtn}
-                onPress={handleResetCounter}
-              >
-                <Text style={[styles.secondaryCounterBtnText, { color: SYSTEM_COLORS.danger }]}>
-                  RESET REPS
+          {/* Giant Interactive Rep Counter */}
+          <PulsingGlowBorder
+            color={completedReps >= targetReps ? SYSTEM_COLORS.achievementGold : SYSTEM_COLORS.accentPrimary}
+            statusTag="[ REPETITION MATRIX // ACTIVE ]"
+            pulse={false}
+            style={styles.repCounterCardWrapper}
+          >
+            <View style={styles.repCounterCard}>
+              {/* Target Ratio Header */}
+              <View style={styles.counterHeaderRow}>
+                <Text style={styles.counterHeaderLabel}>COMPLETED REPETITIONS</Text>
+                <Text style={styles.counterPercentLabel}>
+                  {Math.round((completedReps / targetReps) * 100)}% COMPLETE
                 </Text>
-              </TouchableOpacity>
+              </View>
+
+              {/* Giant Rep Numbers */}
+              <View style={styles.giantRepsContainer}>
+                <Text style={styles.giantRepsCurrent}>{completedReps}</Text>
+                <Text style={styles.giantRepsDivider}>/</Text>
+                <Text style={styles.giantRepsTarget}>{targetReps}</Text>
+              </View>
+
+              {/* Progress Bar */}
+              <View style={styles.progressTrack}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      width: `${Math.min(100, (completedReps / targetReps) * 100)}%`,
+                      backgroundColor:
+                        completedReps >= targetReps ? SYSTEM_COLORS.achievementGold : SYSTEM_COLORS.accentPrimary,
+                    },
+                  ]}
+                />
+              </View>
+
+              {/* GIANT TAP BUTTON (+1 REP) */}
+              <Animated.View style={{ transform: [{ scale: repScaleAnim }] }}>
+                <TouchableOpacity
+                  style={styles.giantRepTapBtn}
+                  onPress={handleAddRep}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.giantRepBtnIcon}>⚡</Text>
+                  <Text style={styles.giantRepBtnText}>+1 REP</Text>
+                  <Text style={styles.giantRepBtnSub}>TAP TO REGISTER TECHNIQUE STRIKE</Text>
+                </TouchableOpacity>
+              </Animated.View>
+
+              {/* Secondary Rep Controls */}
+              <View style={styles.counterSecondaryRow}>
+                <TouchableOpacity
+                  style={styles.secondaryCounterBtn}
+                  onPress={handleSubtractRep}
+                  disabled={completedReps <= 0}
+                >
+                  <Text style={styles.secondaryCounterBtnText}>-1 CORRECTION</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.secondaryCounterBtn}
+                  onPress={handleResetCounter}
+                >
+                  <Text style={[styles.secondaryCounterBtnText, { color: SYSTEM_COLORS.danger }]}>
+                    RESET REPS
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
-          </View>
-        </PulsingGlowBorder>
+          </PulsingGlowBorder>
 
-        {/* Session Conclude Action */}
-        <View style={styles.concludeSection}>
-          <Text style={styles.fieldLabel}>SESSION OBSERVATIONS & TECHNIQUE NOTES</Text>
-          <TextInput
-            style={styles.notesInput}
-            placeholder="Add brief observation on form, fatigue resistance, or cognitive friction..."
-            placeholderTextColor={SYSTEM_COLORS.textMuted}
-            multiline
-            value={notes}
-            onChangeText={setNotes}
-          />
+          {/* Session Conclude Action */}
+          <View style={styles.concludeSection}>
+            <Text style={styles.fieldLabel}>SESSION OBSERVATIONS & TECHNIQUE NOTES</Text>
+            <TextInput
+              style={styles.notesInput}
+              placeholder="Add brief observation on form, fatigue resistance, or cognitive friction..."
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+              multiline
+              value={notes}
+              onChangeText={setNotes}
+            />
 
-          <TouchableOpacity
-            style={styles.concludeSessionBtn}
-            onPress={handleConcludeSession}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.concludeBtnIcon}>🏆</Text>
-            <View>
-              <Text style={styles.concludeBtnMain}>CONCLUDE SESSION & LOG DATA</Text>
-              <Text style={styles.concludeBtnSub}>
-                {qualityScore >= 80
-                  ? 'QUALIFIED: +1 FOCUS TOKEN WILL BE AWARDED!'
-                  : 'Maintain smooth cadence for token qualification.'}
+            <TouchableOpacity
+              style={styles.concludeSessionBtn}
+              onPress={handleConcludeSession}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.concludeBtnIcon}>🏆</Text>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.concludeBtnMain}>CONCLUDE SESSION & LOG DATA</Text>
+                <Text style={styles.concludeBtnSub}>
+                  {qualityScore >= 80
+                    ? 'QUALIFIED: +1 FOCUS TOKEN WILL BE AWARDED!'
+                    : 'Maintain smooth cadence for token qualification.'}
+                </Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={{
+                marginTop: 10,
+                paddingVertical: 10,
+                borderRadius: SYSTEM_RADII.sm,
+                borderWidth: 1,
+                borderColor: 'rgba(66, 191, 255, 0.45)',
+                backgroundColor: 'rgba(66, 191, 255, 0.12)',
+                alignItems: 'center',
+              }}
+              onPress={() => {
+                SystemHaptics.tap();
+                openQuickQuestModal({
+                  title: `${skillName} — ${targetReps} Reps`,
+                  description: techniqueName || 'Deliberate repetition mastery session',
+                  category: 'Discipline',
+                  branch: 'INT',
+                  baseXp: 35,
+                  sourceLabel: 'Repetition Chamber',
+                });
+              }}
+              activeOpacity={0.8}
+            >
+              <Text style={{ color: '#42BFFF', fontSize: 11, fontWeight: '900', letterSpacing: 0.8 }}>
+                ⚔️ + ADD DRILL QUEST
               </Text>
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={{
-              marginTop: 10,
-              paddingVertical: 10,
-              borderRadius: SYSTEM_RADII.sm,
-              borderWidth: 1,
-              borderColor: 'rgba(66, 191, 255, 0.45)',
-              backgroundColor: 'rgba(66, 191, 255, 0.12)',
-              alignItems: 'center',
-            }}
-            onPress={() => {
-              SystemHaptics.tap();
-              openQuickQuestModal({
-                title: `${skillName} — ${targetReps} Reps`,
-                description: techniqueName || 'Deliberate repetition mastery session',
-                category: 'Discipline',
-                branch: 'INT',
-                baseXp: 35,
-                sourceLabel: 'Repetition Chamber',
-              });
-            }}
-            activeOpacity={0.8}
-          >
-            <Text style={{ color: '#42BFFF', fontSize: 11, fontWeight: '900', letterSpacing: 0.8 }}>
-              ⚔️ + ADD DRILL QUEST
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Past Repetition Training Sessions Log */}
-        <View style={styles.pastSessionsSection}>
-          <View style={styles.pastSessionsHeader}>
-            <Text style={styles.pastSessionsTitle}>PAST REPETITION DRILLS</Text>
-            <Text style={styles.pastSessionsCount}>{pastSessions.length} DRILLS RECORDED</Text>
+            </TouchableOpacity>
           </View>
 
-          {pastSessions.length === 0 ? (
-            <View style={styles.emptySessionsCard}>
-              <Text style={styles.emptySessionsIcon}>🥋</Text>
-              <Text style={styles.emptySessionsText}>NO SESSIONS REGISTERED YET</Text>
-              <Text style={styles.emptySessionsSub}>
-                Begin deliberate practice drills to harden cognitive and physical pathways.
-              </Text>
+          {/* Past Repetition Training Sessions Log */}
+          <View style={styles.pastSessionsSection}>
+            <View style={styles.pastSessionsHeader}>
+              <Text style={styles.pastSessionsTitle}>PAST REPETITION DRILLS</Text>
+              <Text style={styles.pastSessionsCount}>{pastSessions.length} DRILLS RECORDED</Text>
             </View>
-          ) : (
-            pastSessions.map((session) => {
-              const isHighQuality = session.qualityScore >= 80;
-              const formattedDuration = formatTime(session.timeSpentSeconds);
 
-              return (
-                <View key={session.id} style={styles.sessionLogCard}>
-                  <View style={styles.sessionLogTop}>
-                    <View style={styles.sessionLogSkillCol}>
-                      <Text style={styles.sessionLogSkillName}>{session.skillName}</Text>
-                      <Text style={styles.sessionLogTechnique}>{session.techniqueName}</Text>
-                    </View>
+            {pastSessions.length === 0 ? (
+              <View style={styles.emptySessionsCard}>
+                <Text style={styles.emptySessionsIcon}>🥋</Text>
+                <Text style={styles.emptySessionsText}>NO SESSIONS REGISTERED YET</Text>
+                <Text style={styles.emptySessionsSub}>
+                  Begin deliberate practice drills to harden cognitive and physical pathways.
+                </Text>
+              </View>
+            ) : (
+              pastSessions.map((session) => {
+                const isHighQuality = session.qualityScore >= 80;
+                const formattedDuration = formatTime(session.timeSpentSeconds);
 
-                    <View style={styles.sessionLogBadges}>
-                      <View
-                        style={[
-                          styles.qualityBadge,
-                          isHighQuality ? styles.qualityBadgeGold : styles.qualityBadgeCyan,
-                        ]}
-                      >
-                        <Text
+                return (
+                  <View key={session.id} style={styles.sessionLogCard}>
+                    <View style={styles.sessionLogTop}>
+                      <View style={styles.sessionLogSkillCol}>
+                        <Text style={styles.sessionLogSkillName}>{session.skillName}</Text>
+                        <Text style={styles.sessionLogTechnique}>{session.techniqueName}</Text>
+                      </View>
+
+                      <View style={styles.sessionLogBadges}>
+                        <View
                           style={[
-                            styles.qualityBadgeText,
-                            isHighQuality ? { color: SYSTEM_COLORS.achievementGold } : { color: SYSTEM_COLORS.accentPrimary },
+                            styles.qualityBadge,
+                            isHighQuality ? styles.qualityBadgeGold : styles.qualityBadgeCyan,
                           ]}
                         >
-                          {session.qualityScore}% QUALITY
-                        </Text>
+                          <Text
+                            style={[
+                              styles.qualityBadgeText,
+                              isHighQuality ? { color: SYSTEM_COLORS.achievementGold } : { color: SYSTEM_COLORS.accentPrimary },
+                            ]}
+                          >
+                            {session.qualityScore}% QUALITY
+                          </Text>
+                        </View>
+                        {isHighQuality && <Text style={styles.goldenStarIcon}>★</Text>}
+                        <DeleteActionButton
+                          compact
+                          itemName={session.skillName}
+                          confirmTitle="Delete Drill Log"
+                          confirmMessage={`Remove repetition session record for "${session.skillName}"?`}
+                          onConfirm={() => {
+                            try {
+                              deleteRepetitionSession(session.id);
+                            } catch (err: any) {
+                              Alert.alert('SYSTEM ERROR', err?.message || 'Unable to delete drill session.');
+                            }
+                          }}
+                        />
                       </View>
-                      {isHighQuality && <Text style={styles.goldenStarIcon}>★</Text>}
-                      <DeleteActionButton
-                        compact
-                        itemName={session.skillName}
-                        confirmTitle="Delete Drill Log"
-                        confirmMessage={`Remove repetition session record for "${session.skillName}"?`}
-                        onConfirm={() => deleteRepetitionSession(session.id)}
-                      />
                     </View>
+
+                    <View style={styles.sessionLogMetrics}>
+                      <Text style={styles.metricItem}>
+                        REPS: <Text style={styles.metricItemVal}>{session.completedRepetitions} / {session.targetRepetitions}</Text>
+                      </Text>
+                      <Text style={styles.metricItem}>
+                        TIME: <Text style={styles.metricItemVal}>{formattedDuration}</Text>
+                      </Text>
+                      <Text style={styles.metricItem}>
+                        TIER: <Text style={[styles.metricItemVal, { color: SYSTEM_COLORS.achievementGold }]}>{session.difficulty.toUpperCase()}</Text>
+                      </Text>
+                    </View>
+
+                    {session.notes ? (
+                      <Text style={styles.sessionLogNotes} numberOfLines={2}>
+                        "{session.notes}"
+                      </Text>
+                    ) : null}
+
+                    <Text style={styles.sessionLogDate}>{session.createdAt.slice(0, 10)}</Text>
                   </View>
-
-                  <View style={styles.sessionLogMetrics}>
-                    <Text style={styles.metricItem}>
-                      REPS: <Text style={styles.metricItemVal}>{session.completedRepetitions} / {session.targetRepetitions}</Text>
-                    </Text>
-                    <Text style={styles.metricItem}>
-                      TIME: <Text style={styles.metricItemVal}>{formattedDuration}</Text>
-                    </Text>
-                    <Text style={styles.metricItem}>
-                      TIER: <Text style={[styles.metricItemVal, { color: SYSTEM_COLORS.achievementGold }]}>{session.difficulty.toUpperCase()}</Text>
-                    </Text>
-                  </View>
-
-                  {session.notes ? (
-                    <Text style={styles.sessionLogNotes} numberOfLines={2}>
-                      "{session.notes}"
-                    </Text>
-                  ) : null}
-
-                  <Text style={styles.sessionLogDate}>{session.createdAt.slice(0, 10)}</Text>
-                </View>
-              );
-            })
-          )}
-        </View>
-      </ScrollView>
+                );
+              })
+            )}
+          </View>
+        </ScrollView>
       </KeyboardAvoidingView>
 
       {/* ------------------------------------------------------------- */}
@@ -869,58 +885,60 @@ export default function RepetitionChamberScreen() {
       >
         <View style={styles.rewardOverlay}>
           <View style={styles.rewardModalBox}>
-            <Text style={styles.rewardCrest}>👑</Text>
-            <GlitchText
-              text="SOVEREIGN MASTERY ACHIEVED"
-              style={styles.rewardModalTitle}
-            />
-            <Text style={styles.rewardModalSub}>
-              DELIBERATE PRACTICE CADENCE CRITERIA EXCEEDED
-            </Text>
-
-            {/* Token Award Display */}
-            <View style={styles.rewardAwardCard}>
-              <Text style={styles.rewardTokenEmoji}>🪙</Text>
-              <Text style={styles.rewardAwardText}>+1 FOCUS TOKEN AWARDED</Text>
-              <Text style={styles.rewardAwardDesc}>
-                Added to your Master Attributes inventory. Usable for crafting relics and unshakeable discipline items.
+            <ScrollView showsVerticalScrollIndicator={false} bounces={false} contentContainerStyle={{ alignItems: 'center' }}>
+              <Text style={styles.rewardCrest}>👑</Text>
+              <GlitchText
+                text="SOVEREIGN MASTERY ACHIEVED"
+                style={styles.rewardModalTitle}
+              />
+              <Text style={styles.rewardModalSub}>
+                DELIBERATE PRACTICE CADENCE CRITERIA EXCEEDED
               </Text>
-            </View>
 
-            {/* Stats summary */}
-            {completedSessionData && (
-              <View style={styles.rewardStatsRow}>
-                <View style={styles.rewardStatBox}>
-                  <Text style={styles.rewardStatVal}>{completedSessionData.qualityScore}%</Text>
-                  <Text style={styles.rewardStatLbl}>QUALITY SCORE</Text>
-                </View>
-                <View style={styles.rewardStatDivider} />
-                <View style={styles.rewardStatBox}>
-                  <Text style={styles.rewardStatVal}>
-                    {completedSessionData.completedRepetitions}
-                  </Text>
-                  <Text style={styles.rewardStatLbl}>STRIKES COMPLETED</Text>
-                </View>
-                <View style={styles.rewardStatDivider} />
-                <View style={styles.rewardStatBox}>
-                  <Text style={styles.rewardStatVal}>
-                    {formatTime(completedSessionData.timeSpentSeconds)}
-                  </Text>
-                  <Text style={styles.rewardStatLbl}>TIME ELAPSED</Text>
-                </View>
+              {/* Token Award Display */}
+              <View style={styles.rewardAwardCard}>
+                <Text style={styles.rewardTokenEmoji}>🪙</Text>
+                <Text style={styles.rewardAwardText}>+1 FOCUS TOKEN AWARDED</Text>
+                <Text style={styles.rewardAwardDesc}>
+                  Added to your Master Attributes inventory. Usable for crafting relics and unshakeable discipline items.
+                </Text>
               </View>
-            )}
 
-            <TouchableOpacity
-              style={styles.rewardClaimBtn}
-              onPress={() => {
-                SystemHaptics.levelUp();
-                setIsRewardModalVisible(false);
-                handleResetCounter();
-              }}
-            >
-              <Text style={styles.rewardClaimBtnText}>CLAIM TOKEN & RESET CHAMBER</Text>
-            </TouchableOpacity>
+              {/* Stats summary */}
+              {completedSessionData && (
+                <View style={styles.rewardStatsRow}>
+                  <View style={styles.rewardStatBox}>
+                    <Text style={styles.rewardStatVal}>{completedSessionData.qualityScore}%</Text>
+                    <Text style={styles.rewardStatLbl}>QUALITY SCORE</Text>
+                  </View>
+                  <View style={styles.rewardStatDivider} />
+                  <View style={styles.rewardStatBox}>
+                    <Text style={styles.rewardStatVal}>
+                      {completedSessionData.completedRepetitions}
+                    </Text>
+                    <Text style={styles.rewardStatLbl}>STRIKES COMPLETED</Text>
+                  </View>
+                  <View style={styles.rewardStatDivider} />
+                  <View style={styles.rewardStatBox}>
+                    <Text style={styles.rewardStatVal}>
+                      {formatTime(completedSessionData.timeSpentSeconds)}
+                    </Text>
+                    <Text style={styles.rewardStatLbl}>TIME ELAPSED</Text>
+                  </View>
+                </View>
+              )}
+
+              <TouchableOpacity
+                style={styles.rewardClaimBtn}
+                onPress={() => {
+                  SystemHaptics.levelUp();
+                  setIsRewardModalVisible(false);
+                  handleResetCounter();
+                }}
+              >
+                <Text style={styles.rewardClaimBtnText}>CLAIM TOKEN & RESET CHAMBER</Text>
+              </TouchableOpacity>
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -1064,6 +1082,8 @@ const styles = StyleSheet.create({
   },
   configRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     marginTop: SYSTEM_SPACING.xs,
   },
   repsAdjustRow: {
@@ -1104,11 +1124,13 @@ const styles = StyleSheet.create({
   },
   targetPresetRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 4,
     marginTop: 4,
   },
   targetMiniChip: {
     flex: 1,
+    minWidth: 32,
     paddingVertical: 3,
     alignItems: 'center',
     borderRadius: SYSTEM_RADII.xs,
@@ -1167,8 +1189,10 @@ const styles = StyleSheet.create({
   },
   timerTopRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
   },
   timerSubLabel: {
     color: SYSTEM_COLORS.textMuted,
@@ -1247,8 +1271,10 @@ const styles = StyleSheet.create({
   },
   qualityTopRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     marginBottom: SYSTEM_SPACING.xs,
   },
   qualityLabel: {
@@ -1299,8 +1325,10 @@ const styles = StyleSheet.create({
   },
   qualityDescriptorRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginTop: 4,
   },
   qualityDescriptorText: {
@@ -1414,6 +1442,8 @@ const styles = StyleSheet.create({
   // Secondary Counter Controls
   counterSecondaryRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
     justifyContent: 'space-between',
     marginTop: SYSTEM_SPACING.xs,
   },
@@ -1483,8 +1513,10 @@ const styles = StyleSheet.create({
   },
   pastSessionsHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginBottom: SYSTEM_SPACING.sm,
   },
   pastSessionsTitle: {
@@ -1533,12 +1565,15 @@ const styles = StyleSheet.create({
   },
   sessionLogTop: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: 8,
     marginBottom: SYSTEM_SPACING.xs,
   },
   sessionLogSkillCol: {
     flex: 1,
+    minWidth: 0,
   },
   sessionLogSkillName: {
     color: SYSTEM_COLORS.textMain,
@@ -1581,6 +1616,7 @@ const styles = StyleSheet.create({
   },
   sessionLogMetrics: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: SYSTEM_SPACING.md,
     marginVertical: 4,
   },
@@ -1617,12 +1653,12 @@ const styles = StyleSheet.create({
   },
   rewardModalBox: {
     width: '100%',
+    maxHeight: '86%',
     backgroundColor: SYSTEM_COLORS.backgroundSecondary,
     borderRadius: SYSTEM_RADII.lg,
     borderWidth: 2,
     borderColor: SYSTEM_COLORS.achievementGold,
     padding: SYSTEM_SPACING.xl,
-    alignItems: 'center',
   },
   rewardCrest: {
     fontSize: 48,

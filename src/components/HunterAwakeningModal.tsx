@@ -241,6 +241,7 @@ export const HunterAwakeningModal = React.memo(function HunterAwakeningModal({
         <ScrollView
           style={styles.scrollArea}
           contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           {/* STEP 1: Biometrics & Identity */}
@@ -274,6 +275,8 @@ export const HunterAwakeningModal = React.memo(function HunterAwakeningModal({
                       value={age}
                       onChangeText={setAge}
                       keyboardType="numeric"
+                      placeholder="22"
+                      placeholderTextColor={SYSTEM_COLORS.textMuted}
                     />
                   </View>
                   <View style={styles.halfCol}>
@@ -283,6 +286,8 @@ export const HunterAwakeningModal = React.memo(function HunterAwakeningModal({
                       value={heightCm}
                       onChangeText={setHeightCm}
                       keyboardType="numeric"
+                      placeholder="175"
+                      placeholderTextColor={SYSTEM_COLORS.textMuted}
                     />
                   </View>
                 </View>
@@ -295,6 +300,8 @@ export const HunterAwakeningModal = React.memo(function HunterAwakeningModal({
                       value={weightKg}
                       onChangeText={setWeightKg}
                       keyboardType="numeric"
+                      placeholder="70"
+                      placeholderTextColor={SYSTEM_COLORS.textMuted}
                     />
                   </View>
                   <View style={styles.halfCol}>

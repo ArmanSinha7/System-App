@@ -283,7 +283,7 @@ export default function CompanionsScreen() {
   };
 
   return (
-    <CyberneticGridBackground style={styles.screen} lineColor="rgba(66, 191, 255, 0.08)">
+    <CyberneticGridBackground backdropRoute="companions" style={styles.screen} lineColor="rgba(66, 191, 255, 0.08)">
       <AnimatedManaParticles count={6} particleColor="#38BDF8" speed="slow" />
 
       {/* Screen Header */}
@@ -460,8 +460,8 @@ export default function CompanionsScreen() {
                       {isMaxStage
                         ? 'Apex form achieved. Familar is fully synchronized.'
                         : canEvolve
-                        ? 'Resonance requirement satisfied! Ready for Evolution.'
-                        : `Need ${targetAffinity - comp.affinityPoints} more AP to trigger Ascendant Evolution.`}
+                          ? 'Resonance requirement satisfied! Ready for Evolution.'
+                          : `Need ${targetAffinity - comp.affinityPoints} more AP to trigger Ascendant Evolution.`}
                     </Text>
                   </View>
                 </View>
@@ -509,8 +509,8 @@ export default function CompanionsScreen() {
                       isMaxStage
                         ? styles.evolveBtnMax
                         : canEvolve
-                        ? [styles.evolveBtnReady, { backgroundColor: meta.color }]
-                        : styles.evolveBtnLocked,
+                          ? [styles.evolveBtnReady, { backgroundColor: meta.color }]
+                          : styles.evolveBtnLocked,
                     ]}
                     onPress={() => handleEvolve(comp)}
                     disabled={isMaxStage || !canEvolve}
@@ -548,7 +548,7 @@ export default function CompanionsScreen() {
             pulse={false}
             style={styles.communeModalBox}
           >
-            <View style={styles.communeContent}>
+            <ScrollView showsVerticalScrollIndicator={false} bounces={false} contentContainerStyle={styles.communeContent}>
               <Text style={styles.communeIcon}>✨</Text>
               <Text style={styles.communeTitle}>TELEPATHIC HARMONIZATION</Text>
               <Text style={styles.communeSub}>
@@ -573,7 +573,7 @@ export default function CompanionsScreen() {
               >
                 <Text style={styles.communeConfirmBtnText}>CLOSE HARMONIZATION</Text>
               </TouchableOpacity>
-            </View>
+            </ScrollView>
           </PulsingGlowBorder>
         </View>
       </Modal>
@@ -592,7 +592,7 @@ export default function CompanionsScreen() {
             pulse={false}
             style={styles.evolutionModalBox}
           >
-            <View style={styles.evolutionContent}>
+            <ScrollView showsVerticalScrollIndicator={false} bounces={false} contentContainerStyle={styles.evolutionContent}>
               <Text style={styles.evolutionGlyph}>🌟</Text>
               <Text style={[styles.evolutionTitle, { color: evolutionCelebration.color }]}>
                 FAMILIAR EVOLVED!
@@ -620,7 +620,7 @@ export default function CompanionsScreen() {
               >
                 <Text style={styles.evolutionConfirmBtnText}>EMBRACE FAMILIAR MIGHT</Text>
               </TouchableOpacity>
-            </View>
+            </ScrollView>
           </PulsingGlowBorder>
         </View>
       </Modal>
@@ -744,11 +744,14 @@ const styles = StyleSheet.create({
   },
   activeInfoCol: {
     flex: 1,
+    minWidth: 0,
   },
   activeBadgeRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 6,
     marginBottom: 2,
   },
   activeStageTag: {
@@ -756,6 +759,8 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 1,
+    flexShrink: 1,
+    minWidth: 0,
   },
   activeStars: {
     fontSize: 12,
@@ -857,9 +862,11 @@ const styles = StyleSheet.create({
   },
   cardMainInfo: {
     flex: 1,
+    minWidth: 0,
   },
   cardDomainRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
     marginBottom: 2,
@@ -910,7 +917,9 @@ const styles = StyleSheet.create({
   },
   affinityLabelRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
+    gap: 4,
     marginBottom: 6,
   },
   affinityLabel: {
@@ -990,14 +999,17 @@ const styles = StyleSheet.create({
   },
   cardActionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   communeBtn: {
     flex: 1.2,
+    minWidth: 100,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 10,
+    paddingHorizontal: 6,
     borderRadius: SYSTEM_RADII.md,
     backgroundColor: 'rgba(148, 163, 184, 0.1)',
     borderWidth: 1,
@@ -1016,9 +1028,11 @@ const styles = StyleSheet.create({
   },
   deployBtn: {
     flex: 1,
+    minWidth: 90,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 10,
+    paddingHorizontal: 6,
     borderRadius: SYSTEM_RADII.md,
     borderWidth: 1,
   },
@@ -1039,9 +1053,11 @@ const styles = StyleSheet.create({
   },
   evolveBtn: {
     flex: 1,
+    minWidth: 96,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 10,
+    paddingHorizontal: 6,
     borderRadius: SYSTEM_RADII.md,
   },
   evolveBtnReady: {
@@ -1081,11 +1097,12 @@ const styles = StyleSheet.create({
   },
   communeModalBox: {
     borderRadius: SYSTEM_RADII.xl,
-    overflow: 'hidden',
+    maxHeight: '86%',
   },
   communeContent: {
     padding: SYSTEM_SPACING.xl,
     backgroundColor: SYSTEM_COLORS.cardElevated,
+    borderRadius: SYSTEM_RADII.md,
     alignItems: 'center',
   },
   communeIcon: {
@@ -1156,11 +1173,12 @@ const styles = StyleSheet.create({
   // Evolution Celebration Modal
   evolutionModalBox: {
     borderRadius: SYSTEM_RADII.xl,
-    overflow: 'hidden',
+    maxHeight: '86%',
   },
   evolutionContent: {
     padding: SYSTEM_SPACING.xl,
     backgroundColor: SYSTEM_COLORS.cardElevated,
+    borderRadius: SYSTEM_RADII.md,
     alignItems: 'center',
   },
   evolutionGlyph: {

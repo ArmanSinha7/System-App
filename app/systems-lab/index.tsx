@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { HologramCard } from '../../src/components/HologramCard.tsx';
 import { SpacedRepetitionStudyModal } from '../../src/components/SpacedRepetitionStudyModal.tsx';
+import { StudyTricksModal } from '../../src/components/StudyTricksModal.tsx';
 import { MotivationalContextBanner } from '../../src/components/common/MotivationalContextBanner.tsx';
 import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
 import {
@@ -23,12 +24,8 @@ import {
   CyberneticGauge,
   ShimmerBadge,
 } from '../../src/components/effects/index.ts';
-import {
-  SYSTEM_COLORS,
-  SYSTEM_RADII,
-  SYSTEM_SPACING,
-  SYSTEM_TYPOGRAPHY,
-} from '../../src/theme/tokens.ts';
+import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../../src/theme/tokens.ts';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSystemState } from '../../src/hooks/useSystemState.ts';
 import { SystemHaptics } from '../../src/services/haptics/index.ts';
 import type { AttributeCode } from '../../src/types/domain.ts';
@@ -36,6 +33,7 @@ import type { AttributeCode } from '../../src/types/domain.ts';
 const CITADEL_BANNER = require('../../assets/images/banners/citadel_knowledge.jpg');
 
 export default function SystemsLabScreen() {
+  const insets = useSafeAreaInsets();
   const {
     state,
     driver,
@@ -70,6 +68,7 @@ export default function SystemsLabScreen() {
 
   const [modalVisible, setModalVisible] = React.useState(false);
   const [studyModalVisible, setStudyModalVisible] = React.useState(false);
+  const [studyTricksVisible, setStudyTricksVisible] = React.useState(false);
   const [newTitle, setNewTitle] = React.useState('');
   const [newConcept, setNewConcept] = React.useState('');
   const [newProof, setNewProof] = React.useState('');
@@ -269,6 +268,14 @@ export default function SystemsLabScreen() {
     }
   };
 
+  if (!state) {
+    return (
+      <CyberneticGridBackground style={[styles.screen, { justifyContent: 'center', alignItems: 'center' }]}>
+        <Text style={styles.modalTitle}>INITIALIZING SYSTEMS LABORATORY...</Text>
+      </CyberneticGridBackground>
+    );
+  }
+
   return (
     <CyberneticGridBackground
       lineColor="rgba(119, 140, 255, 0.08)"
@@ -283,7 +290,14 @@ export default function SystemsLabScreen() {
         speed="slow"
       />
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: Math.max(insets.bottom, 16) + 72 },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         {/* Dark Fantasy Knowledge Citadel Header */}
         <View
           style={{
@@ -366,15 +380,24 @@ export default function SystemsLabScreen() {
               </Text>
             </TouchableOpacity>
 
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               <TouchableOpacity
-                style={[styles.addCardBtn, { flex: 1.3 }]}
+                style={[styles.addCardBtn, { flex: 1.3, minWidth: 140 }]}
                 onPress={() => setModalVisible(true)}
               >
                 <Text style={styles.addCardBtnText}>+ ADD KNOWLEDGE CARD</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.addCardBtn, { flex: 1, borderColor: '#34D399' }]}
+                style={[styles.addCardBtn, { flex: 1, minWidth: 110, borderColor: '#F5C66A' }]}
+                onPress={() => {
+                  SystemHaptics.tap();
+                  setStudyTricksVisible(true);
+                }}
+              >
+                <Text style={[styles.addCardBtnText, { color: '#F5C66A' }]}>🧠 STUDY TRICKS</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.addCardBtn, { flex: 1, minWidth: 110, borderColor: '#34D399' }]}
                 onPress={() => {
                   SystemHaptics.tap();
                   openQuickQuestModal({
@@ -392,7 +415,13 @@ export default function SystemsLabScreen() {
             </View>
           </View>
 
-          {knowledgeCards.map((card) => (
+          {knowledgeCards.length === 0 ? (
+            <View style={{ padding: 14, borderRadius: SYSTEM_RADII.sm, borderWidth: 1, borderColor: 'rgba(119,140,255,0.25)', backgroundColor: '#0A101E', marginVertical: 6 }}>
+              <Text style={{ color: SYSTEM_COLORS.textMuted, fontSize: 11, textAlign: 'center' }}>
+                No Knowledge Vault cards archived yet. Tap "+ ADD KNOWLEDGE CARD" to forge your first proof.
+              </Text>
+            </View>
+          ) : knowledgeCards.map((card) => (
             <View
               key={card.id}
               style={{
@@ -500,81 +529,87 @@ export default function SystemsLabScreen() {
             </Text>
           </TouchableOpacity>
 
-          {habitRituals.map((ritual) => {
+          {habitRituals.length === 0 ? (
+            <View style={{ padding: 14, borderRadius: SYSTEM_RADII.sm, borderWidth: 1, borderColor: 'rgba(245,198,106,0.25)', backgroundColor: '#0A101E', marginVertical: 6 }}>
+              <Text style={{ color: SYSTEM_COLORS.textMuted, fontSize: 11, textAlign: 'center' }}>
+                No habit rituals active yet. Create a Bayesian habit loop above to build momentum.
+              </Text>
+            </View>
+          ) : habitRituals.map((ritual) => {
             const isRitualDoneToday = ritualDoneIds.has(ritual.id);
             const momentumPct = Math.min(100, Math.max(0, Math.round(ritual.momentumScore)));
             return (
-            <View
-              key={ritual.id}
-              style={{
-                backgroundColor: '#0A101E',
-                borderWidth: 1,
-                borderColor: 'rgba(245, 198, 106, 0.35)',
-                borderRadius: SYSTEM_RADII.md,
-                padding: SYSTEM_SPACING.md,
-                marginVertical: 6,
-              }}
-            >
-              <View style={styles.ritualHeaderRow}>
-                <Text style={styles.ritualTitle}>{ritual.title}</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: SYSTEM_COLORS.accentSecondary, backgroundColor: 'rgba(245, 198, 106, 0.12)' }}>
-                    <Text style={{ color: SYSTEM_COLORS.accentSecondary, fontSize: 10, fontWeight: '800' }}>
-                      CHAIN: {ritual.currentChain}D
+              <View
+                key={ritual.id}
+                style={{
+                  backgroundColor: '#0A101E',
+                  borderWidth: 1,
+                  borderColor: 'rgba(245, 198, 106, 0.35)',
+                  borderRadius: SYSTEM_RADII.md,
+                  padding: SYSTEM_SPACING.md,
+                  marginVertical: 6,
+                }}
+              >
+                <View style={styles.ritualHeaderRow}>
+                  <Text style={styles.ritualTitle}>{ritual.title}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: SYSTEM_COLORS.accentSecondary, backgroundColor: 'rgba(245, 198, 106, 0.12)' }}>
+                      <Text style={{ color: SYSTEM_COLORS.accentSecondary, fontSize: 10, fontWeight: '800' }}>
+                        CHAIN: {ritual.currentChain}D
+                      </Text>
+                    </View>
+                    <DeleteActionButton
+                      compact
+                      itemName={ritual.title}
+                      confirmTitle="Delete Ritual"
+                      confirmMessage={`Delete Bayesian habit ritual "${ritual.title}"?`}
+                      onConfirm={() => deleteHabitRitual(ritual.id)}
+                    />
+                  </View>
+                </View>
+
+                {/* Lightweight Ritual Momentum Bar */}
+                <View style={{ marginVertical: 6 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                    <Text style={{ color: '#F5C66A', fontSize: 10, fontWeight: '800', flex: 1, minWidth: 120 }}>
+                      {ritual.title.toUpperCase()} RETENTION
+                    </Text>
+                    <Text style={{ color: '#94A3B8', fontSize: 10, fontWeight: '700', flexShrink: 1 }}>
+                      MOMENTUM: {Number(ritual.momentumScore ?? 0).toFixed(1)}% • CHAIN: {ritual.currentChain}d
                     </Text>
                   </View>
-                  <DeleteActionButton
-                    compact
-                    itemName={ritual.title}
-                    confirmTitle="Delete Ritual"
-                    confirmMessage={`Delete Bayesian habit ritual "${ritual.title}"?`}
-                    onConfirm={() => deleteHabitRitual(ritual.id)}
-                  />
+                  <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+                    <View style={{ height: '100%', width: `${momentumPct}%`, backgroundColor: '#F5C66A' }} />
+                  </View>
                 </View>
-              </View>
 
-              {/* Lightweight Ritual Momentum Bar */}
-              <View style={{ marginVertical: 6 }}>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                  <Text style={{ color: '#F5C66A', fontSize: 10, fontWeight: '800', flex: 1, minWidth: 120 }}>
-                    {ritual.title.toUpperCase()} RETENTION
+                <View style={styles.ritualTelemetryBox}>
+                  <Text style={styles.ritualTelemetryLine}>
+                    <Text style={styles.ritualTelemetryLabel}>CUE: </Text>
+                    {ritual.cueTrigger}
                   </Text>
-                  <Text style={{ color: '#94A3B8', fontSize: 10, fontWeight: '700', flexShrink: 1 }}>
-                    MOMENTUM: {Number(ritual.momentumScore ?? 0).toFixed(1)}% • CHAIN: {ritual.currentChain}d
+                  <Text style={styles.ritualTelemetryLine}>
+                    <Text style={styles.ritualTelemetryLabel}>ROUTINE: </Text>
+                    {ritual.routineSteps.join(', ')}
+                  </Text>
+                  <Text style={styles.ritualTelemetryLine}>
+                    <Text style={styles.ritualTelemetryLabel}>REWARD: </Text>
+                    {ritual.rewardHook}
                   </Text>
                 </View>
-                <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
-                  <View style={{ height: '100%', width: `${momentumPct}%`, backgroundColor: '#F5C66A' }} />
-                </View>
-              </View>
 
-              <View style={styles.ritualTelemetryBox}>
-                <Text style={styles.ritualTelemetryLine}>
-                  <Text style={styles.ritualTelemetryLabel}>CUE: </Text>
-                  {ritual.cueTrigger}
-                </Text>
-                <Text style={styles.ritualTelemetryLine}>
-                  <Text style={styles.ritualTelemetryLabel}>ROUTINE: </Text>
-                  {ritual.routineSteps.join(', ')}
-                </Text>
-                <Text style={styles.ritualTelemetryLine}>
-                  <Text style={styles.ritualTelemetryLabel}>REWARD: </Text>
-                  {ritual.rewardHook}
-                </Text>
+                <TouchableOpacity
+                  style={[styles.ritualBtn, isRitualDoneToday && styles.ritualBtnDone]}
+                  disabled={isRitualDoneToday}
+                  onPress={() => handleLogRitual(ritual.id)}
+                >
+                  <Text style={styles.ritualBtnText}>
+                    {isRitualDoneToday
+                      ? '[✓] RITUAL EXECUTED (MOMENTUM PRESERVED)'
+                      : '⚡ LOG RITUAL EXECUTION (+MOMENTUM)'}
+                  </Text>
+                </TouchableOpacity>
               </View>
-
-              <TouchableOpacity
-                style={[styles.ritualBtn, isRitualDoneToday && styles.ritualBtnDone]}
-                disabled={isRitualDoneToday}
-                onPress={() => handleLogRitual(ritual.id)}
-              >
-                <Text style={styles.ritualBtnText}>
-                  {isRitualDoneToday
-                    ? '[✓] RITUAL EXECUTED (MOMENTUM PRESERVED)'
-                    : '⚡ LOG RITUAL EXECUTION (+MOMENTUM)'}
-                </Text>
-              </TouchableOpacity>
-            </View>
             );
           })}
         </HologramCard>
@@ -598,7 +633,13 @@ export default function SystemsLabScreen() {
             </Text>
           </TouchableOpacity>
 
-          {timeCapsules.map((capsule) => (
+          {timeCapsules.length === 0 ? (
+            <View style={{ padding: 14, borderRadius: SYSTEM_RADII.sm, borderWidth: 1, borderColor: 'rgba(245,198,106,0.25)', backgroundColor: '#0A101E', marginVertical: 6 }}>
+              <Text style={{ color: SYSTEM_COLORS.textMuted, fontSize: 11, textAlign: 'center' }}>
+                No Time Capsules sealed yet. Write a letter to your future self above.
+              </Text>
+            </View>
+          ) : timeCapsules.map((capsule) => (
             <View
               key={capsule.id}
               style={{
@@ -674,7 +715,13 @@ export default function SystemsLabScreen() {
             </Text>
           </TouchableOpacity>
 
-          {decisions.map((dec: any) => (
+          {decisions.length === 0 ? (
+            <View style={{ padding: 14, borderRadius: SYSTEM_RADII.sm, borderWidth: 1, borderColor: 'rgba(119,140,255,0.25)', backgroundColor: '#0A101E', marginVertical: 6 }}>
+              <Text style={{ color: SYSTEM_COLORS.textMuted, fontSize: 11, textAlign: 'center' }}>
+                No Architectural Decision Records logged yet. Capture key engineering trade-offs above.
+              </Text>
+            </View>
+          ) : decisions.map((dec: any) => (
             <View
               key={dec.id}
               style={{
@@ -742,311 +789,338 @@ export default function SystemsLabScreen() {
 
       {/* Add Knowledge Modal */}
       <Modal
-          visible={modalVisible}
-          transparent
-          animationType="slide"
-          onRequestClose={() => setModalVisible(false)}
+        visible={modalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalBackdrop}
         >
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            style={styles.modalBackdrop}
-          >
-            <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
-              <PulsingGlowBorder
-                color="#778CFF"
-                statusTag="[NEW KNOWLEDGE CARD]"
-                pulse={false}
-                contentStyle={styles.modalCardGlow}
-              >
-                <Text style={styles.modalTitle}>
-                  [ NEW KNOWLEDGE VAULT CARD ]
-                </Text>
+          <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
+            <PulsingGlowBorder
+              color="#778CFF"
+              statusTag="[NEW KNOWLEDGE CARD]"
+              pulse={false}
+              contentStyle={styles.modalCardGlow}
+            >
+              <Text style={styles.modalTitle}>
+                [ NEW KNOWLEDGE VAULT CARD ]
+              </Text>
 
-                <Text style={styles.modalLabel}>Concept Title</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  value={newTitle}
-                  onChangeText={setNewTitle}
-                  placeholder="e.g. Graph Shortest Path: Dijkstra Invariants"
-                  placeholderTextColor={SYSTEM_COLORS.textMuted}
-                />
+              <Text style={styles.modalLabel}>Concept Title</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={newTitle}
+                onChangeText={setNewTitle}
+                placeholder="e.g. Graph Shortest Path: Dijkstra Invariants"
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+              />
 
-                <Text style={styles.modalLabel}>Core Principle / Concept Summary</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  value={newConcept}
-                  onChangeText={setNewConcept}
-                  placeholder="Core algorithmic mechanics..."
-                  placeholderTextColor={SYSTEM_COLORS.textMuted}
-                />
+              <Text style={styles.modalLabel}>Core Principle / Concept Summary</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={newConcept}
+                onChangeText={setNewConcept}
+                placeholder="Core algorithmic mechanics..."
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+              />
 
-                <Text style={styles.modalLabel}>First-Principles Mathematical Proof</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  value={newProof}
-                  onChangeText={setNewProof}
-                  placeholder="Why it is true from first principles..."
-                  placeholderTextColor={SYSTEM_COLORS.textMuted}
-                />
+              <Text style={styles.modalLabel}>First-Principles Mathematical Proof</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={newProof}
+                onChangeText={setNewProof}
+                placeholder="Why it is true from first principles..."
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+              />
 
-                <View style={styles.modalBtnRow}>
-                  <TouchableOpacity
-                    style={styles.modalCancelBtn}
-                    onPress={() => setModalVisible(false)}
-                  >
-                    <Text style={styles.modalCancelText}>CANCEL</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.modalSaveBtn}
-                    onPress={handleCreateKnowledge}
-                  >
-                    <Text style={styles.modalSaveText}>SAVE CARD TO SQLITE</Text>
-                  </TouchableOpacity>
+              <View style={styles.modalBtnRow}>
+                <TouchableOpacity
+                  style={styles.modalCancelBtn}
+                  onPress={() => setModalVisible(false)}
+                >
+                  <Text style={styles.modalCancelText}>CANCEL</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.modalSaveBtn}
+                  onPress={handleCreateKnowledge}
+                >
+                  <Text style={styles.modalSaveText}>SAVE CARD TO SQLITE</Text>
+                </TouchableOpacity>
+              </View>
+            </PulsingGlowBorder>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Add Decision Modal */}
+      <Modal
+        visible={decisionModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setDecisionModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalBackdrop}
+        >
+          <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
+            <PulsingGlowBorder
+              color="#778CFF"
+              statusTag="[RECORD ADR ARCHITECTURE]"
+              pulse={false}
+              contentStyle={styles.modalCardGlow}
+            >
+              <Text style={styles.modalTitle}>
+                [ RECORD ARCHITECTURAL DECISION ]
+              </Text>
+
+              <Text style={styles.modalLabel}>Decision Title</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={decTitle}
+                onChangeText={setDecTitle}
+                placeholder="e.g. SQLite Offline Cache vs Realm"
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+              />
+
+              <Text style={styles.modalLabel}>Context / Technical Problem</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={decContext}
+                onChangeText={setDecContext}
+                placeholder="Why this decision is needed..."
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+              />
+
+              <Text style={styles.modalLabel}>Options Considered & Trade-offs</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={decOptions}
+                onChangeText={setDecOptions}
+                placeholder="Alternative solutions evaluated..."
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+              />
+
+              <Text style={styles.modalLabel}>Chosen Direction & First-Principles Rationale</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={decChosen}
+                onChangeText={setDecChosen}
+                placeholder="The chosen solution and why..."
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+              />
+
+              <Text style={styles.modalLabel}>Expected Outcome & Invariants</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={decOutcome}
+                onChangeText={setDecOutcome}
+                placeholder="Measurable results expected..."
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+              />
+
+              <View style={styles.modalBtnRow}>
+                <TouchableOpacity
+                  style={styles.modalCancelBtn}
+                  onPress={() => setDecisionModalVisible(false)}
+                >
+                  <Text style={styles.modalCancelText}>CANCEL</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.modalSaveBtn}
+                  onPress={handleCreateDecision}
+                >
+                  <Text style={styles.modalSaveText}>LOCK DECISION TO SQLITE</Text>
+                </TouchableOpacity>
+              </View>
+            </PulsingGlowBorder>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Spaced Repetition Active Recall Chamber Modal */}
+      <SpacedRepetitionStudyModal
+        visible={studyModalVisible}
+        cards={knowledgeCards}
+        onGradeCard={handleGradeCard}
+        onClose={() => setStudyModalVisible(false)}
+      />
+
+      {/* Evidence-Based Study Tricks & 3-Min Blurt/Feynman Lab Modal */}
+      <StudyTricksModal
+        visible={studyTricksVisible}
+        onClose={() => setStudyTricksVisible(false)}
+        onCreateQuestFromTrick={(prefill) => openQuickQuestModal(prefill)}
+        onSaveSprintNote={({ title, content, mode }) => {
+          if (!systemsRepo) return;
+          try {
+            systemsRepo.createKnowledgeEntry({
+              title,
+              branchCode: 'INT',
+              conceptSummary:
+                mode === 'feynman'
+                  ? 'Feynman Plain-Language Explanation'
+                  : 'Blank-Page Blurting Retrieval Note',
+              firstPrinciplesProof: content,
+            });
+            refreshDomains('systems', 'player');
+            Alert.alert('ARCHIVED TO VAULT', `"${title}" saved into Knowledge Vault.`);
+          } catch (err: any) {
+            Alert.alert('Error', err?.message || 'Unable to save note');
+          }
+        }}
+      />
+
+      {/* Add Habit Ritual Modal */}
+      <Modal
+        visible={ritualModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRitualModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalBackdrop}
+        >
+          <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
+            <View style={styles.modalCardGlow}>
+              <Text style={styles.modalTitle}>[ CREATE BAYESIAN HABIT RITUAL ]</Text>
+
+              <Text style={styles.modalLabel}>Ritual Title</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={ritualTitle}
+                onChangeText={setRitualTitle}
+                placeholder="e.g. Deep Work Ignition Protocol"
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+              />
+
+              <Text style={styles.modalLabel}>Cue Trigger</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={ritualCue}
+                onChangeText={setRitualCue}
+                placeholder="e.g. Morning coffee at desk"
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+              />
+
+              <Text style={styles.modalLabel}>Routine Steps (comma-separated)</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={ritualSteps}
+                onChangeText={setRitualSteps}
+                placeholder="Phone away, 45m focus block, Log output"
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+              />
+
+              <Text style={styles.modalLabel}>Reward Hook</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={ritualReward}
+                onChangeText={setRitualReward}
+                placeholder="10m break + guilt-free espresso"
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+              />
+
+              <View style={styles.modalBtnRow}>
+                <TouchableOpacity
+                  style={styles.modalCancelBtn}
+                  onPress={() => setRitualModalVisible(false)}
+                >
+                  <Text style={styles.modalCancelText}>CANCEL</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.modalSaveBtn}
+                  onPress={handleCreateRitual}
+                >
+                  <Text style={styles.modalSaveText}>DEPLOY RITUAL</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Seal Time Capsule Modal */}
+      <Modal
+        visible={capsuleModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCapsuleModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalBackdrop}
+        >
+          <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
+            <View style={styles.modalCardGlow}>
+              <Text style={styles.modalTitle}>[ SEAL TIME CAPSULE ]</Text>
+
+              <Text style={styles.modalLabel}>Capsule Title</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={capsuleTitle}
+                onChangeText={setCapsuleTitle}
+                placeholder="Letter to Future Me"
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+              />
+
+              <Text style={styles.modalLabel}>Message Body (Locked Until Date)</Text>
+              <TextInput
+                style={[styles.modalInput, { minHeight: 80, textAlignVertical: 'top' }]}
+                value={capsuleBody}
+                onChangeText={setCapsuleBody}
+                multiline
+                placeholder="Where you stood today and what you refused to quit..."
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+              />
+
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.modalLabel}>Days Until Unlock</Text>
+                  <TextInput
+                    style={styles.modalInput}
+                    value={capsuleDaysAhead}
+                    onChangeText={setCapsuleDaysAhead}
+                    keyboardType="numeric"
+                    placeholder="30"
+                    placeholderTextColor={SYSTEM_COLORS.textMuted}
+                  />
                 </View>
-              </PulsingGlowBorder>
-            </ScrollView>
-          </KeyboardAvoidingView>
-        </Modal>
-
-        {/* Add Decision Modal */}
-        <Modal
-          visible={decisionModalVisible}
-          transparent
-          animationType="slide"
-          onRequestClose={() => setDecisionModalVisible(false)}
-        >
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            style={styles.modalBackdrop}
-          >
-            <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
-              <PulsingGlowBorder
-                color="#778CFF"
-                statusTag="[RECORD ADR ARCHITECTURE]"
-                pulse={false}
-                contentStyle={styles.modalCardGlow}
-              >
-                <Text style={styles.modalTitle}>
-                  [ RECORD ARCHITECTURAL DECISION ]
-                </Text>
-
-                <Text style={styles.modalLabel}>Decision Title</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  value={decTitle}
-                  onChangeText={setDecTitle}
-                  placeholder="e.g. SQLite Offline Cache vs Realm"
-                  placeholderTextColor={SYSTEM_COLORS.textMuted}
-                />
-
-                <Text style={styles.modalLabel}>Context / Technical Problem</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  value={decContext}
-                  onChangeText={setDecContext}
-                  placeholder="Why this decision is needed..."
-                  placeholderTextColor={SYSTEM_COLORS.textMuted}
-                />
-
-                <Text style={styles.modalLabel}>Options Considered & Trade-offs</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  value={decOptions}
-                  onChangeText={setDecOptions}
-                  placeholder="Alternative solutions evaluated..."
-                  placeholderTextColor={SYSTEM_COLORS.textMuted}
-                />
-
-                <Text style={styles.modalLabel}>Chosen Direction & First-Principles Rationale</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  value={decChosen}
-                  onChangeText={setDecChosen}
-                  placeholder="The chosen solution and why..."
-                  placeholderTextColor={SYSTEM_COLORS.textMuted}
-                />
-
-                <Text style={styles.modalLabel}>Expected Outcome & Invariants</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  value={decOutcome}
-                  onChangeText={setDecOutcome}
-                  placeholder="Measurable results expected..."
-                  placeholderTextColor={SYSTEM_COLORS.textMuted}
-                />
-
-                <View style={styles.modalBtnRow}>
-                  <TouchableOpacity
-                    style={styles.modalCancelBtn}
-                    onPress={() => setDecisionModalVisible(false)}
-                  >
-                    <Text style={styles.modalCancelText}>CANCEL</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.modalSaveBtn}
-                    onPress={handleCreateDecision}
-                  >
-                    <Text style={styles.modalSaveText}>LOCK DECISION TO SQLITE</Text>
-                  </TouchableOpacity>
-                </View>
-              </PulsingGlowBorder>
-            </ScrollView>
-          </KeyboardAvoidingView>
-        </Modal>
-
-        {/* Spaced Repetition Active Recall Chamber Modal */}
-        <SpacedRepetitionStudyModal
-          visible={studyModalVisible}
-          cards={knowledgeCards}
-          onGradeCard={handleGradeCard}
-          onClose={() => setStudyModalVisible(false)}
-        />
-
-        {/* Add Habit Ritual Modal */}
-        <Modal
-          visible={ritualModalVisible}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setRitualModalVisible(false)}
-        >
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            style={styles.modalBackdrop}
-          >
-            <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
-              <View style={styles.modalCardGlow}>
-                <Text style={styles.modalTitle}>[ CREATE BAYESIAN HABIT RITUAL ]</Text>
-
-                <Text style={styles.modalLabel}>Ritual Title</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  value={ritualTitle}
-                  onChangeText={setRitualTitle}
-                  placeholder="e.g. Deep Work Ignition Protocol"
-                  placeholderTextColor={SYSTEM_COLORS.textMuted}
-                />
-
-                <Text style={styles.modalLabel}>Cue Trigger</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  value={ritualCue}
-                  onChangeText={setRitualCue}
-                  placeholder="e.g. Morning coffee at desk"
-                  placeholderTextColor={SYSTEM_COLORS.textMuted}
-                />
-
-                <Text style={styles.modalLabel}>Routine Steps (comma-separated)</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  value={ritualSteps}
-                  onChangeText={setRitualSteps}
-                  placeholder="Phone away, 45m focus block, Log output"
-                  placeholderTextColor={SYSTEM_COLORS.textMuted}
-                />
-
-                <Text style={styles.modalLabel}>Reward Hook</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  value={ritualReward}
-                  onChangeText={setRitualReward}
-                  placeholder="10m break + guilt-free espresso"
-                  placeholderTextColor={SYSTEM_COLORS.textMuted}
-                />
-
-                <View style={styles.modalBtnRow}>
-                  <TouchableOpacity
-                    style={styles.modalCancelBtn}
-                    onPress={() => setRitualModalVisible(false)}
-                  >
-                    <Text style={styles.modalCancelText}>CANCEL</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.modalSaveBtn}
-                    onPress={handleCreateRitual}
-                  >
-                    <Text style={styles.modalSaveText}>DEPLOY RITUAL</Text>
-                  </TouchableOpacity>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.modalLabel}>Target Level (opt)</Text>
+                  <TextInput
+                    style={styles.modalInput}
+                    value={capsuleTargetLevel}
+                    onChangeText={setCapsuleTargetLevel}
+                    keyboardType="numeric"
+                    placeholder="e.g. 25"
+                    placeholderTextColor={SYSTEM_COLORS.textMuted}
+                  />
                 </View>
               </View>
-            </ScrollView>
-          </KeyboardAvoidingView>
-        </Modal>
 
-        {/* Seal Time Capsule Modal */}
-        <Modal
-          visible={capsuleModalVisible}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setCapsuleModalVisible(false)}
-        >
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            style={styles.modalBackdrop}
-          >
-            <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
-              <View style={styles.modalCardGlow}>
-                <Text style={styles.modalTitle}>[ SEAL TIME CAPSULE ]</Text>
-
-                <Text style={styles.modalLabel}>Capsule Title</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  value={capsuleTitle}
-                  onChangeText={setCapsuleTitle}
-                  placeholder="Letter to Future Me"
-                  placeholderTextColor={SYSTEM_COLORS.textMuted}
-                />
-
-                <Text style={styles.modalLabel}>Message Body (Locked Until Date)</Text>
-                <TextInput
-                  style={[styles.modalInput, { minHeight: 80, textAlignVertical: 'top' }]}
-                  value={capsuleBody}
-                  onChangeText={setCapsuleBody}
-                  multiline
-                  placeholder="Where you stood today and what you refused to quit..."
-                  placeholderTextColor={SYSTEM_COLORS.textMuted}
-                />
-
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.modalLabel}>Days Until Unlock</Text>
-                    <TextInput
-                      style={styles.modalInput}
-                      value={capsuleDaysAhead}
-                      onChangeText={setCapsuleDaysAhead}
-                      keyboardType="numeric"
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.modalLabel}>Target Level (opt)</Text>
-                    <TextInput
-                      style={styles.modalInput}
-                      value={capsuleTargetLevel}
-                      onChangeText={setCapsuleTargetLevel}
-                      keyboardType="numeric"
-                      placeholder="e.g. 25"
-                      placeholderTextColor={SYSTEM_COLORS.textMuted}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.modalBtnRow}>
-                  <TouchableOpacity
-                    style={styles.modalCancelBtn}
-                    onPress={() => setCapsuleModalVisible(false)}
-                  >
-                    <Text style={styles.modalCancelText}>CANCEL</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.modalSaveBtn}
-                    onPress={handleCreateCapsule}
-                  >
-                    <Text style={styles.modalSaveText}>SEAL CAPSULE</Text>
-                  </TouchableOpacity>
-                </View>
+              <View style={styles.modalBtnRow}>
+                <TouchableOpacity
+                  style={styles.modalCancelBtn}
+                  onPress={() => setCapsuleModalVisible(false)}
+                >
+                  <Text style={styles.modalCancelText}>CANCEL</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.modalSaveBtn}
+                  onPress={handleCreateCapsule}
+                >
+                  <Text style={styles.modalSaveText}>SEAL CAPSULE</Text>
+                </TouchableOpacity>
               </View>
-            </ScrollView>
-          </KeyboardAvoidingView>
-        </Modal>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </Modal>
     </CyberneticGridBackground>
   );
 }
@@ -1097,8 +1171,10 @@ const styles = StyleSheet.create({
   },
   vaultHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginBottom: 6,
   },
   vaultTitle: {
@@ -1106,6 +1182,7 @@ const styles = StyleSheet.create({
     fontSize: SYSTEM_TYPOGRAPHY.sizes.sm,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     flex: 1,
+    minWidth: 120,
     marginRight: 8,
     letterSpacing: 0.3,
   },
@@ -1242,8 +1319,10 @@ const styles = StyleSheet.create({
   },
   capsuleHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginBottom: 4,
   },
   capsuleTitle: {
@@ -1251,11 +1330,14 @@ const styles = StyleSheet.create({
     fontSize: SYSTEM_TYPOGRAPHY.sizes.sm,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     flex: 1,
+    minWidth: 120,
     marginRight: 8,
   },
   capsuleLockRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
+    gap: 6,
     marginVertical: 4,
   },
   capsuleLock: {
@@ -1317,8 +1399,10 @@ const styles = StyleSheet.create({
   },
   decisionHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: 6,
     marginBottom: 8,
     paddingBottom: 4,
     borderBottomWidth: 1,
@@ -1329,6 +1413,7 @@ const styles = StyleSheet.create({
     fontSize: SYSTEM_TYPOGRAPHY.sizes.sm,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     flex: 1,
+    minWidth: 120,
     marginRight: 8,
     letterSpacing: 0.3,
   },
@@ -1380,7 +1465,9 @@ const styles = StyleSheet.create({
     padding: SYSTEM_SPACING.md,
   },
   modalScroll: {
+    flexGrow: 1,
     justifyContent: 'center',
+    paddingVertical: 16,
   },
   modalCardGlow: {
     padding: SYSTEM_SPACING.lg,
@@ -1413,6 +1500,7 @@ const styles = StyleSheet.create({
   },
   modalBtnRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     marginTop: SYSTEM_SPACING.lg,
     gap: 8,

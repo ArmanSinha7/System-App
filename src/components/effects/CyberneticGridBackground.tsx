@@ -14,6 +14,12 @@ import {
 } from '../../theme/tokens.ts';
 import { useSafeIsFocused } from '../../hooks/useSafeIsFocused.ts';
 
+import {
+  ScreenBackdropLayer,
+  type BackdropImageSource,
+} from './ScreenBackdropLayer.tsx';
+import type { BackdropRouteKey } from '../../constants/screenBackdrops.ts';
+
 export interface CyberneticGridBackgroundProps {
   children?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -22,6 +28,10 @@ export interface CyberneticGridBackgroundProps {
   lineColor?: string;
   showCrosshairs?: boolean;
   showCoordinates?: boolean;
+  backdropRoute?: BackdropRouteKey;
+  backgroundImage?: BackdropImageSource;
+  backgroundOpacity?: number;
+  accentGlowColor?: string;
 }
 
 const VERTICAL_LINES = [25, 50, 75];
@@ -43,6 +53,10 @@ export const CyberneticGridBackground = React.memo(function CyberneticGridBackgr
   lineColor = SYSTEM_COLORS.accentPrimary,
   showCrosshairs = true,
   showCoordinates = true,
+  backdropRoute,
+  backgroundImage,
+  backgroundOpacity,
+  accentGlowColor,
 }: CyberneticGridBackgroundProps) {
   const [containerHeight, setContainerHeight] = React.useState<number>(800);
   const scanlineAnim = React.useRef(new Animated.Value(0)).current;
@@ -122,6 +136,14 @@ export const CyberneticGridBackground = React.memo(function CyberneticGridBackgr
 
   return (
     <View style={[styles.root, style]} onLayout={handleLayout}>
+      {/* Ambient Motivational & Dark-Fantasy Backdrop Layer */}
+      <ScreenBackdropLayer
+        route={backdropRoute}
+        source={backgroundImage}
+        opacity={backgroundOpacity}
+        glowColor={accentGlowColor}
+      />
+
       {/* Background Cybernetic Texture Layer */}
       <View pointerEvents="none" style={styles.gridLayer}>
         {/* Subtle coordinate matrix lines */}

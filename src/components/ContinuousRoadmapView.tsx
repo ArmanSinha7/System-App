@@ -213,14 +213,16 @@ export const ContinuousRoadmapView = React.memo(function ContinuousRoadmapView({
                 <Text numberOfLines={1} style={styles.miniProgName}>
                   {catName}
                 </Text>
-                <Text style={styles.miniProgVal}>{data.percentage}%</Text>
+                <Text style={styles.miniProgVal}>
+                  {Number.isFinite(data.percentage) ? Math.min(100, Math.max(0, Math.round(data.percentage))) : 0}%
+                </Text>
               </View>
               <View style={styles.miniTrack}>
                 <View
                   style={[
                     styles.miniFill,
                     {
-                      width: `${data.percentage}%`,
+                      width: `${Number.isFinite(data.percentage) ? Math.min(100, Math.max(0, data.percentage)) : 0}%`,
                       backgroundColor:
                         data.percentage >= 100
                           ? SYSTEM_COLORS.success
@@ -447,7 +449,7 @@ export const ContinuousRoadmapView = React.memo(function ContinuousRoadmapView({
                               {item.detailedExplanation}
                             </Text>
 
-                            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, marginBottom: 8 }}>
+                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8, marginBottom: 8 }}>
                               {onCreateQuest && (
                                 <TouchableOpacity
                                   onPress={() => {
@@ -601,16 +603,16 @@ export const ContinuousRoadmapView = React.memo(function ContinuousRoadmapView({
                   </TouchableOpacity>
                 ))}
               </View>
-              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
                 <TextInput
-                  style={{ flex: 1, backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(66,191,255,0.3)', color: '#FFF', padding: 10 }}
+                  style={{ flexGrow: 1, minWidth: 120, backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(66,191,255,0.3)', color: '#FFF', padding: 10 }}
                   placeholder="Est. Time (2 hours)"
                   placeholderTextColor={SYSTEM_COLORS.textMuted}
                   value={newTime}
                   onChangeText={setNewTime}
                 />
                 <TextInput
-                  style={{ flex: 1, backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(66,191,255,0.3)', color: '#FFF', padding: 10 }}
+                  style={{ flexGrow: 1, minWidth: 110, backgroundColor: '#070B14', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(66,191,255,0.3)', color: '#FFF', padding: 10 }}
                   placeholder="XP Reward (50)"
                   placeholderTextColor={SYSTEM_COLORS.textMuted}
                   keyboardType="numeric"
@@ -626,11 +628,36 @@ export const ContinuousRoadmapView = React.memo(function ContinuousRoadmapView({
                 onChangeText={setNewSkills}
               />
             </ScrollView>
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <TouchableOpacity onPress={() => setCreateVisible(false)} style={{ flex: 1, padding: 11, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(148,163,184,0.35)', alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              <TouchableOpacity
+                onPress={() => setCreateVisible(false)}
+                style={{
+                  flexGrow: 1,
+                  minWidth: 105,
+                  minHeight: 40,
+                  padding: 11,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: 'rgba(148,163,184,0.35)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
                 <Text style={{ color: '#94A3B8', fontWeight: '800' }}>CANCEL</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={handleSaveNewItem} style={{ flex: 2, padding: 11, borderRadius: 8, backgroundColor: SYSTEM_COLORS.accentPrimary, alignItems: 'center' }}>
+              <TouchableOpacity
+                onPress={handleSaveNewItem}
+                style={{
+                  flexGrow: 2,
+                  minWidth: 145,
+                  minHeight: 40,
+                  padding: 11,
+                  borderRadius: 8,
+                  backgroundColor: SYSTEM_COLORS.accentPrimary,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
                 <Text style={{ color: '#050911', fontWeight: '900' }}>+ SAVE NODE</Text>
               </TouchableOpacity>
             </View>

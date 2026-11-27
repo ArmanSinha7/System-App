@@ -1,6 +1,8 @@
 import * as React from 'react';
-import { ScrollView, View, Text, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import { ScrollView, View, Text, TouchableOpacity, StyleSheet, Alert, Image } from 'react-native';
+import { useRouter } from 'expo-router';
 import * as LocalAuthentication from 'expo-local-authentication';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HologramCard } from '../../src/components/HologramCard.tsx';
 import {
   CyberneticGridBackground,
@@ -8,14 +10,32 @@ import {
   PulsingGlowBorder,
   ShimmerBadge,
   GlitchText,
+  useBackdropIntensityMode,
+  setBackdropIntensityMode,
 } from '../../src/components/effects/index.ts';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../../src/theme/tokens.ts';
 import { useSystemState } from '../../src/hooks/useSystemState.ts';
+import {
+  SCREEN_BACKDROPS,
+  type BackdropIntensityMode,
+} from '../../src/constants/screenBackdrops.ts';
+import { MOTIVATIONAL_GALLERY } from '../../src/constants/motivationalGallery.ts';
 
 export default function SettingsScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { state, driver, logPlannedRestDay } = useSystemState();
+  const backdropMode = useBackdropIntensityMode();
   const [biometricEnabled, setBiometricEnabled] = React.useState(true);
   const [restDayFeedback, setRestDayFeedback] = React.useState<string | null>(null);
+  const isMountedRef = React.useRef(true);
+
+  React.useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   React.useEffect(() => {
     if (!driver) return;
@@ -26,19 +46,48 @@ export default function SettingsScreen() {
       if (row) {
         setBiometricEnabled(row.value_json !== 'false');
       }
+      const bdRow = driver.getFirst<{ value_json: string }>(
+        `SELECT value_json FROM app_settings WHERE key = 'ambient_backdrop_mode'`
+      );
+      if (
+        bdRow &&
+        (bdRow.value_json === 'balanced' ||
+          bdRow.value_json === 'vivid' ||
+          bdRow.value_json === 'subtle' ||
+          bdRow.value_json === 'off')
+      ) {
+        setBackdropIntensityMode(bdRow.value_json);
+      }
     } catch {
       // Ignore if setting missing
     }
   }, [driver]);
 
+  const handleSelectBackdropMode = (nextMode: BackdropIntensityMode) => {
+    setBackdropIntensityMode(nextMode);
+    if (driver) {
+      try {
+        driver.run(
+          `INSERT INTO app_settings (key, value_json, updated_at) VALUES (?, ?, ?)
+           ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+          ['ambient_backdrop_mode', nextMode, new Date().toISOString()]
+        );
+      } catch {
+        // Ignore persistence error
+      }
+    }
+  };
+
   const handleToggleBiometric = async () => {
     try {
       const hasHardware = await LocalAuthentication.hasHardwareAsync();
+      if (!isMountedRef.current) return;
       if (!hasHardware) {
         Alert.alert('Hardware Notice', 'Biometric scanner hardware not detected on this device.');
         return;
       }
       const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+      if (!isMountedRef.current) return;
       if (!isEnrolled) {
         Alert.alert('Enrollment Notice', 'No biometrics enrolled in device security settings.');
         return;
@@ -47,6 +96,7 @@ export default function SettingsScreen() {
         promptMessage: 'Verify identity to toggle SYSTEM biometric lock',
         fallbackLabel: 'Use device passcode',
       });
+      if (!isMountedRef.current) return;
       if (auth.success) {
         const nextVal = !biometricEnabled;
         setBiometricEnabled(nextVal);
@@ -79,8 +129,12 @@ export default function SettingsScreen() {
     }
   };
 
+  const activeBackdrop = SCREEN_BACKDROPS.dashboard;
+  const featuredPoster = MOTIVATIONAL_GALLERY[0];
+
   return (
     <CyberneticGridBackground
+      backdropRoute="settings"
       style={styles.screen}
       lineColor="rgba(52, 211, 153, 0.08)"
       gridOpacity={0.12}
@@ -90,7 +144,12 @@ export default function SettingsScreen() {
     >
       <AnimatedManaParticles particleColor="#34D399" count={6} speed="slow" />
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: Math.max(insets.bottom, 16) + 40 },
+        ]}
+      >
         {/* Security Shimmer Badges */}
         <View style={styles.badgeRow}>
           <ShimmerBadge rank="S" text="AIR-GAPPED 100% OFFLINE" color="#34D399" crest="★" size="md" />
@@ -170,6 +229,83 @@ export default function SettingsScreen() {
           </View>
         </PulsingGlowBorder>
 
+        {/* Offline Atmosphere & Ambient Backdrops */}
+        <PulsingGlowBorder color="#A78BFA" statusTag="[AMBIENT HUD WALLPAPERS]" pulse={false}>
+          <View style={styles.cardInner}>
+            <Text style={[styles.cardTitle, { color: '#A78BFA' }]}>
+              AMBIENT MOTIVATIONAL BACKDROPS
+            </Text>
+            <Text style={styles.cardSub}>
+              Offline anime & dark-fantasy artwork blended softly behind System windows
+            </Text>
+
+            <View style={styles.backdropPreviewRow}>
+              <Image
+                source={activeBackdrop.source}
+                style={styles.backdropThumb}
+                resizeMode="cover"
+                fadeDuration={0}
+              />
+              {featuredPoster ? (
+                <Image
+                  source={featuredPoster.source}
+                  style={styles.backdropThumb}
+                  resizeMode="cover"
+                  fadeDuration={0}
+                />
+              ) : null}
+              <Image
+                source={SCREEN_BACKDROPS.codex.source}
+                style={styles.backdropThumb}
+                resizeMode="cover"
+                fadeDuration={0}
+              />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.backdropPreviewLabel}>ACTIVE AURA INTENSITY</Text>
+                <Text style={styles.backdropPreviewValue}>{backdropMode.toUpperCase()}</Text>
+                <Text style={styles.backdropPreviewHint} numberOfLines={2}>
+                  All chambers bundle unique dark-scrim posters with zero network access.
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.modeChipRow}>
+              {(['balanced', 'vivid', 'subtle', 'off'] as BackdropIntensityMode[]).map((modeOption) => (
+                <TouchableOpacity
+                  key={modeOption}
+                  style={[styles.modeChip, backdropMode === modeOption && styles.modeChipActive]}
+                  onPress={() => handleSelectBackdropMode(modeOption)}
+                >
+                  <Text style={[styles.modeChipText, backdropMode === modeOption && styles.modeChipTextActive]}>
+                    {modeOption.toUpperCase()}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        </PulsingGlowBorder>
+
+        {/* Air-Gapped Export / Import & App Update Safety */}
+        <PulsingGlowBorder color="#F5C66A" statusTag="[OFFLINE PORTABILITY & UPDATES]" pulse={false}>
+          <View style={styles.cardInner}>
+            <Text style={[styles.cardTitle, { color: '#F5C66A' }]}>
+              DATA EXPORT, IMPORT & APP UPDATES
+            </Text>
+            <Text style={styles.cardSub}>
+              Preserve your quests, habits, flashcards & XP cleanly before updating the APK
+            </Text>
+            <Text style={styles.restDesc}>
+              Export encrypted `.systembackup` archives or update-safe portable `.json` bundles, inspect snapshots before restoring, merge updates without losing progress, or export Study Codex notes to Markdown.
+            </Text>
+            <TouchableOpacity
+              style={styles.vaultBtn}
+              onPress={() => router.push('/backup')}
+            >
+              <Text style={styles.vaultBtnText}>OPEN DATA VAULT & MIGRATION ENGINE ▶</Text>
+            </TouchableOpacity>
+          </View>
+        </PulsingGlowBorder>
+
         {/* System Specifications Card */}
         <PulsingGlowBorder color="#64748B" statusTag="[SYSTEM SPEC v1.8.0]" pulse={false}>
           <View style={styles.cardInner}>
@@ -219,8 +355,10 @@ const styles = StyleSheet.create({
   },
   toggleRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     paddingVertical: SYSTEM_SPACING.sm,
     borderBottomWidth: 1,
     borderBottomColor: SYSTEM_COLORS.borderSubtle,
@@ -288,5 +426,83 @@ const styles = StyleSheet.create({
     fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
     lineHeight: 18,
     marginTop: 6,
+  },
+  backdropPreviewRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: SYSTEM_SPACING.sm,
+  },
+  backdropThumb: {
+    width: 44,
+    height: 60,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(167, 139, 250, 0.4)',
+    backgroundColor: '#0B1222',
+  },
+  backdropPreviewLabel: {
+    color: '#A78BFA',
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+  },
+  backdropPreviewValue: {
+    color: '#F8FAFC',
+    fontSize: 13,
+    fontWeight: '900',
+    marginTop: 2,
+  },
+  backdropPreviewHint: {
+    color: SYSTEM_COLORS.textSecondary,
+    fontSize: 10,
+    marginTop: 2,
+    lineHeight: 14,
+  },
+  modeChipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  modeChip: {
+    flexGrow: 1,
+    minWidth: 70,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: SYSTEM_RADII.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.25)',
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    alignItems: 'center',
+  },
+  modeChipActive: {
+    borderColor: '#A78BFA',
+    backgroundColor: 'rgba(167, 139, 250, 0.2)',
+  },
+  modeChipText: {
+    color: SYSTEM_COLORS.textSecondary,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  modeChipTextActive: {
+    color: '#F8FAFC',
+  },
+  vaultBtn: {
+    backgroundColor: 'rgba(245, 198, 106, 0.14)',
+    borderWidth: 1,
+    borderColor: '#F5C66A',
+    borderRadius: SYSTEM_RADII.sm,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+  },
+  vaultBtnText: {
+    color: '#F5C66A',
+    fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
+    fontWeight: '900',
+    letterSpacing: 0.7,
+    textAlign: 'center',
   },
 });

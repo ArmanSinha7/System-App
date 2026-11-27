@@ -9,6 +9,7 @@ import {
   Image,
   Modal,
   TextInput,
+  ScrollView,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
@@ -272,7 +273,7 @@ export const DailyProtocolChecklist = React.memo(function DailyProtocolChecklist
       <View style={styles.cardContainer}>
         {/* Header */}
         <View style={styles.headerRow}>
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.systemBadge}>[ OPERATIONAL RITUALS // DAILY PROTOCOL ]</Text>
             <Text style={styles.title}>DAILY PROTOCOL CHECKLIST</Text>
             <Text style={styles.subtext}>
@@ -288,104 +289,104 @@ export const DailyProtocolChecklist = React.memo(function DailyProtocolChecklist
           />
         </View>
 
-      {/* Atmospheric Rock Lee Motivation Banner */}
-      <View style={styles.bannerWrapper}>
-        <ImageBackground
-          source={require('../../assets/images/rock_lee_effort.webp')}
-          style={styles.bannerImage}
-          imageStyle={{ opacity: 0.24 }}
-          fadeDuration={0}
-          resizeMode="cover"
-        >
-          <View style={styles.bannerOverlay}>
-            <View style={styles.bannerHeader}>
-              <View style={styles.bannerTagPill}>
-                <Text style={styles.bannerTagText}>⚡ PURE WORK ETHIC</Text>
+        {/* Atmospheric Rock Lee Motivation Banner */}
+        <View style={styles.bannerWrapper}>
+          <ImageBackground
+            source={require('../../assets/images/rock_lee_effort.webp')}
+            style={styles.bannerImage}
+            imageStyle={{ opacity: 0.24 }}
+            fadeDuration={0}
+            resizeMode="cover"
+          >
+            <View style={styles.bannerOverlay}>
+              <View style={styles.bannerHeader}>
+                <View style={styles.bannerTagPill}>
+                  <Text style={styles.bannerTagText}>⚡ PURE WORK ETHIC</Text>
+                </View>
+                <Text style={styles.bannerHeroName}>ROCK LEE // THE LOTUS</Text>
               </View>
-              <Text style={styles.bannerHeroName}>ROCK LEE // THE LOTUS</Text>
+              <Text style={styles.bannerQuote}>
+                "A dropout will beat a genius through hard work. If I can't do 1,000 pushups, I will do 2,000 squats!"
+              </Text>
             </View>
-            <Text style={styles.bannerQuote}>
-              "A dropout will beat a genius through hard work. If I can't do 1,000 pushups, I will do 2,000 squats!"
+          </ImageBackground>
+        </View>
+
+        {/* AM / PM Switcher Pills */}
+        <View style={styles.tabSwitcher}>
+          <TouchableOpacity
+            style={[styles.tabBtn, activeTab === 'AM' && styles.tabBtnActive]}
+            onPress={() => setActiveTab('AM')}
+          >
+            <Text style={[styles.tabText, activeTab === 'AM' && styles.tabTextActive]}>
+              ☀️ MORNING AWAKENING (PHASE AM)
             </Text>
-          </View>
-        </ImageBackground>
-      </View>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.tabBtn, activeTab === 'PM' && styles.tabBtnActive]}
+            onPress={() => setActiveTab('PM')}
+          >
+            <Text style={[styles.tabText, activeTab === 'PM' && styles.tabTextActive]}>
+              🌙 EVENING SHUTDOWN (PHASE PM)
+            </Text>
+          </TouchableOpacity>
+        </View>
 
-      {/* AM / PM Switcher Pills */}
-      <View style={styles.tabSwitcher}>
+        {/* Checklist items */}
+        <View style={styles.list}>
+          {items.map((item) => {
+            const isDone = completedIds.has(item.id);
+            const isCustom = item.id.startsWith('custom_protocol_');
+            return (
+              <TouchableOpacity
+                key={item.id}
+                style={[styles.itemRow, isDone && styles.itemRowDone]}
+                onPress={() => toggleItem(item.id)}
+                activeOpacity={0.7}
+              >
+                <View style={[styles.checkbox, isDone && styles.checkboxDone]}>
+                  <Text style={styles.checkmark}>{isDone ? '✓' : ''}</Text>
+                </View>
+                <View style={styles.itemTextCol}>
+                  <Text style={[styles.itemLabel, isDone && styles.itemLabelDone]}>
+                    {item.label}
+                  </Text>
+                  <Text style={styles.itemHint}>{item.hint}</Text>
+                </View>
+                {isCustom && (
+                  <TouchableOpacity
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    onPress={() => handleDeleteCustomItem(item.id)}
+                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 4, borderWidth: 1, borderColor: 'rgba(248,113,113,0.4)', backgroundColor: 'rgba(248,113,113,0.1)' }}
+                  >
+                    <Text style={{ color: SYSTEM_COLORS.danger, fontSize: 10, fontWeight: '800' }}>✕</Text>
+                  </TouchableOpacity>
+                )}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {/* Completion Claim Action */}
+        {isAllComplete && (
+          <TouchableOpacity style={styles.claimBtn} onPress={handleClaimProtocolXp}>
+            <Text style={styles.claimBtnText}>
+              ✓ CLAIM {activeTab === 'AM' ? 'MORNING' : 'EVENING'} PROTOCOL (+30 DISC XP)
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {/* Add Custom Protocol Directive Button */}
         <TouchableOpacity
-          style={[styles.tabBtn, activeTab === 'AM' && styles.tabBtnActive]}
-          onPress={() => setActiveTab('AM')}
+          activeOpacity={0.8}
+          style={styles.addProtocolBtn}
+          onPress={() => {
+            setNewCategory(activeTab);
+            setModalVisible(true);
+          }}
         >
-          <Text style={[styles.tabText, activeTab === 'AM' && styles.tabTextActive]}>
-            ☀️ MORNING AWAKENING (PHASE AM)
-          </Text>
+          <Text style={styles.addProtocolBtnText}>+ ADD {activeTab} PROTOCOL DIRECTIVE</Text>
         </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.tabBtn, activeTab === 'PM' && styles.tabBtnActive]}
-          onPress={() => setActiveTab('PM')}
-        >
-          <Text style={[styles.tabText, activeTab === 'PM' && styles.tabTextActive]}>
-            🌙 EVENING SHUTDOWN (PHASE PM)
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Checklist items */}
-      <View style={styles.list}>
-        {items.map((item) => {
-          const isDone = completedIds.has(item.id);
-          const isCustom = item.id.startsWith('custom_protocol_');
-          return (
-            <TouchableOpacity
-              key={item.id}
-              style={[styles.itemRow, isDone && styles.itemRowDone]}
-              onPress={() => toggleItem(item.id)}
-              activeOpacity={0.7}
-            >
-              <View style={[styles.checkbox, isDone && styles.checkboxDone]}>
-                <Text style={styles.checkmark}>{isDone ? '✓' : ''}</Text>
-              </View>
-              <View style={styles.itemTextCol}>
-                <Text style={[styles.itemLabel, isDone && styles.itemLabelDone]}>
-                  {item.label}
-                </Text>
-                <Text style={styles.itemHint}>{item.hint}</Text>
-              </View>
-              {isCustom && (
-                <TouchableOpacity
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  onPress={() => handleDeleteCustomItem(item.id)}
-                  style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 4, borderWidth: 1, borderColor: 'rgba(248,113,113,0.4)', backgroundColor: 'rgba(248,113,113,0.1)' }}
-                >
-                  <Text style={{ color: SYSTEM_COLORS.danger, fontSize: 10, fontWeight: '800' }}>✕</Text>
-                </TouchableOpacity>
-              )}
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      {/* Completion Claim Action */}
-      {isAllComplete && (
-        <TouchableOpacity style={styles.claimBtn} onPress={handleClaimProtocolXp}>
-          <Text style={styles.claimBtnText}>
-            ✓ CLAIM {activeTab === 'AM' ? 'MORNING' : 'EVENING'} PROTOCOL (+30 DISC XP)
-          </Text>
-        </TouchableOpacity>
-      )}
-
-      {/* Add Custom Protocol Directive Button */}
-      <TouchableOpacity
-        activeOpacity={0.8}
-        style={styles.addProtocolBtn}
-        onPress={() => {
-          setNewCategory(activeTab);
-          setModalVisible(true);
-        }}
-      >
-        <Text style={styles.addProtocolBtnText}>+ ADD {activeTab} PROTOCOL DIRECTIVE</Text>
-      </TouchableOpacity>
       </View>
 
       {/* Modal for adding custom directive */}
@@ -395,55 +396,57 @@ export const DailyProtocolChecklist = React.memo(function DailyProtocolChecklist
           style={styles.modalBackdrop}
         >
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>// NEW PROTOCOL DIRECTIVE</Text>
-            <Text style={styles.modalSub}>Inscribe a custom daily standard operating procedure.</Text>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <Text style={styles.modalTitle}>// NEW PROTOCOL DIRECTIVE</Text>
+              <Text style={styles.modalSub}>Inscribe a custom daily standard operating procedure.</Text>
 
-            <Text style={styles.modalInputLabel}>DIRECTIVE TITLE</Text>
-            <TextInput
-              style={styles.modalInput}
-              value={newTitle}
-              onChangeText={setNewTitle}
-              placeholder="e.g. 10m Focused Reading / Mobility"
-              placeholderTextColor="#64748B"
-            />
+              <Text style={styles.modalInputLabel}>DIRECTIVE TITLE</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={newTitle}
+                onChangeText={setNewTitle}
+                placeholder="e.g. 10m Focused Reading / Mobility"
+                placeholderTextColor="#64748B"
+              />
 
-            <Text style={styles.modalInputLabel}>OPERATIONAL HINT</Text>
-            <TextInput
-              style={styles.modalInput}
-              value={newHint}
-              onChangeText={setNewHint}
-              placeholder="e.g. Pre-work neural alignment"
-              placeholderTextColor="#64748B"
-            />
+              <Text style={styles.modalInputLabel}>OPERATIONAL HINT</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={newHint}
+                onChangeText={setNewHint}
+                placeholder="e.g. Pre-work neural alignment"
+                placeholderTextColor="#64748B"
+              />
 
-            <Text style={styles.modalInputLabel}>SCHEDULE PHASE</Text>
-            <View style={styles.categoryPickerRow}>
-              <TouchableOpacity
-                style={[styles.categoryPickerBtn, newCategory === 'AM' && styles.categoryPickerBtnActive]}
-                onPress={() => setNewCategory('AM')}
-              >
-                <Text style={[styles.categoryPickerText, newCategory === 'AM' && styles.categoryPickerTextActive]}>
-                  ☀️ AM (MORNING)
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.categoryPickerBtn, newCategory === 'PM' && styles.categoryPickerBtnActive]}
-                onPress={() => setNewCategory('PM')}
-              >
-                <Text style={[styles.categoryPickerText, newCategory === 'PM' && styles.categoryPickerTextActive]}>
-                  🌙 PM (EVENING)
-                </Text>
-              </TouchableOpacity>
-            </View>
+              <Text style={styles.modalInputLabel}>SCHEDULE PHASE</Text>
+              <View style={styles.categoryPickerRow}>
+                <TouchableOpacity
+                  style={[styles.categoryPickerBtn, newCategory === 'AM' && styles.categoryPickerBtnActive]}
+                  onPress={() => setNewCategory('AM')}
+                >
+                  <Text style={[styles.categoryPickerText, newCategory === 'AM' && styles.categoryPickerTextActive]}>
+                    ☀️ AM (MORNING)
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.categoryPickerBtn, newCategory === 'PM' && styles.categoryPickerBtnActive]}
+                  onPress={() => setNewCategory('PM')}
+                >
+                  <Text style={[styles.categoryPickerText, newCategory === 'PM' && styles.categoryPickerTextActive]}>
+                    🌙 PM (EVENING)
+                  </Text>
+                </TouchableOpacity>
+              </View>
 
-            <View style={styles.modalActionsRow}>
-              <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setModalVisible(false)}>
-                <Text style={styles.modalCancelText}>CANCEL</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.modalConfirmBtn} onPress={handleAddCustomItem}>
-                <Text style={styles.modalConfirmText}>ENROLL DIRECTIVE</Text>
-              </TouchableOpacity>
-            </View>
+              <View style={styles.modalActionsRow}>
+                <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setModalVisible(false)}>
+                  <Text style={styles.modalCancelText}>CANCEL</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.modalConfirmBtn} onPress={handleAddCustomItem}>
+                  <Text style={styles.modalConfirmText}>ENROLL DIRECTIVE</Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
           </View>
         </KeyboardAvoidingView>
       </Modal>
@@ -462,8 +465,10 @@ const styles = StyleSheet.create({
   },
   headerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: 8,
     marginBottom: SYSTEM_SPACING.sm,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(148, 163, 184, 0.1)',
@@ -519,8 +524,10 @@ const styles = StyleSheet.create({
   },
   bannerHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginBottom: 4,
   },
   bannerTagPill: {
@@ -552,17 +559,20 @@ const styles = StyleSheet.create({
   },
   tabSwitcher: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     marginVertical: SYSTEM_SPACING.sm,
   },
   tabBtn: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: 135,
+    minHeight: 38,
     backgroundColor: SYSTEM_COLORS.backgroundSecondary,
     borderWidth: 1,
     borderColor: SYSTEM_COLORS.borderSubtle,
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 8,
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -674,6 +684,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     width: '100%',
+    maxHeight: '88%',
     backgroundColor: SYSTEM_COLORS.backgroundSecondary,
     borderWidth: 1,
     borderColor: SYSTEM_COLORS.accentPrimary,
@@ -715,13 +726,18 @@ const styles = StyleSheet.create({
   },
   categoryPickerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     marginBottom: SYSTEM_SPACING.lg,
   },
   categoryPickerBtn: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: 125,
+    minHeight: 38,
     paddingVertical: 8,
+    paddingHorizontal: 8,
     alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 1,
     borderColor: SYSTEM_COLORS.borderSubtle,
     borderRadius: SYSTEM_RADII.xs,
@@ -742,12 +758,17 @@ const styles = StyleSheet.create({
   },
   modalActionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   modalCancelBtn: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: 105,
+    minHeight: 40,
     paddingVertical: 10,
+    paddingHorizontal: 10,
     alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 1,
     borderColor: SYSTEM_COLORS.borderSubtle,
     borderRadius: SYSTEM_RADII.sm,
@@ -759,10 +780,14 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   modalConfirmBtn: {
-    flex: 1.5,
+    flexGrow: 1.5,
+    minWidth: 145,
+    minHeight: 40,
     backgroundColor: SYSTEM_COLORS.accentPrimary,
     paddingVertical: 10,
+    paddingHorizontal: 10,
     alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: SYSTEM_RADII.sm,
   },
   modalConfirmText: {

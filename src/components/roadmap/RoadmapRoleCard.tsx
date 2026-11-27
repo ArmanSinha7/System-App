@@ -7,10 +7,11 @@ import { HologramCard } from '../HologramCard.tsx';
 export interface RoadmapRoleCardProps {
   role: CareerRoleTrack;
   onToggleTarget: (roleId: string) => void;
+  onCreateQuest?: (role: CareerRoleTrack) => void;
 }
 
 export const RoadmapRoleCard = React.memo(
-  function RoadmapRoleCard({ role, onToggleTarget }: RoadmapRoleCardProps) {
+  function RoadmapRoleCard({ role, onToggleTarget, onCreateQuest }: RoadmapRoleCardProps) {
     const isTarget = role.isTarget;
 
     const handleToggle = React.useCallback(() => {
@@ -67,6 +68,16 @@ export const RoadmapRoleCard = React.memo(
             </View>
           ))}
         </View>
+
+        {onCreateQuest ? (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => onCreateQuest(role)}
+            style={styles.roleQuestBtn}
+          >
+            <Text style={styles.roleQuestBtnText}>⚔️ + PREPARE ROLE QUEST</Text>
+          </TouchableOpacity>
+        ) : null}
       </HologramCard>
     );
   },
@@ -74,7 +85,8 @@ export const RoadmapRoleCard = React.memo(
     return (
       prev.role.id === next.role.id &&
       prev.role.isTarget === next.role.isTarget &&
-      prev.role.readinessPercentage === next.role.readinessPercentage
+      prev.role.readinessPercentage === next.role.readinessPercentage &&
+      prev.onCreateQuest === next.onCreateQuest
     );
   }
 );
@@ -195,5 +207,22 @@ const styles = StyleSheet.create({
     color: '#E2E8F0',
     flex: 1,
     lineHeight: 14,
+  },
+  roleQuestBtn: {
+    marginTop: 10,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#A78BFA',
+    backgroundColor: 'rgba(167, 139, 250, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  roleQuestBtnText: {
+    color: '#DDD6FE',
+    fontSize: 10.5,
+    fontWeight: '900',
+    letterSpacing: 0.5,
   },
 });

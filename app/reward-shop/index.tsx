@@ -219,7 +219,7 @@ export default function RewardShopScreen() {
   };
 
   return (
-    <CyberneticGridBackground style={styles.screen} lineColor="rgba(245, 198, 106, 0.08)">
+    <CyberneticGridBackground backdropRoute="reward_shop" style={styles.screen} lineColor="rgba(245, 198, 106, 0.08)">
       <AnimatedManaParticles count={6} particleColor="#F5C66A" speed="slow" />
 
       {/* Screen Header */}
@@ -536,7 +536,7 @@ export default function RewardShopScreen() {
         >
           <View style={styles.modalContainer}>
             <View style={styles.modalHeader}>
-              <View>
+              <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
                 <Text style={styles.modalSubtitle}>// CONTRACT SPECIFICATION</Text>
                 <Text style={styles.modalTitle}>FORGE CUSTOM REAL-LIFE REWARD</Text>
               </View>
@@ -551,7 +551,7 @@ export default function RewardShopScreen() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={styles.modalFormScroll} showsVerticalScrollIndicator={false}>
+            <ScrollView style={styles.modalFormScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               {/* Reward Title */}
               <View style={styles.formGroup}>
                 <Text style={styles.formLabel}>REWARD TITLE *</Text>
@@ -698,7 +698,7 @@ export default function RewardShopScreen() {
             pulse={false}
             style={styles.approvalModalBox}
           >
-            <View style={styles.approvalContent}>
+            <ScrollView showsVerticalScrollIndicator={false} bounces={false} contentContainerStyle={styles.approvalContent}>
               <Text style={styles.approvalIcon}>👑</Text>
               <Text style={styles.approvalHeader}>REWARD APPROVED!</Text>
               <Text style={styles.approvalSub}>
@@ -729,7 +729,7 @@ export default function RewardShopScreen() {
               >
                 <Text style={styles.approvalConfirmBtnText}>CLAIM & ENJOY</Text>
               </TouchableOpacity>
-            </View>
+            </ScrollView>
           </PulsingGlowBorder>
         </View>
       </Modal>
@@ -863,6 +863,7 @@ const styles = StyleSheet.create({
   },
   balanceTextGroup: {
     flex: 1,
+    minWidth: 0,
   },
   balanceLabel: {
     color: SYSTEM_COLORS.achievementGold,
@@ -1221,8 +1222,10 @@ const styles = StyleSheet.create({
   },
   redemptionsHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginBottom: SYSTEM_SPACING.sm,
   },
   redemptionsCountBadge: {
@@ -1324,6 +1327,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     padding: SYSTEM_SPACING.lg,
     borderBottomWidth: 1,
     borderBottomColor: SYSTEM_COLORS.borderSubtle,
@@ -1385,11 +1389,13 @@ const styles = StyleSheet.create({
   },
   costInputRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 10,
   },
   costInput: {
-    width: 90,
+    minWidth: 84,
+    flex: 1,
     fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
     fontSize: 16,
     fontWeight: '700',
@@ -1397,8 +1403,10 @@ const styles = StyleSheet.create({
   },
   costQuickPills: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 6,
-    flex: 1,
+    flex: 2,
+    minWidth: 150,
   },
   costQuickPill: {
     paddingVertical: 8,
@@ -1471,6 +1479,7 @@ const styles = StyleSheet.create({
   },
   modalFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'flex-end',
     gap: 12,
     padding: SYSTEM_SPACING.lg,
@@ -1508,11 +1517,12 @@ const styles = StyleSheet.create({
   // Approval Modal Box
   approvalModalBox: {
     borderRadius: SYSTEM_RADII.xl,
-    overflow: 'hidden',
+    maxHeight: '86%',
   },
   approvalContent: {
     padding: SYSTEM_SPACING.xl,
     backgroundColor: SYSTEM_COLORS.cardElevated,
+    borderRadius: SYSTEM_RADII.md,
     alignItems: 'center',
   },
   approvalIcon: {
@@ -1552,7 +1562,9 @@ const styles = StyleSheet.create({
   },
   approvalMetricsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-around',
+    gap: 10,
     borderTopWidth: 1,
     borderTopColor: SYSTEM_COLORS.borderSubtle,
     paddingTop: SYSTEM_SPACING.sm,

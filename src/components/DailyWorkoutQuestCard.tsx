@@ -446,6 +446,7 @@ const styles = StyleSheet.create({
   },
   quickButtonsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: SYSTEM_SPACING.xs,
     marginTop: 4,
   },

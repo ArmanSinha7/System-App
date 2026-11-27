@@ -8,6 +8,7 @@
  */
 
 import type { SqlDatabaseDriver } from '../client.ts';
+import { safeJsonParse } from '../../utils/safeJson.ts';
 import type { AttributeCode } from '../../types/domain.ts';
 import {
   analyzeCyberneticLoad,
@@ -463,7 +464,7 @@ export class SystemsThinkingRepository {
       id: r.id,
       title: r.title,
       cueTrigger: r.cue_trigger,
-      routineSteps: JSON.parse(r.routine_steps_json),
+      routineSteps: safeJsonParse<string[]>(r.routine_steps_json, []),
       rewardHook: r.reward_hook,
       branchCode: r.branch_code as AttributeCode,
       currentChain: r.current_chain,

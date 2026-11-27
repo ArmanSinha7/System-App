@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { ScrollView, View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   CyberneticGridBackground,
   AnimatedManaParticles,
@@ -13,6 +14,7 @@ import { useSystemState } from '../../src/hooks/useSystemState.ts';
 
 export default function PhotoPresentationScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { state } = useSystemState();
   const [isPlaying, setIsPlaying] = React.useState(false);
   const [speed, setSpeed] = React.useState<0.5 | 1 | 1.5 | 2>(1);
@@ -76,6 +78,7 @@ export default function PhotoPresentationScreen() {
 
   return (
     <CyberneticGridBackground
+      backdropRoute="photo_presentation"
       style={styles.screen}
       lineColor="rgba(66, 191, 255, 0.08)"
       gridOpacity={0.12}
@@ -85,11 +88,16 @@ export default function PhotoPresentationScreen() {
     >
       <AnimatedManaParticles particleColor="#42BFFF" count={6} speed="slow" />
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: Math.max(insets.bottom, 16) + 32 },
+        ]}
+      >
         <PulsingGlowBorder color="#42BFFF" statusTag={`[SLIDESHOW ENGINE // ${speed}X SPEED]`} pulse={false}>
           <View style={styles.cardInner}>
             <View style={styles.headerRow}>
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
                 <GlitchText
                   text="TRANSFORMATION SLIDESHOW ENGINE"
                   style={styles.cardTitle}
@@ -124,7 +132,7 @@ export default function PhotoPresentationScreen() {
               {activeSlide.uri && (
                 <View style={styles.overlayBanner}>
                   <Text style={styles.dayBadgeOverlay}>DAY {activeSlide.day} • {activeSlide.date}</Text>
-                  <Text style={styles.captionOverlay}>{activeSlide.caption}</Text>
+                  <Text numberOfLines={3} style={styles.captionOverlay}>{activeSlide.caption}</Text>
                 </View>
               )}
 
@@ -138,21 +146,21 @@ export default function PhotoPresentationScreen() {
                 style={styles.ctrlBtn}
                 onPress={() => setCurrentSlideIdx((i) => Math.max(0, i - 1))}
               >
-                <Text style={styles.ctrlText}>PREV</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={styles.ctrlText}>PREV</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={[styles.ctrlBtn, styles.playBtn, isPlaying && styles.pauseBtn]}
                 onPress={() => setIsPlaying((p) => !p)}
               >
-                <Text style={styles.playText}>{isPlaying ? '❚❚ PAUSE' : '▶ PLAY'}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={styles.playText}>{isPlaying ? '❚❚ PAUSE' : '▶ PLAY'}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={styles.ctrlBtn}
                 onPress={() => setCurrentSlideIdx((i) => (i + 1) % totalSlides)}
               >
-                <Text style={styles.ctrlText}>NEXT</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={styles.ctrlText}>NEXT</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -161,7 +169,7 @@ export default function PhotoPresentationScreen() {
                   setSpeed((s) => (s === 0.5 ? 1 : s === 1 ? 1.5 : s === 1.5 ? 2 : 0.5))
                 }
               >
-                <Text style={styles.ctrlText}>{speed}x</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={styles.ctrlText}>{speed}x</Text>
               </TouchableOpacity>
             </View>
 
@@ -184,7 +192,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: SYSTEM_COLORS.backgroundPrimary },
   content: { padding: SYSTEM_SPACING.md },
   cardInner: { padding: SYSTEM_SPACING.md },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  headerRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
   cardTitle: {
     color: SYSTEM_COLORS.textMain,
     fontSize: SYSTEM_TYPOGRAPHY.sizes.sm,
@@ -241,6 +249,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
+    maxHeight: '44%',
     padding: SYSTEM_SPACING.sm,
     backgroundColor: 'rgba(7, 11, 20, 0.85)',
   },
@@ -268,13 +277,16 @@ const styles = StyleSheet.create({
   },
   controlsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     gap: 8,
     marginTop: SYSTEM_SPACING.xs,
   },
   ctrlBtn: {
     flex: 1,
+    minWidth: 64,
     paddingVertical: 10,
+    paddingHorizontal: 4,
     backgroundColor: SYSTEM_COLORS.backgroundSecondary,
     borderRadius: SYSTEM_RADII.sm,
     borderWidth: 1,

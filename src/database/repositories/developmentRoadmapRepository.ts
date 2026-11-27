@@ -13,6 +13,7 @@
  */
 
 import type { SqlDatabaseDriver } from '../client.ts';
+import { safeJsonParse } from '../../utils/safeJson.ts';
 import { calculateLevelProgress } from '../../services/xp-engine/index.ts';
 import type {
   RoadmapStageRecord,
@@ -79,8 +80,8 @@ export class DevelopmentRoadmapRepository {
         theme: s.theme,
         recommendedDuration: s.recommended_duration,
         estimatedHours: s.estimated_hours,
-        objectives: JSON.parse(s.objectives_json || '[]'),
-        completionChecklist: JSON.parse(s.completion_checklist_json || '[]'),
+        objectives: safeJsonParse<string[]>(s.objectives_json, []),
+        completionChecklist: safeJsonParse<string[]>(s.completion_checklist_json, []),
         accentColor: s.accent_color,
         coverImage: s.cover_image,
         categoryCount: catsByStage.get(s.id) ?? 0,
@@ -169,8 +170,8 @@ export class DevelopmentRoadmapRepository {
       theme: stageRow.theme,
       recommendedDuration: stageRow.recommended_duration,
       estimatedHours: stageRow.estimated_hours,
-      objectives: JSON.parse(stageRow.objectives_json || '[]'),
-      completionChecklist: JSON.parse(stageRow.completion_checklist_json || '[]'),
+      objectives: safeJsonParse<string[]>(stageRow.objectives_json, []),
+      completionChecklist: safeJsonParse<string[]>(stageRow.completion_checklist_json, []),
       accentColor: stageRow.accent_color,
       coverImage: stageRow.cover_image,
       categoryCount: categoryRecords.length,
@@ -916,13 +917,13 @@ export class DevelopmentRoadmapRepository {
       title: row.title,
       description: row.description,
       whyItMatters: row.why_it_matters,
-      concepts: JSON.parse(row.concepts_json || '[]'),
-      practicalAssignments: JSON.parse(row.practical_assignments_json || '[]'),
+      concepts: safeJsonParse(row.concepts_json, []),
+      practicalAssignments: safeJsonParse(row.practical_assignments_json, []),
       exampleImplementation: row.example_implementation || undefined,
-      librariesAndTools: JSON.parse(row.libraries_and_tools_json || '[]'),
-      suggestedResources: JSON.parse(row.suggested_resources_json || '[]'),
-      relatedProjects: JSON.parse(row.related_projects_json || '[]'),
-      associatedSkills: JSON.parse(row.associated_skills_json || '[]'),
+      librariesAndTools: safeJsonParse(row.libraries_and_tools_json, []),
+      suggestedResources: safeJsonParse(row.suggested_resources_json, []),
+      relatedProjects: safeJsonParse(row.related_projects_json, []),
+      associatedSkills: safeJsonParse(row.associated_skills_json, []),
       estimatedMinutes: row.estimated_minutes,
       importance: row.importance,
       weight: row.weight,
@@ -946,9 +947,9 @@ export class DevelopmentRoadmapRepository {
       difficulty: row.difficulty,
       description: row.description,
       expectedOutcome: row.expected_outcome,
-      suggestedStack: JSON.parse(row.suggested_stack_json || '[]'),
-      linkedSkills: JSON.parse(row.linked_skills_json || '[]'),
-      checklist: JSON.parse(row.checklist_json || '[]'),
+      suggestedStack: safeJsonParse(row.suggested_stack_json, []),
+      linkedSkills: safeJsonParse(row.linked_skills_json, []),
+      checklist: safeJsonParse(row.checklist_json, []),
       xpReward: row.xp_reward,
       estimatedHours: row.estimated_hours,
       status: row.status,
@@ -969,10 +970,10 @@ export class DevelopmentRoadmapRepository {
     activeSkillSet?: Set<string>,
     completedProjSet?: Set<string>
   ): CareerRoleRecord {
-    const requiredSkills: string[] = JSON.parse(row.required_skills_json || '[]');
-    const recommendedProjects: string[] = JSON.parse(row.recommended_projects_json || '[]');
-    const recommendedStages: number[] = JSON.parse(row.recommended_stages_json || '[]');
-    const rubric = JSON.parse(row.readiness_rubric_json || '[]');
+    const requiredSkills: string[] = safeJsonParse(row.required_skills_json, []);
+    const recommendedProjects: string[] = safeJsonParse(row.recommended_projects_json, []);
+    const recommendedStages: number[] = safeJsonParse(row.recommended_stages_json, []);
+    const rubric = safeJsonParse(row.readiness_rubric_json, []);
 
     // Calculate informational readiness score
     let matchedSkills = 0;
@@ -1029,7 +1030,7 @@ export class DevelopmentRoadmapRepository {
       requiredSkills,
       recommendedStages,
       recommendedProjects,
-      interviewTopics: JSON.parse(row.interview_topics_json || '[]'),
+      interviewTopics: safeJsonParse(row.interview_topics_json, []),
       readinessRubric: rubric,
       readinessPercentage,
       readinessStatus,
@@ -1037,7 +1038,7 @@ export class DevelopmentRoadmapRepository {
   }
 
   private mapSkillRow(row: any, completedTopicSet?: Set<string>): OpenSkillRecord {
-    const relatedTopicIds: string[] = JSON.parse(row.related_topic_ids_json || '[]');
+    const relatedTopicIds: string[] = safeJsonParse(row.related_topic_ids_json, []);
 
     let completedTopicCount = 0;
     if (relatedTopicIds.length > 0) {
@@ -1071,7 +1072,7 @@ export class DevelopmentRoadmapRepository {
       totalFocusMinutes: row.total_focus_minutes,
       earnedXp: row.earned_xp,
       relatedTopicIds,
-      relatedSkillIds: JSON.parse(row.related_skill_ids_json || '[]'),
+      relatedSkillIds: safeJsonParse(row.related_skill_ids_json, []),
       personalNotes: row.personal_notes,
       progressPercentage,
       completedTopicCount,

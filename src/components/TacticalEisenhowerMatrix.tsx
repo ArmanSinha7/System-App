@@ -293,7 +293,7 @@ export const TacticalEisenhowerMatrix = React.memo(function TacticalEisenhowerMa
                       ) : null}
                     </View>
 
-                    <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
                       {onDeleteQuest && (
                         <TouchableOpacity
                           onPress={() => onDeleteQuest(quest.id)}
@@ -558,7 +558,6 @@ const styles = StyleSheet.create({
     borderRadius: SYSTEM_RADII.sm,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    marginLeft: 6,
   },
   cyberExecuteBtnText: {
     color: '#030712',

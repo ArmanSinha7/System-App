@@ -5,6 +5,7 @@
  */
 
 import type { SqlDatabaseDriver } from '../client.ts';
+import { safeJsonParse } from '../../utils/safeJson.ts';
 import type {
   BranchXpAllocation,
   GoalRelevance,
@@ -631,7 +632,7 @@ export class QuestRepository {
       deadline: row.deadline,
       targetProgress: row.target_progress,
       currentProgress: row.current_progress,
-      branchAllocations: JSON.parse(row.branch_allocations_json),
+      branchAllocations: safeJsonParse(row.branch_allocations_json, []),
       skillNodeId: row.skill_node_id ?? null,
       status: row.status,
       recurrence: row.recurrence as RecurrencePattern,

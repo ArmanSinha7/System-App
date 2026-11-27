@@ -14,9 +14,16 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
+  Share,
 } from 'react-native';
 import { MotivationalContextBanner } from '../../src/components/common/MotivationalContextBanner.tsx';
 import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
+import { StudyTricksModal } from '../../src/components/StudyTricksModal.tsx';
+import {
+  generateClozeHint,
+  interleaveDeck,
+  scoreBlurtingKeywords,
+} from '../../src/constants/studyTechniques.ts';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   SYSTEM_COLORS,
@@ -94,6 +101,11 @@ export default function CodexScreen() {
 
   // Spaced Repetition Study Modal State
   const [studyModalVisible, setStudyModalVisible] = React.useState(false);
+  const [studyTricksVisible, setStudyTricksVisible] = React.useState(false);
+  const [deckMode, setDeckMode] = React.useState<'due' | 'interleaved' | 'weakest'>('due');
+  const [showStudyClozeHint, setShowStudyClozeHint] = React.useState(false);
+  const [showStudyBlurtPad, setShowStudyBlurtPad] = React.useState(false);
+  const [studyBlurtDraft, setStudyBlurtDraft] = React.useState('');
   const [studyDeck, setStudyDeck] = React.useState<CodexEntry[]>([]);
   const [studyIndex, setStudyIndex] = React.useState(0);
   const [isAnswerRevealed, setIsAnswerRevealed] = React.useState(false);
@@ -216,9 +228,22 @@ export default function CodexScreen() {
   };
 
   // Launch Spaced Repetition Study Session
-  const handleStartReviewSession = (specificDeck?: CodexEntry[]) => {
+  const handleStartReviewSession = (
+    specificDeck?: CodexEntry[],
+    overrideMode?: 'due' | 'interleaved' | 'weakest'
+  ) => {
     SystemHaptics.tap();
-    const deck = specificDeck || (dueCount > 0 ? codexEntries.filter(isCardDue) : codexEntries);
+    const activeMode = overrideMode ?? deckMode;
+    let deck: CodexEntry[];
+    if (specificDeck) {
+      deck = specificDeck;
+    } else if (activeMode === 'interleaved') {
+      deck = interleaveDeck(codexEntries);
+    } else if (activeMode === 'weakest') {
+      deck = [...codexEntries].sort((a, b) => (a.easeFactor ?? 2.5) - (b.easeFactor ?? 2.5));
+    } else {
+      deck = dueCount > 0 ? codexEntries.filter(isCardDue) : codexEntries;
+    }
 
     if (deck.length === 0) {
       Alert.alert(
@@ -228,12 +253,52 @@ export default function CodexScreen() {
       return;
     }
 
+    if (overrideMode) {
+      setDeckMode(overrideMode);
+    }
     setStudyDeck(deck);
     setStudyIndex(0);
     setIsAnswerRevealed(false);
+    setShowStudyClozeHint(false);
+    setStudyBlurtDraft('');
     setSessionFinished(false);
     setReviewStats({ ratedCount: 0, avgRating: 0 });
     setStudyModalVisible(true);
+  };
+
+  const handleExportCodexMarkdown = async () => {
+    if (codexEntries.length === 0) {
+      Alert.alert('ARCHIVE EMPTY', 'Create at least one Codex entry before exporting.');
+      return;
+    }
+    SystemHaptics.tap();
+    const md = codexEntries
+      .map((entry) => {
+        const prompt = entry.flashcardPrompt || entry.title;
+        const answer = entry.flashcardAnswer || entry.content;
+        return [
+          `## ${entry.title}`,
+          `- Category: ${entry.category} | Subject: ${entry.subject} | EF: ${(entry.easeFactor ?? 2.5).toFixed(2)}`,
+          entry.summary ? `- Summary: ${entry.summary}` : '',
+          '',
+          entry.content,
+          '',
+          `**Recall Prompt:** ${prompt}`,
+          `**Recall Answer:** ${answer}`,
+        ]
+          .filter(Boolean)
+          .join('\n');
+      })
+      .join('\n\n---\n\n');
+
+    try {
+      await Share.share({
+        title: 'SYSTEM Knowledge Codex Export',
+        message: `# SYSTEM Knowledge Codex (${codexEntries.length} Notes)\n\n${md}`,
+      });
+    } catch (err: any) {
+      Alert.alert('EXPORT ERROR', err?.message || 'Unable to open share dialog.');
+    }
   };
 
   // Reveal Answer in Study Session
@@ -273,6 +338,8 @@ export default function CodexScreen() {
 
     if (studyIndex + 1 < studyDeck.length) {
       setIsAnswerRevealed(false);
+      setShowStudyClozeHint(false);
+      setStudyBlurtDraft('');
       setStudyIndex((i) => i + 1);
     } else {
       setSessionFinished(true);
@@ -280,9 +347,22 @@ export default function CodexScreen() {
   };
 
   const currentStudyCard = studyDeck[studyIndex];
+  const currentClozeHint = React.useMemo(() => {
+    if (!currentStudyCard) return '';
+    return generateClozeHint(currentStudyCard.flashcardAnswer || currentStudyCard.content || '');
+  }, [currentStudyCard]);
+
+  const currentBlurtScore = React.useMemo(() => {
+    if (!isAnswerRevealed || !studyBlurtDraft.trim() || !currentStudyCard) return null;
+    return scoreBlurtingKeywords(
+      studyBlurtDraft,
+      currentStudyCard.flashcardAnswer || currentStudyCard.content || ''
+    );
+  }, [isAnswerRevealed, studyBlurtDraft, currentStudyCard]);
 
   return (
     <CyberneticGridBackground
+      backdropRoute="codex"
       style={styles.screen}
       lineColor="rgba(66, 191, 255, 0.06)"
       animatedGrid={true}
@@ -305,7 +385,7 @@ export default function CodexScreen() {
         initialNumToRender={6}
         maxToRenderPerBatch={6}
         windowSize={5}
-        removeClippedSubviews={true}
+        removeClippedSubviews={false}
         ListHeaderComponent={
           <View>
         {/* Atmospheric Vagabond Mastery Hero Banner */}
@@ -345,13 +425,13 @@ export default function CodexScreen() {
           >
             <View style={styles.headerInner}>
               <View style={styles.headerTitleRow}>
-                <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+                <View style={{ flex: 1, minWidth: 200 }}>
                   <Text style={styles.hudSubTitle}>VAULT OF FIRST PRINCIPLES</Text>
-                  <Text numberOfLines={1} ellipsizeMode="tail" style={styles.hudMainTitle}>
+                  <Text style={styles.hudMainTitle}>
                     KNOWLEDGE CODEX // VAULT OF MASTERY
                   </Text>
                 </View>
-                <View style={{ flexDirection: 'row', gap: 6 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                   <TouchableOpacity
                     activeOpacity={0.8}
                     style={[styles.createEntryButton, { borderColor: 'rgba(167,139,250,0.5)', backgroundColor: 'rgba(167,139,250,0.14)' }]}
@@ -368,11 +448,28 @@ export default function CodexScreen() {
                   </TouchableOpacity>
                   <TouchableOpacity
                     activeOpacity={0.8}
+                    style={[styles.createEntryButton, { borderColor: 'rgba(52, 211, 153, 0.5)', backgroundColor: 'rgba(52, 211, 153, 0.14)' }]}
+                    onPress={() => {
+                      SystemHaptics.tap();
+                      setStudyTricksVisible(true);
+                    }}
+                  >
+                    <Text style={[styles.createEntryButtonText, { color: '#34D399' }]}>🧠 TRICKS</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    style={[styles.createEntryButton, { borderColor: 'rgba(245, 198, 106, 0.5)', backgroundColor: 'rgba(245, 198, 106, 0.12)' }]}
+                    onPress={handleExportCodexMarkdown}
+                  >
+                    <Text style={[styles.createEntryButtonText, { color: '#F5C66A' }]}>⬇ .MD</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
                     style={styles.createEntryButton}
                     onPress={handleOpenCreateModal}
                   >
                     <Text style={styles.createEntryButtonIcon}>＋</Text>
-                    <Text style={styles.createEntryButtonText}>CREATE ENTRY</Text>
+                    <Text style={styles.createEntryButtonText}>NEW</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -416,33 +513,79 @@ export default function CodexScreen() {
               </View>
 
               {/* Flashcard Review Launcher Banner */}
-              <TouchableOpacity
-                activeOpacity={0.85}
+              <View
                 style={[
                   styles.reviewBanner,
                   dueCount > 0 && styles.reviewBannerActive,
                 ]}
-                onPress={() => handleStartReviewSession()}
               >
-                <View style={styles.reviewBannerContent}>
+                <View style={styles.reviewBannerTopRow}>
                   <View style={styles.reviewIconBox}>
                     <Text style={styles.reviewBannerIcon}>⚡</Text>
                   </View>
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.reviewBannerTitle}>
                       {dueCount > 0
-                        ? `ACTIVE RECALL DUE: ${dueCount} CARDS PENDING`
-                        : 'ALL CARDS UP TO DATE // CRAM DRILL AVAILABLE'}
+                        ? `ACTIVE RECALL DUE • ${dueCount} CARDS PENDING`
+                        : 'ALL CARDS UP TO DATE • CRAM READY'}
                     </Text>
                     <Text style={styles.reviewBannerSub}>
-                      SM-2 SuperMemo algorithm dynamically adjusts recall interval based on your rating.
+                      SuperMemo SM-2 schedules intervals dynamically. Pick Due, Interleaved, or Weakest mode.
                     </Text>
                   </View>
-                  <View style={styles.reviewBannerAction}>
-                    <Text style={styles.reviewBannerActionText}>START FLASHCARD REVIEW ▶</Text>
-                  </View>
                 </View>
-              </TouchableOpacity>
+
+                <View style={styles.reviewDeckModeRow}>
+                  {(
+                    [
+                      { key: 'due', label: `DUE (${dueCount > 0 ? dueCount : codexEntries.length})` },
+                      { key: 'interleaved', label: 'INTERLEAVED' },
+                      { key: 'weakest', label: 'WEAKEST FIRST' },
+                    ] as const
+                  ).map((m) => (
+                    <TouchableOpacity
+                      key={m.key}
+                      style={[
+                        styles.reviewModeChip,
+                        deckMode === m.key && styles.reviewModeChipActive,
+                      ]}
+                      onPress={() => {
+                        SystemHaptics.tap();
+                        setDeckMode(m.key);
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.reviewModeChipText,
+                          deckMode === m.key && styles.reviewModeChipTextActive,
+                        ]}
+                      >
+                        {m.label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                <View style={styles.reviewBannerButtonsRow}>
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    style={styles.reviewBannerAction}
+                    onPress={() => handleStartReviewSession()}
+                  >
+                    <Text style={styles.reviewBannerActionText}>⚡ START FLASHCARD REVIEW</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    style={styles.reviewTricksBtn}
+                    onPress={() => {
+                      SystemHaptics.tap();
+                      setStudyTricksVisible(true);
+                    }}
+                  >
+                    <Text style={styles.reviewTricksBtnText}>🧠 BLURT & STUDY TRICKS</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
             </View>
           </PulsingGlowBorder>
         </View>
@@ -732,7 +875,7 @@ export default function CodexScreen() {
                       </Text>
                     </View>
 
-                    <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center', justifyContent: 'flex-end' }}>
                       <TouchableOpacity
                         onPress={() =>
                           openQuickQuestModal({
@@ -759,7 +902,13 @@ export default function CodexScreen() {
                         itemName={entry.title}
                         confirmTitle="Delete Codex Entry"
                         confirmMessage={`Permanently delete "${entry.title}" from Knowledge Codex?`}
-                        onConfirm={() => deleteCodexEntry(entry.id)}
+                        onConfirm={() => {
+                          try {
+                            deleteCodexEntry(entry.id);
+                          } catch (err: any) {
+                            Alert.alert('ARCHIVE ERROR', err?.message || 'Unable to delete entry.');
+                          }
+                        }}
                       />
                       <TouchableOpacity
                         style={styles.quickReviewBtn}
@@ -959,7 +1108,10 @@ export default function CodexScreen() {
         animationType="slide"
         onRequestClose={() => setStudyModalVisible(false)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalBackdrop}
+        >
           <View style={[styles.modalBox, { maxHeight: '92%' }]}>
             <PulsingGlowBorder
               color={SYSTEM_COLORS.accentPrimary}
@@ -969,9 +1121,9 @@ export default function CodexScreen() {
               <View style={styles.modalInner}>
                 {/* Header */}
                 <View style={styles.modalHeader}>
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.modalSystemTag}>
-                      [ ACTIVE RECALL // SUPERMEMO SM-2 ENGINE ]
+                      ACTIVE RECALL • SUPERMEMO SM-2 ENGINE
                     </Text>
                     <Text style={styles.modalTitle}>SPACED REPETITION STUDY CHAMBER</Text>
                   </View>
@@ -981,6 +1133,35 @@ export default function CodexScreen() {
                   >
                     <Text style={styles.modalCloseText}>✕</Text>
                   </TouchableOpacity>
+                </View>
+
+                {/* Deck Strategy Switcher inside Chamber */}
+                <View style={styles.reviewDeckModeRow}>
+                  {(
+                    [
+                      { key: 'due', label: 'DUE QUEUE' },
+                      { key: 'interleaved', label: 'INTERLEAVED' },
+                      { key: 'weakest', label: 'WEAKEST FIRST' },
+                    ] as const
+                  ).map((m) => (
+                    <TouchableOpacity
+                      key={m.key}
+                      style={[
+                        styles.reviewModeChip,
+                        deckMode === m.key && styles.reviewModeChipActive,
+                      ]}
+                      onPress={() => handleStartReviewSession(undefined, m.key)}
+                    >
+                      <Text
+                        style={[
+                          styles.reviewModeChipText,
+                          deckMode === m.key && styles.reviewModeChipTextActive,
+                        ]}
+                      >
+                        {m.label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
                 </View>
 
                 {/* Soundwave Visualizer: Cognitive Gamma Flow */}
@@ -1064,7 +1245,7 @@ export default function CodexScreen() {
 
                     {/* Front of Card (Prompt / Stimulus) */}
                     <Animated.View style={[styles.studyCardBox, { opacity: cardFlipAnim }]}>
-                      <Text style={styles.studyPromptLabel}>[ STIMULUS PROMPT // ACTIVE RECALL ]</Text>
+                      <Text style={styles.studyPromptLabel}>STIMULUS PROMPT • ACTIVE RECALL</Text>
                       <Text style={styles.studyCardTitle}>
                         {currentStudyCard.flashcardPrompt || currentStudyCard.title}
                       </Text>
@@ -1080,7 +1261,7 @@ export default function CodexScreen() {
                         <View style={styles.revealedAnswerBox}>
                           <View style={styles.revealedDivider} />
                           <Text style={styles.revealedLabel}>
-                            [ FIRST-PRINCIPLES PROOF & VERIFIED ANSWER ]
+                            FIRST-PRINCIPLES PROOF & VERIFIED ANSWER
                           </Text>
                           <Text style={styles.revealedAnswerText}>
                             {currentStudyCard.flashcardAnswer || currentStudyCard.content}
@@ -1094,16 +1275,82 @@ export default function CodexScreen() {
                               </Text>
                             </View>
                           )}
+
+                          {currentBlurtScore ? (
+                            <View style={styles.blurtScoreBox}>
+                              <Text style={styles.blurtScoreTitle}>
+                                BLURT RECALL COVERAGE: {currentBlurtScore.scorePct}%
+                              </Text>
+                              {currentBlurtScore.missed.length > 0 ? (
+                                <Text style={styles.blurtMissedText}>
+                                  Review missed keywords: {currentBlurtScore.missed.join(', ')}
+                                </Text>
+                              ) : (
+                                <Text style={styles.blurtHitText}>
+                                  High fidelity recall — key concepts covered cleanly.
+                                </Text>
+                              )}
+                            </View>
+                          ) : null}
+
+                          <Text style={styles.feynmanSelfCheck}>
+                            Feynman check: Could you state why this matters in 1 jargon-free sentence?
+                          </Text>
                         </View>
                       ) : (
-                        <TouchableOpacity
-                          style={styles.revealAnswerBtn}
-                          onPress={handleRevealCardAnswer}
-                        >
-                          <Text style={styles.revealAnswerBtnText}>
-                            🔍 REVEAL PROOF & ANSWER
-                          </Text>
-                        </TouchableOpacity>
+                        <View style={{ gap: 8 }}>
+                          <View style={styles.assistRow}>
+                            <TouchableOpacity
+                              style={[styles.assistBtn, showStudyClozeHint && styles.assistBtnActive]}
+                              onPress={() => {
+                                SystemHaptics.tap();
+                                setShowStudyClozeHint((p) => !p);
+                              }}
+                            >
+                              <Text style={styles.assistBtnText}>
+                                {showStudyClozeHint ? 'HIDE CLOZE HINT' : '💡 CLOZE HINT'}
+                              </Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={[styles.assistBtn, showStudyBlurtPad && styles.assistBtnActive]}
+                              onPress={() => {
+                                SystemHaptics.tap();
+                                setShowStudyBlurtPad((p) => !p);
+                              }}
+                            >
+                              <Text style={styles.assistBtnText}>
+                                {showStudyBlurtPad ? 'HIDE BLURT PAD' : '✍️ BLURT RECALL'}
+                              </Text>
+                            </TouchableOpacity>
+                          </View>
+
+                          {showStudyClozeHint && currentClozeHint ? (
+                            <View style={styles.clozeHintBox}>
+                              <Text style={styles.clozeHintLabel}>FIRST-LETTER CUE</Text>
+                              <Text style={styles.clozeHintText}>{currentClozeHint}</Text>
+                            </View>
+                          ) : null}
+
+                          {showStudyBlurtPad ? (
+                            <TextInput
+                              style={styles.studyBlurtInput}
+                              value={studyBlurtDraft}
+                              onChangeText={setStudyBlurtDraft}
+                              multiline
+                              placeholder="Type what you recall before revealing the canonical proof..."
+                              placeholderTextColor={SYSTEM_COLORS.textMuted}
+                            />
+                          ) : null}
+
+                          <TouchableOpacity
+                            style={styles.revealAnswerBtn}
+                            onPress={handleRevealCardAnswer}
+                          >
+                            <Text style={styles.revealAnswerBtnText}>
+                              REVEAL PROOF & ANSWER
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
                       )}
                     </Animated.View>
 
@@ -1181,8 +1428,34 @@ export default function CodexScreen() {
               </View>
             </PulsingGlowBorder>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
+
+      <StudyTricksModal
+        visible={studyTricksVisible}
+        onClose={() => setStudyTricksVisible(false)}
+        onCreateQuestFromTrick={(prefill) => openQuickQuestModal(prefill)}
+        onSaveSprintNote={({ title, content, mode }) => {
+          try {
+            createCodexEntry({
+              title,
+              category: mode === 'feynman' ? 'concepts' : 'notes',
+              subject: mode === 'feynman' ? 'Feynman Breakdown' : 'Blurting Sprint',
+              content,
+              summary:
+                mode === 'feynman'
+                  ? 'Plain-language Feynman explanation created in Study Lab.'
+                  : 'Blank-page active recall blurt created in Study Lab.',
+              tags: [mode, 'active-recall'],
+              flashcardPrompt: `Explain "${title}" cleanly from memory.`,
+              flashcardAnswer: content,
+            });
+            Alert.alert('ARCHIVED TO CODEX', `"${title}" saved with active-recall flashcard.`);
+          } catch (err: any) {
+            Alert.alert('ARCHIVE ERROR', err?.message || 'Unable to archive sprint note.');
+          }
+        }}
+      />
     </CyberneticGridBackground>
   );
 }
@@ -1209,8 +1482,10 @@ const styles = StyleSheet.create({
   },
   headerTitleRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     marginBottom: SYSTEM_SPACING.sm,
   },
   hudSubTitle: {
@@ -1277,6 +1552,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.5,
     marginBottom: 2,
+    textAlign: 'center',
   },
   statValue: {
     color: SYSTEM_COLORS.textMain,
@@ -1301,21 +1577,21 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: SYSTEM_COLORS.borderSubtle,
     padding: SYSTEM_SPACING.sm,
+    gap: 8,
   },
   reviewBannerActive: {
     borderColor: SYSTEM_COLORS.accentPrimary,
     backgroundColor: 'rgba(66, 191, 255, 0.08)',
   },
-  reviewBannerContent: {
+  reviewBannerTopRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
   },
   reviewIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: 'rgba(66, 191, 255, 0.15)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -1325,27 +1601,81 @@ const styles = StyleSheet.create({
   },
   reviewBannerTitle: {
     color: SYSTEM_COLORS.textMain,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.4,
   },
   reviewBannerSub: {
     color: SYSTEM_COLORS.textSecondary,
-    fontSize: 9,
+    fontSize: 10.5,
     marginTop: 2,
+    lineHeight: 15,
+  },
+  reviewDeckModeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 4,
+  },
+  reviewModeChip: {
+    flexGrow: 1,
+    minWidth: 86,
+    borderRadius: SYSTEM_RADII.xs,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderSubtle,
+    backgroundColor: 'rgba(15, 23, 42, 0.7)',
+    paddingVertical: 5,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+  },
+  reviewModeChipActive: {
+    borderColor: SYSTEM_COLORS.accentPrimary,
+    backgroundColor: 'rgba(66, 191, 255, 0.16)',
+  },
+  reviewModeChipText: {
+    color: SYSTEM_COLORS.textSecondary,
+    fontSize: 9.5,
+    fontWeight: '800',
+  },
+  reviewModeChipTextActive: {
+    color: SYSTEM_COLORS.accentPrimary,
+  },
+  reviewBannerButtonsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   reviewBannerAction: {
+    flexGrow: 1,
+    minWidth: 150,
     backgroundColor: SYSTEM_COLORS.accentPrimary,
     borderRadius: SYSTEM_RADII.xs,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    alignItems: 'center',
   },
   reviewBannerActionText: {
     color: SYSTEM_COLORS.backgroundPrimary,
-    fontSize: 9,
-    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    fontSize: 10,
     fontWeight: '900',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
+  },
+  reviewTricksBtn: {
+    flexGrow: 1,
+    minWidth: 140,
+    backgroundColor: 'rgba(52, 211, 153, 0.14)',
+    borderWidth: 1,
+    borderColor: '#34D399',
+    borderRadius: SYSTEM_RADII.xs,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  reviewTricksBtnText: {
+    color: '#34D399',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.4,
   },
   searchBarWrapper: {
     flexDirection: 'row',
@@ -1377,11 +1707,13 @@ const styles = StyleSheet.create({
   },
   toggleChipsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: SYSTEM_SPACING.xs,
     marginBottom: SYSTEM_SPACING.sm,
   },
   toggleChip: {
     flex: 1,
+    minWidth: 135,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1491,8 +1823,10 @@ const styles = StyleSheet.create({
   },
   resultHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginBottom: SYSTEM_SPACING.sm,
   },
   resultCountText: {
@@ -1501,6 +1835,7 @@ const styles = StyleSheet.create({
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
     fontWeight: '700',
     letterSpacing: 0.6,
+    flexShrink: 1,
   },
   resetFiltersText: {
     color: SYSTEM_COLORS.accentPrimary,
@@ -1919,24 +2254,108 @@ const styles = StyleSheet.create({
   },
   studyPromptLabel: {
     color: SYSTEM_COLORS.accentPrimary,
-    fontSize: 8.5,
-    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+    fontSize: 10,
     fontWeight: '800',
-    letterSpacing: 0.8,
+    letterSpacing: 0.5,
     marginBottom: 4,
   },
   studyCardTitle: {
     color: SYSTEM_COLORS.textMain,
     fontSize: SYSTEM_TYPOGRAPHY.sizes.md,
     fontWeight: '800',
-    letterSpacing: 0.4,
+    letterSpacing: 0.3,
     marginBottom: 6,
   },
   studyCardSummary: {
     color: SYSTEM_COLORS.textSecondary,
-    fontSize: 11,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
     marginBottom: SYSTEM_SPACING.sm,
+  },
+  assistRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  assistBtn: {
+    flexGrow: 1,
+    minWidth: 115,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    borderRadius: SYSTEM_RADII.xs,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 198, 106, 0.45)',
+    backgroundColor: 'rgba(245, 198, 106, 0.08)',
+    alignItems: 'center',
+  },
+  assistBtnActive: {
+    borderColor: '#F5C66A',
+    backgroundColor: 'rgba(245, 198, 106, 0.2)',
+  },
+  assistBtnText: {
+    color: '#F5C66A',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  clozeHintBox: {
+    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    borderRadius: SYSTEM_RADII.xs,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 198, 106, 0.3)',
+    padding: 9,
+  },
+  clozeHintLabel: {
+    color: '#F5C66A',
+    fontSize: 9.5,
+    fontWeight: '800',
+    marginBottom: 3,
+  },
+  clozeHintText: {
+    color: SYSTEM_COLORS.textMain,
+    fontSize: 11.5,
+    lineHeight: 17,
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+  },
+  studyBlurtInput: {
+    backgroundColor: '#070B14',
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderSubtle,
+    borderRadius: SYSTEM_RADII.xs,
+    padding: 9,
+    minHeight: 72,
+    textAlignVertical: 'top',
+    color: SYSTEM_COLORS.textMain,
+    fontSize: 12,
+  },
+  blurtScoreBox: {
+    marginTop: 8,
+    padding: 8,
+    borderRadius: SYSTEM_RADII.xs,
+    backgroundColor: 'rgba(245, 198, 106, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 198, 106, 0.35)',
+  },
+  blurtScoreTitle: {
+    color: '#F5C66A',
+    fontSize: 10.5,
+    fontWeight: '900',
+  },
+  blurtMissedText: {
+    color: '#F87171',
+    fontSize: 10.5,
+    marginTop: 2,
+  },
+  blurtHitText: {
+    color: '#34D399',
+    fontSize: 10.5,
+    marginTop: 2,
+  },
+  feynmanSelfCheck: {
+    color: SYSTEM_COLORS.textSecondary,
+    fontSize: 10.5,
+    fontStyle: 'italic',
+    marginTop: 8,
+    lineHeight: 15,
   },
   revealAnswerBtn: {
     backgroundColor: SYSTEM_COLORS.cardElevated,
@@ -1950,9 +2369,8 @@ const styles = StyleSheet.create({
   revealAnswerBtnText: {
     color: SYSTEM_COLORS.accentPrimary,
     fontSize: 11,
-    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
     fontWeight: '800',
-    letterSpacing: 0.8,
+    letterSpacing: 0.6,
   },
   revealedAnswerBox: {
     marginTop: 4,
@@ -2072,30 +2490,34 @@ const styles = StyleSheet.create({
     color: SYSTEM_COLORS.accentPrimary,
     fontSize: SYSTEM_TYPOGRAPHY.sizes.md,
     fontWeight: '800',
-    letterSpacing: 0.8,
+    letterSpacing: 0.6,
+    textAlign: 'center',
     marginBottom: 4,
   },
   studyDoneSub: {
     color: SYSTEM_COLORS.textSecondary,
-    fontSize: 11,
+    fontSize: 11.5,
     textAlign: 'center',
-    lineHeight: 16,
+    lineHeight: 16.5,
     marginBottom: SYSTEM_SPACING.md,
   },
   studyStatsPanel: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     alignItems: 'center',
     backgroundColor: SYSTEM_COLORS.card,
     borderRadius: SYSTEM_RADII.sm,
     borderWidth: 1,
     borderColor: SYSTEM_COLORS.borderSubtle,
-    paddingVertical: 8,
+    paddingVertical: 10,
     paddingHorizontal: 12,
     marginBottom: SYSTEM_SPACING.lg,
     width: '100%',
   },
   studyStatItem: {
     flex: 1,
+    minWidth: 85,
     alignItems: 'center',
   },
   studyStatLabel: {
@@ -2146,6 +2568,7 @@ const styles = StyleSheet.create({
   },
   codexTagRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
     marginBottom: 6,
@@ -2156,6 +2579,8 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: '800',
     letterSpacing: 0.8,
+    flexShrink: 1,
+    minWidth: 0,
   },
   codexHeroTitle: {
     color: SYSTEM_COLORS.textMain,

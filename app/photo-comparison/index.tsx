@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { ScrollView, View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HologramCard } from '../../src/components/HologramCard.tsx';
 import {
   CyberneticGridBackground,
@@ -15,10 +16,12 @@ import { buildBeforeAfterComparison } from '../../src/services/photo-manager/ind
 
 export default function PhotoComparisonScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { state } = useSystemState();
   const [sliderPercent, setSliderPercent] = React.useState(50);
   const [beforeIdx, setBeforeIdx] = React.useState(0);
   const [afterIdx, setAfterIdx] = React.useState(0);
+  const [selectingTarget, setSelectingTarget] = React.useState<'before' | 'after'>('after');
 
   const photos = state?.photos ?? [];
 
@@ -41,7 +44,7 @@ export default function PhotoComparisonScreen() {
       >
         <AnimatedManaParticles particleColor="#42BFFF" count={6} speed="slow" />
 
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 40 }]}>
           <PulsingGlowBorder color="#42BFFF" statusTag="[TRANSFORMATION SENSORS]" pulse={false}>
             <View style={styles.cardInner}>
               <GlitchText
@@ -79,6 +82,7 @@ export default function PhotoComparisonScreen() {
 
   return (
     <CyberneticGridBackground
+      backdropRoute="photo_comparison"
       style={styles.screen}
       lineColor="rgba(66, 191, 255, 0.08)"
       gridOpacity={0.12}
@@ -88,7 +92,7 @@ export default function PhotoComparisonScreen() {
     >
       <AnimatedManaParticles particleColor="#42BFFF" count={6} speed="slow" />
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 40 }]}>
         <PulsingGlowBorder color="#42BFFF" statusTag={`[${comparison.elapsedDays} DAYS ELAPSED]`} pulse={false}>
           <View style={styles.cardInner}>
             <View style={styles.headerRow}>
@@ -164,7 +168,41 @@ export default function PhotoComparisonScreen() {
             {/* Photo Selection Controls */}
             {photos.length > 1 && (
               <View style={styles.selectorSection}>
-                <Text style={styles.selectorTitle}>SELECT CHECKPOINTS TO COMPARE:</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 8 }}>
+                  <Text style={styles.selectorTitle}>CHECKPOINTS TO COMPARE:</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    <TouchableOpacity
+                      onPress={() => setSelectingTarget('before')}
+                      style={{
+                        paddingHorizontal: 8,
+                        paddingVertical: 4,
+                        borderRadius: SYSTEM_RADII.xs,
+                        borderWidth: 1,
+                        borderColor: selectingTarget === 'before' ? SYSTEM_COLORS.accentPrimary : SYSTEM_COLORS.borderSubtle,
+                        backgroundColor: selectingTarget === 'before' ? 'rgba(66,191,255,0.18)' : SYSTEM_COLORS.backgroundSecondary,
+                      }}
+                    >
+                      <Text style={{ color: selectingTarget === 'before' ? SYSTEM_COLORS.accentPrimary : SYSTEM_COLORS.textMuted, fontSize: 9.5, fontWeight: '800' }}>
+                        SET BEFORE
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => setSelectingTarget('after')}
+                      style={{
+                        paddingHorizontal: 8,
+                        paddingVertical: 4,
+                        borderRadius: SYSTEM_RADII.xs,
+                        borderWidth: 1,
+                        borderColor: selectingTarget === 'after' ? SYSTEM_COLORS.success : SYSTEM_COLORS.borderSubtle,
+                        backgroundColor: selectingTarget === 'after' ? 'rgba(52,211,153,0.18)' : SYSTEM_COLORS.backgroundSecondary,
+                      }}
+                    >
+                      <Text style={{ color: selectingTarget === 'after' ? SYSTEM_COLORS.success : SYSTEM_COLORS.textMuted, fontSize: 9.5, fontWeight: '800' }}>
+                        SET AFTER
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.horizontalScroll}>
                   {photos.map((p, idx) => (
                     <TouchableOpacity
@@ -174,15 +212,24 @@ export default function PhotoComparisonScreen() {
                         (beforeIdx === idx || afterIdx === idx) && styles.thumbnailSelectActive,
                       ]}
                       onPress={() => {
-                        if (beforeIdx === idx) {
-                          setAfterIdx(idx);
-                        } else {
+                        if (selectingTarget === 'before') {
                           setBeforeIdx(idx);
+                          if (afterIdx === idx && photos.length > 1) {
+                            setAfterIdx(idx === 0 ? 1 : 0);
+                          }
+                        } else {
+                          setAfterIdx(idx);
+                          if (beforeIdx === idx && photos.length > 1) {
+                            setBeforeIdx(idx === photos.length - 1 ? 0 : photos.length - 1);
+                          }
                         }
                       }}
                     >
                       <Image source={{ uri: p.localUri }} style={styles.thumbMini} fadeDuration={0} />
-                      <Text style={styles.thumbLabel}>{p.capturedAt.slice(5, 10)}</Text>
+                      <Text style={styles.thumbLabel}>
+                        {beforeIdx === idx ? 'B: ' : afterIdx === idx ? 'A: ' : ''}
+                        {p.capturedAt.slice(5, 10)}
+                      </Text>
                     </TouchableOpacity>
                   ))}
                 </ScrollView>
@@ -199,7 +246,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: SYSTEM_COLORS.backgroundPrimary },
   content: { padding: SYSTEM_SPACING.md, paddingBottom: SYSTEM_SPACING.xxl },
   cardInner: { padding: SYSTEM_SPACING.md },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  headerRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
   cardTitle: {
     color: SYSTEM_COLORS.textMain,
     fontSize: SYSTEM_TYPOGRAPHY.sizes.sm,

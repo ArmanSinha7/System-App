@@ -204,9 +204,9 @@ export const LiveWorkoutTab = React.memo(function LiveWorkoutTab({
               placeholder="e.g., Upper Body Hypertrophy A"
               placeholderTextColor={SYSTEM_COLORS.textMuted}
             />
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
               <TouchableOpacity
-                style={[styles.startWorkoutBtn, { flex: 2 }]}
+                style={[styles.startWorkoutBtn, { flexGrow: 2, minWidth: 165, minHeight: 40, justifyContent: 'center', paddingHorizontal: 10 }]}
                 onPress={() => {
                   try {
                     const s = onStartSession({ sessionTitle: workoutTitle.trim() || 'Training Session' });
@@ -222,7 +222,7 @@ export const LiveWorkoutTab = React.memo(function LiveWorkoutTab({
                 <Text style={styles.startWorkoutBtnText}>⚡ INITIATE WORKOUT</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.questBtn}
+                style={[styles.questBtn, { flexGrow: 1, minWidth: 110, minHeight: 40 }]}
                 onPress={() =>
                   onOpenQuickQuest({
                     title: workoutTitle || 'Resistance Workout Protocol',
@@ -275,7 +275,7 @@ export const LiveWorkoutTab = React.memo(function LiveWorkoutTab({
             <Text style={styles.liveSetsTitle}>COMPLETED SETS ({workoutSets.length}):</Text>
             {workoutSets.map((s, idx) => (
               <View key={s.id} style={styles.liveSetRow}>
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.liveSetOrder}>SET {idx + 1} • {s.exerciseName}</Text>
                   <Text style={styles.liveSetDetails}>
                     {s.weightKg} kg × {s.reps} reps (RPE {s.rpe})
@@ -296,15 +296,36 @@ export const LiveWorkoutTab = React.memo(function LiveWorkoutTab({
               <View style={styles.addSetInputsRow}>
                 <View style={styles.inputCol}>
                   <Text style={styles.inputLabel}>WEIGHT (KG)</Text>
-                  <TextInput style={styles.numericInput} keyboardType="numeric" value={currentWeightInput} onChangeText={setCurrentWeightInput} />
+                  <TextInput
+                    style={styles.numericInput}
+                    keyboardType="numeric"
+                    value={currentWeightInput}
+                    onChangeText={setCurrentWeightInput}
+                    placeholder="0"
+                    placeholderTextColor={SYSTEM_COLORS.textMuted}
+                  />
                 </View>
                 <View style={styles.inputCol}>
                   <Text style={styles.inputLabel}>REPS</Text>
-                  <TextInput style={styles.numericInput} keyboardType="numeric" value={currentRepsInput} onChangeText={setCurrentRepsInput} />
+                  <TextInput
+                    style={styles.numericInput}
+                    keyboardType="numeric"
+                    value={currentRepsInput}
+                    onChangeText={setCurrentRepsInput}
+                    placeholder="0"
+                    placeholderTextColor={SYSTEM_COLORS.textMuted}
+                  />
                 </View>
                 <View style={styles.inputCol}>
                   <Text style={styles.inputLabel}>RPE (1-10)</Text>
-                  <TextInput style={styles.numericInput} keyboardType="numeric" value={currentRpeInput} onChangeText={setCurrentRpeInput} />
+                  <TextInput
+                    style={styles.numericInput}
+                    keyboardType="numeric"
+                    value={currentRpeInput}
+                    onChangeText={setCurrentRpeInput}
+                    placeholder="8"
+                    placeholderTextColor={SYSTEM_COLORS.textMuted}
+                  />
                 </View>
               </View>
               <TouchableOpacity style={styles.logSetBtn} onPress={handleAddLiveSet}>
@@ -312,15 +333,15 @@ export const LiveWorkoutTab = React.memo(function LiveWorkoutTab({
               </TouchableOpacity>
             </View>
 
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               <TouchableOpacity
-                style={[styles.finishWorkoutBtn, { flex: 2 }]}
+                style={[styles.finishWorkoutBtn, { flexGrow: 2, minWidth: 165, minHeight: 40, justifyContent: 'center', paddingHorizontal: 10 }]}
                 onPress={handleFinishLiveWorkout}
               >
                 <Text style={styles.finishWorkoutBtnText}>✓ FINALIZE & CLAIM XP</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.questBtn, { flex: 1, backgroundColor: 'rgba(248,113,113,0.12)', borderColor: '#F87171' }]}
+                style={[styles.questBtn, { flexGrow: 1, minWidth: 100, minHeight: 40, backgroundColor: 'rgba(248,113,113,0.12)', borderColor: '#F87171' }]}
                 onPress={() => {
                   if (activeSessionId) onDeleteWorkoutSession(activeSessionId);
                   setIsLiveWorkoutActive(false);
@@ -363,7 +384,7 @@ export const LiveWorkoutTab = React.memo(function LiveWorkoutTab({
         ) : (
           templates.map((t) => (
             <View key={t.id} style={styles.historyRow}>
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.historyTitle}>{t.title}</Text>
                 <Text style={styles.historySub}>
                   {t.splitType} • {t.daysPerWeek}d/week • {t.exercises.length} exercises
@@ -408,7 +429,7 @@ export const LiveWorkoutTab = React.memo(function LiveWorkoutTab({
         ) : (
           workoutSessions.map((ws) => (
             <View key={ws.id} style={styles.historyRow}>
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.historyTitle}>{ws.sessionTitle}</Text>
                 <Text style={styles.historySub}>
                   {ws.sessionDate} • {ws.completedSetsCount} sets • {Math.round(ws.totalVolumeKg)} kg vol • +{ws.awardedXp} XP

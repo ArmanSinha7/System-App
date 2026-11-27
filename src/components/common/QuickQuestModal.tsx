@@ -267,22 +267,26 @@ export const QuickQuestModal = React.memo(function QuickQuestModal({
             </View>
 
             <View style={styles.rowInputs}>
-              <View style={{ flex: 1 }}>
+              <View style={{ flexGrow: 1, minWidth: 115 }}>
                 <Text style={styles.label}>BASE XP</Text>
                 <TextInput
                   style={styles.input}
                   value={baseXp}
                   onChangeText={setBaseXp}
                   keyboardType="numeric"
+                  placeholder="40"
+                  placeholderTextColor={SYSTEM_COLORS.textMuted}
                 />
               </View>
-              <View style={{ flex: 1 }}>
+              <View style={{ flexGrow: 1, minWidth: 115 }}>
                 <Text style={styles.label}>TARGET COUNT</Text>
                 <TextInput
                   style={styles.input}
                   value={targetProgress}
                   onChangeText={setTargetProgress}
                   keyboardType="numeric"
+                  placeholder="1"
+                  placeholderTextColor={SYSTEM_COLORS.textMuted}
                 />
               </View>
             </View>
@@ -466,6 +470,7 @@ const styles = StyleSheet.create({
   },
   rowInputs: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
   },
   chipRow: {
@@ -502,16 +507,21 @@ const styles = StyleSheet.create({
   },
   footer: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
     marginTop: 14,
   },
   cancelBtn: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: 105,
+    minHeight: 40,
     paddingVertical: 11,
+    paddingHorizontal: 10,
     borderRadius: SYSTEM_RADII.md,
     borderWidth: 1,
     borderColor: 'rgba(148,163,184,0.35)',
     alignItems: 'center',
+    justifyContent: 'center',
   },
   cancelText: {
     color: '#94A3B8',
@@ -519,11 +529,15 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   confirmBtn: {
-    flex: 2,
+    flexGrow: 2,
+    minWidth: 145,
+    minHeight: 40,
     paddingVertical: 11,
+    paddingHorizontal: 10,
     borderRadius: SYSTEM_RADII.md,
     backgroundColor: SYSTEM_COLORS.accentPrimary,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   confirmText: {
     color: '#050911',

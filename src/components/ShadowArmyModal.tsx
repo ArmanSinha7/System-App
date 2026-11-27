@@ -260,6 +260,7 @@ export const ShadowArmyModal = React.memo(function ShadowArmyModal({
               <ScrollView
                 style={styles.formScroll}
                 contentContainerStyle={styles.formContent}
+                keyboardShouldPersistTaps="handled"
               >
                 <Text style={styles.formHeader}>[ SHADOW EXTRACTION RITUAL PROTOCOL ]</Text>
 
@@ -377,7 +378,7 @@ export const ShadowArmyModal = React.memo(function ShadowArmyModal({
                             </Text>
                           </View>
                         </View>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
                           <TouchableOpacity
                             style={styles.favBtn}
                             onPress={() => {

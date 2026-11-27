@@ -174,20 +174,20 @@ export const OpenSkillCard = React.memo(
               >
                 <Text style={styles.logPracticeBtnText}>⚡ PRACTICE</Text>
               </TouchableOpacity>
-
-              {onCreateQuestFromSkill && (
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => {
-                    SystemHaptics.tap();
-                    onCreateQuestFromSkill(skill);
-                  }}
-                  style={styles.addQuestBtn}
-                >
-                  <Text style={styles.addQuestBtnText}>⚔️ +QUEST</Text>
-                </TouchableOpacity>
-              )}
             </View>
+
+            {onCreateQuestFromSkill && (
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  SystemHaptics.tap();
+                  onCreateQuestFromSkill(skill);
+                }}
+                style={styles.addQuestBtn}
+              >
+                <Text style={styles.addQuestBtnText}>⚔️ + CREATE SKILL QUEST</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       </View>
@@ -223,7 +223,6 @@ const styles = StyleSheet.create({
     borderRadius: SYSTEM_RADII.lg,
     borderWidth: 1,
     backgroundColor: 'rgba(10, 16, 30, 0.96)',
-    overflow: 'hidden',
   },
   hudTagBar: {
     flexDirection: 'row',
@@ -243,20 +242,23 @@ const styles = StyleSheet.create({
     paddingTop: 6,
   },
   addQuestBtn: {
+    marginTop: 8,
+    minHeight: 38,
     paddingVertical: 9,
-    paddingHorizontal: 10,
-    borderRadius: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(167, 139, 250, 0.45)',
-    backgroundColor: 'rgba(167, 139, 250, 0.12)',
+    borderColor: '#A78BFA',
+    backgroundColor: 'rgba(167, 139, 250, 0.22)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   addQuestBtnText: {
-    color: '#A78BFA',
-    fontSize: 10,
+    color: '#DDD6FE',
+    fontSize: 11,
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
-    fontWeight: '800',
+    fontWeight: '900',
+    letterSpacing: 0.5,
   },
   skillHeaderRow: {
     flexDirection: 'row',
@@ -388,14 +390,16 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   toggleActiveBtn: {
-    flex: 1,
-    minWidth: 120,
+    flexGrow: 1.2,
+    flexShrink: 0,
+    minWidth: 135,
+    minHeight: 38,
     paddingVertical: 9,
     paddingHorizontal: 10,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.3)',
-    backgroundColor: 'rgba(56, 189, 248, 0.08)',
+    borderColor: 'rgba(56, 189, 248, 0.4)',
+    backgroundColor: 'rgba(56, 189, 248, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -415,12 +419,16 @@ const styles = StyleSheet.create({
     color: '#F8FAFC',
   },
   logPracticeBtn: {
+    flexGrow: 1,
+    flexShrink: 0,
+    minWidth: 105,
+    minHeight: 38,
     paddingVertical: 9,
     paddingHorizontal: 14,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: 'rgba(245, 198, 106, 0.4)',
-    backgroundColor: 'rgba(245, 198, 106, 0.12)',
+    borderColor: 'rgba(245, 198, 106, 0.5)',
+    backgroundColor: 'rgba(245, 198, 106, 0.14)',
     alignItems: 'center',
     justifyContent: 'center',
   },

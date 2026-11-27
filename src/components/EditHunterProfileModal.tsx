@@ -175,6 +175,7 @@ export const EditHunterProfileModal = React.memo(function EditHunterProfileModal
             style={styles.scrollArea}
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
           >
             {/* Live Interactive Card Preview */}
             <View style={styles.previewSection}>

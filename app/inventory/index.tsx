@@ -121,6 +121,7 @@ export default function InventoryScreen() {
 
   return (
     <CyberneticGridBackground
+      backdropRoute="inventory"
       style={styles.screen}
       lineColor="rgba(245, 198, 106, 0.08)"
       animatedGrid={true}

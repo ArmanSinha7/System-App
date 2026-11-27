@@ -289,7 +289,7 @@ export default function AiAssistantScreen() {
   };
 
   return (
-    <CyberneticGridBackground>
+    <CyberneticGridBackground backdropRoute="ai_assistant">
       <SafeAreaView style={styles.safeContainer}>
         {/* TOP HUD BAR */}
         <View style={styles.topBar}>
@@ -360,6 +360,7 @@ export default function AiAssistantScreen() {
           style={styles.chatArea}
           contentContainerStyle={styles.chatContent}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
           {messages.map((msg) => {
             const isUser = msg.sender === 'user';
@@ -617,12 +618,14 @@ export default function AiAssistantScreen() {
 const styles = StyleSheet.create({
   safeContainer: {
     flex: 1,
-    backgroundColor: SYSTEM_COLORS.backgroundPrimary,
+    backgroundColor: 'transparent',
   },
   topBar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     paddingHorizontal: SYSTEM_SPACING.lg,
     paddingTop: Platform.OS === 'android' ? 12 : 6,
     paddingBottom: 10,

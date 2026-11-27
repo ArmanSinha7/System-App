@@ -9,6 +9,7 @@ export default function RoadmapScreen() {
 
   return (
     <CyberneticGridBackground
+      backdropRoute="roadmap"
       style={styles.container}
       lineColor="rgba(66, 191, 255, 0.08)"
       animatedGrid={true}

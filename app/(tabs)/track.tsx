@@ -1,6 +1,7 @@
 import * as React from 'react';
 import {
   FlatList,
+  ScrollView,
   View,
   Text,
   TextInput,
@@ -12,6 +13,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -42,6 +44,7 @@ const CATEGORIES: PhotoCategory[] = [
 ];
 
 export default function TrackScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { state, importPhoto, deletePhoto, openQuickQuestModal } = useSystemState();
   const [selectedCategory, setSelectedCategory] = React.useState<PhotoCategory | 'ALL'>('ALL');
@@ -56,6 +59,7 @@ export default function TrackScreen() {
   if (!state) {
     return (
       <CyberneticGridBackground
+        backdropRoute="track"
         style={styles.screen}
         lineColor="rgba(245, 198, 106, 0.08)"
         animatedGrid={true}
@@ -156,12 +160,14 @@ export default function TrackScreen() {
   const calculateDaysSinceBaseline = (capturedAt: string) => {
     const baseTime = new Date(profile?.createdAt ?? Date.now()).getTime();
     const photoTime = new Date(capturedAt).getTime();
+    if (!Number.isFinite(baseTime) || !Number.isFinite(photoTime)) return 0;
     const diff = Math.max(0, Math.round((photoTime - baseTime) / (1000 * 60 * 60 * 24)));
     return diff;
   };
 
   return (
     <CyberneticGridBackground
+      backdropRoute="track"
       style={styles.screen}
       lineColor="rgba(245, 198, 106, 0.08)"
       animatedGrid={true}
@@ -176,7 +182,10 @@ export default function TrackScreen() {
 
       <FlatList
         style={styles.scrollView}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: Math.max(insets.bottom, 16) + 92 },
+        ]}
         showsVerticalScrollIndicator={false}
         data={filteredPhotos}
         numColumns={2}
@@ -185,7 +194,7 @@ export default function TrackScreen() {
         initialNumToRender={6}
         maxToRenderPerBatch={6}
         windowSize={5}
-        removeClippedSubviews={true}
+        removeClippedSubviews={false}
         ListFooterComponent={<View style={styles.bottomSpacer} />}
         ListHeaderComponent={
           <View>
@@ -439,81 +448,83 @@ export default function TrackScreen() {
             <View style={styles.modalReticleBL} />
             <View style={styles.modalReticleBR} />
 
-            <Text style={styles.modalTitle}>
-              [ CLASSIFY TRANSFORMATION PHOTO ]
-            </Text>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <Text style={styles.modalTitle}>
+                [ CLASSIFY TRANSFORMATION PHOTO ]
+              </Text>
 
-            {pendingAsset && (
-              <View style={styles.previewImageWrapper}>
-                <Image
-                  source={{ uri: pendingAsset.uri }}
-                  style={styles.previewImage}
-                  fadeDuration={0}
-                  resizeMode="contain"
-                />
+              {pendingAsset && (
+                <View style={styles.previewImageWrapper}>
+                  <Image
+                    source={{ uri: pendingAsset.uri }}
+                    style={styles.previewImage}
+                    fadeDuration={0}
+                    resizeMode="contain"
+                  />
+                </View>
+              )}
+
+              <Text style={styles.modalLabel}>TARGET CATEGORY ARCHIVE</Text>
+              <View style={styles.chipRow}>
+                {CATEGORIES.map((c) => (
+                  <TouchableOpacity
+                    key={c}
+                    activeOpacity={0.8}
+                    style={[
+                      styles.catChip,
+                      chosenCategory === c && styles.catChipActive,
+                    ]}
+                    onPress={() => {
+                      SystemHaptics.tap();
+                      setChosenCategory(c);
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.catChipText,
+                        chosenCategory === c && styles.catChipTextActive,
+                      ]}
+                    >
+                      {c.toUpperCase()}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
               </View>
-            )}
 
-            <Text style={styles.modalLabel}>TARGET CATEGORY ARCHIVE</Text>
-            <View style={styles.chipRow}>
-              {CATEGORIES.map((c) => (
+              <Text style={styles.modalLabel}>
+                METRIC CAPTION / MILESTONE NOTE (OPTIONAL)
+              </Text>
+              <TextInput
+                style={styles.modalInput}
+                value={photoCaption}
+                onChangeText={setPhotoCaption}
+                placeholder="e.g. Day 30 Physique Checkpoint (68.5 kg)"
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+              />
+
+              <View style={styles.modalBtnRow}>
                 <TouchableOpacity
-                  key={c}
                   activeOpacity={0.8}
-                  style={[
-                    styles.catChip,
-                    chosenCategory === c && styles.catChipActive,
-                  ]}
+                  style={styles.modalCancelBtn}
                   onPress={() => {
                     SystemHaptics.tap();
-                    setChosenCategory(c);
+                    setImportModalVisible(false);
+                    setPendingAsset(null);
                   }}
                 >
-                  <Text
-                    style={[
-                      styles.catChipText,
-                      chosenCategory === c && styles.catChipTextActive,
-                    ]}
-                  >
-                    {c.toUpperCase()}
+                  <Text style={styles.modalCancelText}>DISCARD</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  style={styles.modalConfirmBtn}
+                  onPress={handleConfirmImport}
+                >
+                  <Text style={styles.modalConfirmText}>
+                    SECURE TO PRIVATE STORAGE
                   </Text>
                 </TouchableOpacity>
-              ))}
-            </View>
-
-            <Text style={styles.modalLabel}>
-              METRIC CAPTION / MILESTONE NOTE (OPTIONAL)
-            </Text>
-            <TextInput
-              style={styles.modalInput}
-              value={photoCaption}
-              onChangeText={setPhotoCaption}
-              placeholder="e.g. Day 30 Physique Checkpoint (68.5 kg)"
-              placeholderTextColor={SYSTEM_COLORS.textMuted}
-            />
-
-            <View style={styles.modalBtnRow}>
-              <TouchableOpacity
-                activeOpacity={0.8}
-                style={styles.modalCancelBtn}
-                onPress={() => {
-                  SystemHaptics.tap();
-                  setImportModalVisible(false);
-                  setPendingAsset(null);
-                }}
-              >
-                <Text style={styles.modalCancelText}>DISCARD</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                activeOpacity={0.8}
-                style={styles.modalConfirmBtn}
-                onPress={handleConfirmImport}
-              >
-                <Text style={styles.modalConfirmText}>
-                  SECURE TO PRIVATE STORAGE
-                </Text>
-              </TouchableOpacity>
-            </View>
+              </View>
+            </ScrollView>
           </View>
         </View>
         </KeyboardAvoidingView>
@@ -529,7 +540,7 @@ export default function TrackScreen() {
         <View style={styles.fullModalBackdrop}>
           <TouchableOpacity
             activeOpacity={0.8}
-            style={styles.fullCloseBtn}
+            style={[styles.fullCloseBtn, { top: Math.max(insets.top, 14) }]}
             onPress={() => {
               SystemHaptics.tap();
               setSelectedPhotoModal(null);
@@ -585,8 +596,12 @@ export default function TrackScreen() {
                     confirmMessage="Permanently delete this transformation photograph from your private archive?"
                     onConfirm={() => {
                       const idToDelete = selectedPhotoModal.id;
-                      setSelectedPhotoModal(null);
-                      deletePhoto(idToDelete);
+                      try {
+                        deletePhoto(idToDelete);
+                        setSelectedPhotoModal(null);
+                      } catch (err: any) {
+                        Alert.alert('DELETE ERROR', err?.message || 'Unable to delete photo.');
+                      }
                     }}
                   />
                 </View>
@@ -631,12 +646,15 @@ const styles = StyleSheet.create({
   },
   chronicleTitleRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     marginBottom: 6,
   },
   chronicleTitleCol: {
     flex: 1,
+    minWidth: 0,
     marginRight: 8,
   },
   chronicleSubtag: {
@@ -663,15 +681,19 @@ const styles = StyleSheet.create({
   },
   buttonRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
+    gap: 8,
   },
   primaryBtn: {
     flex: 1,
+    minWidth: 130,
     backgroundColor: '#F5C66A',
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 10,
+    paddingHorizontal: 8,
     alignItems: 'center',
-    marginRight: 6,
+    justifyContent: 'center',
     shadowColor: '#F5C66A',
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.35,
@@ -683,41 +705,48 @@ const styles = StyleSheet.create({
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
     fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
-    letterSpacing: 0.8,
+    letterSpacing: 0.6,
+    textAlign: 'center',
   },
   secondaryBtn: {
     flex: 1,
+    minWidth: 130,
     borderWidth: 1.5,
     borderColor: '#F5C66A',
     backgroundColor: 'rgba(245, 198, 106, 0.1)',
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 10,
+    paddingHorizontal: 8,
     alignItems: 'center',
-    marginLeft: 6,
+    justifyContent: 'center',
   },
   secondaryBtnText: {
     color: '#F5C66A',
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
     fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
-    letterSpacing: 0.8,
+    letterSpacing: 0.6,
+    textAlign: 'center',
   },
   auxBtn: {
     flex: 1,
+    minWidth: 130,
     backgroundColor: 'rgba(15, 23, 42, 0.8)',
     borderWidth: 1,
     borderColor: 'rgba(66, 191, 255, 0.35)',
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 8,
+    paddingHorizontal: 8,
     alignItems: 'center',
-    marginHorizontal: 3,
+    justifyContent: 'center',
   },
   auxBtnText: {
     color: '#42BFFF',
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
     fontSize: 9,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
-    letterSpacing: 0.8,
+    letterSpacing: 0.6,
+    textAlign: 'center',
   },
   filterSection: {
     marginBottom: SYSTEM_SPACING.md,
@@ -935,8 +964,10 @@ const styles = StyleSheet.create({
   },
   tagRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 4,
     marginBottom: 4,
   },
   photoDate: {
@@ -974,6 +1005,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: '#F5C66A',
     padding: SYSTEM_SPACING.lg,
+    maxHeight: '88%',
     shadowColor: '#F5C66A',
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.25,
@@ -1098,6 +1130,8 @@ const styles = StyleSheet.create({
   },
   modalBtnRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     justifyContent: 'space-between',
     marginTop: SYSTEM_SPACING.lg,
   },
@@ -1130,6 +1164,7 @@ const styles = StyleSheet.create({
     fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     letterSpacing: 0.8,
+    textAlign: 'center',
   },
   fullModalBackdrop: {
     flex: 1,

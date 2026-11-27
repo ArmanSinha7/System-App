@@ -4,6 +4,7 @@
  */
 
 export * from './CyberneticGridBackground.tsx';
+export * from './ScreenBackdropLayer.tsx';
 export * from './AnimatedManaParticles.tsx';
 export * from './PulsingGlowBorder.tsx';
 export * from './ShimmerBadge.tsx';

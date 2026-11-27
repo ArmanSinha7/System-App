@@ -34,6 +34,7 @@ import {
   ShimmerBadge,
 } from '../../src/components/effects/index.ts';
 import { OpenSkillCard } from '../../src/components/skills/index.ts';
+import { StudyTricksModal } from '../../src/components/StudyTricksModal.tsx';
 import { SystemHaptics } from '../../src/services/haptics/index.ts';
 
 const BRANCH_TABS: AttributeCode[] = ['INT', 'STR', 'END', 'DISC', 'VIT', 'GROWTH'];
@@ -99,6 +100,7 @@ export default function SkillsScreen() {
 
   // Custom Open Skill modal state
   const [openSkillModalVisible, setOpenSkillModalVisible] = React.useState(false);
+  const [studyTricksVisible, setStudyTricksVisible] = React.useState(false);
   const [newOpenSkillName, setNewOpenSkillName] = React.useState('');
   const [newOpenSkillGroup, setNewOpenSkillGroup] = React.useState<string>(SKILL_GROUPS[0]);
   const [newOpenSkillDesc, setNewOpenSkillDesc] = React.useState('');
@@ -148,6 +150,12 @@ export default function SkillsScreen() {
     };
   }, [openSkills]);
 
+  // Pinned Active Skills Queue
+  const activePinnedSkills = React.useMemo(
+    () => openSkills.filter((s) => s.isActive),
+    [openSkills]
+  );
+
   // Handle Practice Log (always called before early return)
   const handleOpenPracticeModal = React.useCallback((skill: OpenSkillRecord) => {
     SystemHaptics.tap();
@@ -194,6 +202,7 @@ export default function SkillsScreen() {
   if (!state) {
     return (
       <CyberneticGridBackground
+        backdropRoute="skills"
         style={styles.screen}
         lineColor="rgba(66, 191, 255, 0.08)"
         animatedGrid={true}
@@ -283,7 +292,7 @@ export default function SkillsScreen() {
       Alert.alert('Validation Error', 'Node title cannot be empty.');
       return;
     }
-    const requiredXp = parseInt(customXpStr, 10) || 200;
+    const requiredXp = Math.max(10, parseInt(customXpStr, 10) || 200);
 
     try {
       if (!skillRepo) throw new Error('SkillRepository not initialized');
@@ -308,6 +317,7 @@ export default function SkillsScreen() {
 
   return (
     <CyberneticGridBackground
+      backdropRoute="skills"
       style={styles.screen}
       lineColor="rgba(66, 191, 255, 0.08)"
       animatedGrid={true}
@@ -408,7 +418,7 @@ export default function SkillsScreen() {
             initialNumToRender={6}
             maxToRenderPerBatch={6}
             windowSize={5}
-            removeClippedSubviews={true}
+            removeClippedSubviews={false}
             ListFooterComponent={<View style={styles.bottomSpacer} />}
             ListEmptyComponent={
               <View style={styles.emptyContainer}>
@@ -447,6 +457,88 @@ export default function SkillsScreen() {
                 <Text style={styles.hudStatSub}>{totalSkillXpEarned} XP</Text>
               </View>
             </View>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => {
+                SystemHaptics.tap();
+                setStudyTricksVisible(true);
+              }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: 'rgba(52, 211, 153, 0.45)',
+                backgroundColor: 'rgba(52, 211, 153, 0.1)',
+                marginBottom: 10,
+              }}
+            >
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ color: '#34D399', fontSize: 11, fontWeight: '900', letterSpacing: 0.5 }}>
+                  🧠 STUDY TRICKS PLAYBOOK & 3-MIN BLURT LAB
+                </Text>
+                <Text style={{ color: '#94A3B8', fontSize: 10, marginTop: 2 }}>
+                  Feynman • Blurting • Cloze cues • Interleaved & Weakest-First protocols
+                </Text>
+              </View>
+              <Text style={{ color: '#34D399', fontSize: 11, fontWeight: '900' }}>OPEN ▶</Text>
+            </TouchableOpacity>
+
+            {activePinnedSkills.length > 0 && (
+              <View
+                style={{
+                  backgroundColor: 'rgba(13, 21, 38, 0.9)',
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: 'rgba(56, 189, 248, 0.35)',
+                  padding: 10,
+                  marginBottom: 10,
+                }}
+              >
+                <Text
+                  style={{
+                    color: '#38BDF8',
+                    fontSize: 10,
+                    fontWeight: '900',
+                    letterSpacing: 0.6,
+                    marginBottom: 8,
+                  }}
+                >
+                  🎯 ACTIVE LEARNING QUEUE ({activePinnedSkills.length}) — TAP TO PRACTICE
+                </Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    {activePinnedSkills.map((pinned) => (
+                      <TouchableOpacity
+                        key={pinned.id}
+                        activeOpacity={0.85}
+                        onPress={() => handleOpenPracticeModal(pinned)}
+                        style={{
+                          paddingHorizontal: 10,
+                          paddingVertical: 7,
+                          borderRadius: 8,
+                          borderWidth: 1,
+                          borderColor: 'rgba(245, 198, 106, 0.5)',
+                          backgroundColor: 'rgba(245, 198, 106, 0.14)',
+                        }}
+                      >
+                        <Text style={{ color: '#F8FAFC', fontSize: 11, fontWeight: '800' }}>
+                          {pinned.name}
+                        </Text>
+                        <Text style={{ color: '#F5C66A', fontSize: 9.5, fontWeight: '700', marginTop: 2 }}>
+                          ⚡ +LOG PRACTICE ({pinned.totalFocusMinutes || 0}m)
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </ScrollView>
+              </View>
+            )}
 
             {/* Search Input */}
             <View style={styles.searchBoxContainer}>
@@ -564,7 +656,7 @@ export default function SkillsScreen() {
               </ScrollView>
             </View>
 
-            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
               <TouchableOpacity
                 activeOpacity={0.85}
                 onPress={() => {
@@ -573,13 +665,17 @@ export default function SkillsScreen() {
                   setOpenSkillModalVisible(true);
                 }}
                 style={{
-                  flex: 1,
+                  flexGrow: 1,
+                  minWidth: 140,
+                  minHeight: 40,
                   paddingVertical: 10,
+                  paddingHorizontal: 10,
                   borderRadius: 8,
                   borderWidth: 1,
                   borderColor: 'rgba(56, 189, 248, 0.5)',
                   backgroundColor: 'rgba(56, 189, 248, 0.14)',
                   alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
                 <Text style={{ color: '#38BDF8', fontSize: 11, fontWeight: '900' }}>
@@ -597,16 +693,20 @@ export default function SkillsScreen() {
                   });
                 }}
                 style={{
-                  flex: 1,
+                  flexGrow: 1,
+                  minWidth: 140,
+                  minHeight: 40,
                   paddingVertical: 10,
+                  paddingHorizontal: 10,
                   borderRadius: 8,
                   borderWidth: 1,
-                  borderColor: 'rgba(167, 139, 250, 0.5)',
-                  backgroundColor: 'rgba(167, 139, 250, 0.14)',
+                  borderColor: '#A78BFA',
+                  backgroundColor: 'rgba(167, 139, 250, 0.22)',
                   alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
-                <Text style={{ color: '#A78BFA', fontSize: 11, fontWeight: '900' }}>
+                <Text style={{ color: '#DDD6FE', fontSize: 11, fontWeight: '900' }}>
                   ⚔️ + ADD QUEST
                 </Text>
               </TouchableOpacity>
@@ -641,7 +741,7 @@ export default function SkillsScreen() {
             initialNumToRender={5}
             maxToRenderPerBatch={5}
             windowSize={5}
-            removeClippedSubviews={true}
+            removeClippedSubviews={false}
             ListFooterComponent={<View style={styles.bottomSpacer} />}
             ListHeaderComponent={
               <View>
@@ -914,7 +1014,7 @@ export default function SkillsScreen() {
                           </View>
                         )}
 
-                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(148,163,184,0.14)' }}>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center', marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(148,163,184,0.14)' }}>
                           <TouchableOpacity
                             onPress={() =>
                               openQuickQuestModal({
@@ -1024,16 +1124,20 @@ export default function SkillsScreen() {
               </ScrollView>
             </ScrollView>
 
-            <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               <TouchableOpacity
                 onPress={() => setOpenSkillModalVisible(false)}
                 style={{
-                  flex: 1,
+                  flexGrow: 1,
+                  minWidth: 105,
+                  minHeight: 40,
                   paddingVertical: 11,
+                  paddingHorizontal: 10,
                   borderRadius: 8,
                   borderWidth: 1,
                   borderColor: 'rgba(148,163,184,0.35)',
                   alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
                 <Text style={{ color: '#94A3B8', fontWeight: '800' }}>CANCEL</Text>
@@ -1058,11 +1162,15 @@ export default function SkillsScreen() {
                   }
                 }}
                 style={{
-                  flex: 2,
+                  flexGrow: 2,
+                  minWidth: 145,
+                  minHeight: 40,
                   paddingVertical: 11,
+                  paddingHorizontal: 10,
                   borderRadius: 8,
                   backgroundColor: '#38BDF8',
                   alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
                 <Text style={{ color: '#050911', fontWeight: '900' }}>+ ENROLL SKILL</Text>
@@ -1083,7 +1191,12 @@ export default function SkillsScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.modalBackdrop}
         >
-          <ScrollView contentContainerStyle={styles.modalContent}>
+          <ScrollView
+            style={{ maxHeight: '88%' }}
+            contentContainerStyle={styles.modalContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
             <Text style={styles.modalTitle}>
               [ LOG DELIBERATE PRACTICE // {targetSkill?.name?.toUpperCase()} ]
             </Text>
@@ -1161,7 +1274,12 @@ export default function SkillsScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.modalBackdrop}
         >
-          <ScrollView contentContainerStyle={styles.modalContent}>
+          <ScrollView
+            style={{ maxHeight: '88%' }}
+            contentContainerStyle={styles.modalContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
             <Text style={styles.modalTitle}>
               [ CREATE CUSTOM SKILL NODE // {selectedBranch} ]
             </Text>
@@ -1190,6 +1308,8 @@ export default function SkillsScreen() {
               value={customXpStr}
               onChangeText={setCustomXpStr}
               keyboardType="numeric"
+              placeholder="250"
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
             />
 
             <Text style={styles.modalLabel}>Suggested Relationship (Optional)</Text>
@@ -1240,6 +1360,12 @@ export default function SkillsScreen() {
           </ScrollView>
         </KeyboardAvoidingView>
       </Modal>
+
+      <StudyTricksModal
+        visible={studyTricksVisible}
+        onClose={() => setStudyTricksVisible(false)}
+        onCreateQuestFromTrick={(prefill) => openQuickQuestModal(prefill)}
+      />
     </CyberneticGridBackground>
   );
 }
@@ -1437,6 +1563,7 @@ const styles = StyleSheet.create({
     borderColor: '#334155',
     borderRadius: SYSTEM_RADII.md,
     paddingHorizontal: SYSTEM_SPACING.md,
+    paddingRight: 40,
     paddingVertical: 10,
     color: '#f8fafc',
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyBody,
@@ -1678,10 +1805,12 @@ const styles = StyleSheet.create({
   },
   skillActionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   toggleActiveBtn: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: 120,
     backgroundColor: '#0f172a',
     borderWidth: 1,
     borderColor: '#38bdf8',
@@ -1705,7 +1834,8 @@ const styles = StyleSheet.create({
     color: '#38bdf8',
   },
   logPracticeBtn: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: 110,
     backgroundColor: '#0f172a',
     borderWidth: 1,
     borderColor: '#F5C66A',
@@ -1781,12 +1911,16 @@ const styles = StyleSheet.create({
   },
   branchTitleRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: 8,
     marginBottom: SYSTEM_SPACING.xs,
   },
   branchTitleCol: {
     flex: 1,
+    minWidth: 0,
+    marginRight: 8,
   },
   branchSubHeader: {
     color: '#94a3b8',
@@ -1854,12 +1988,15 @@ const styles = StyleSheet.create({
   },
   nodeHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: 8,
     marginBottom: SYSTEM_SPACING.xs,
   },
   nodeTitleContainer: {
     flex: 1,
+    minWidth: 0,
     marginRight: SYSTEM_SPACING.sm,
   },
   nodeTitle: {
@@ -2042,7 +2179,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#38bdf8',
     padding: SYSTEM_SPACING.lg,
-    maxHeight: '88%',
+    paddingBottom: 28,
   },
   modalTitle: {
     color: '#f8fafc',
@@ -2125,11 +2262,13 @@ const styles = StyleSheet.create({
   },
   modalActionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
     marginTop: SYSTEM_SPACING.lg,
   },
   modalCancelBtn: {
     flex: 1,
+    minWidth: 90,
     backgroundColor: '#1e293b',
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 12,
@@ -2143,6 +2282,7 @@ const styles = StyleSheet.create({
   },
   modalConfirmBtn: {
     flex: 2,
+    minWidth: 140,
     backgroundColor: '#38bdf8',
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 12,

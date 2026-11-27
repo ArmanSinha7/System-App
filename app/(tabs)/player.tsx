@@ -112,7 +112,7 @@ export default function PlayerScreen() {
 
   if (!state) {
     return (
-      <CyberneticGridBackground style={styles.screen}>
+      <CyberneticGridBackground backdropRoute="player" style={styles.screen}>
         <Text style={styles.loadingText}>LOADING PLAYER MATRIX...</Text>
       </CyberneticGridBackground>
     );
@@ -149,12 +149,12 @@ export default function PlayerScreen() {
   const handleSaveBaseline = () => {
     try {
       updateBaseline({
-        displayName,
-        heightCm: numericHeight,
-        weightKg: numericWeight,
-        gripStrengthKg: parseFloat(gripKg) || 80,
-        continuousRunMinutes: parseFloat(runMinutes) || 10,
-        selfSatisfaction: parseInt(satisfaction, 10) || 4,
+        displayName: displayName.trim() || 'PLAYER ONE',
+        heightCm: Math.max(100, numericHeight),
+        weightKg: Math.max(30, numericWeight),
+        gripStrengthKg: Math.max(1, parseFloat(gripKg) || 80),
+        continuousRunMinutes: Math.max(0, parseFloat(runMinutes) || 10),
+        selfSatisfaction: Math.min(10, Math.max(1, parseInt(satisfaction, 10) || 4)),
         gripProtocolVerified: isGripVerified,
         confirmBaseline: true,
       });
@@ -168,6 +168,7 @@ export default function PlayerScreen() {
 
   return (
     <CyberneticGridBackground
+      backdropRoute="player"
       style={styles.screen}
       lineColor="rgba(119, 140, 255, 0.08)"
       animatedGrid={true}
@@ -180,7 +181,10 @@ export default function PlayerScreen() {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: Math.max(insets.bottom, 16) + 92 },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {/* Hunter Identification License Hologram Card */}
@@ -551,6 +555,8 @@ export default function PlayerScreen() {
                     value={heightCm}
                     onChangeText={setHeightCm}
                     keyboardType="numeric"
+                    placeholder="175"
+                    placeholderTextColor={SYSTEM_COLORS.textMuted}
                   />
                 </View>
                 <View style={styles.fieldBox}>
@@ -560,6 +566,8 @@ export default function PlayerScreen() {
                     value={weightKg}
                     onChangeText={setWeightKg}
                     keyboardType="numeric"
+                    placeholder="70"
+                    placeholderTextColor={SYSTEM_COLORS.textMuted}
                   />
                 </View>
                 <View style={styles.fieldBox}>
@@ -575,6 +583,8 @@ export default function PlayerScreen() {
                     value={gripKg}
                     onChangeText={setGripKg}
                     keyboardType="numeric"
+                    placeholder="45"
+                    placeholderTextColor={SYSTEM_COLORS.textMuted}
                   />
                 </View>
                 <View style={styles.fieldBox}>
@@ -584,6 +594,8 @@ export default function PlayerScreen() {
                     value={runMinutes}
                     onChangeText={setRunMinutes}
                     keyboardType="numeric"
+                    placeholder="20"
+                    placeholderTextColor={SYSTEM_COLORS.textMuted}
                   />
                 </View>
                 <View style={styles.fieldBox}>
@@ -593,6 +605,8 @@ export default function PlayerScreen() {
                     value={satisfaction}
                     onChangeText={setSatisfaction}
                     keyboardType="numeric"
+                    placeholder="7"
+                    placeholderTextColor={SYSTEM_COLORS.textMuted}
                   />
                 </View>
               </View>
@@ -656,7 +670,13 @@ export default function PlayerScreen() {
                           itemName={`Week ${sess.week_number} (${sess.session_date})`}
                           confirmTitle="Delete Assessment"
                           confirmMessage="Remove this weekly assessment record and linked reflection?"
-                          onConfirm={() => deleteAssessmentSession(sess.id)}
+                          onConfirm={() => {
+                            try {
+                              deleteAssessmentSession(sess.id);
+                            } catch (err: any) {
+                              Alert.alert('Error', err?.message || 'Unable to delete assessment session.');
+                            }
+                          }}
                         />
                       </View>
                     </View>
@@ -707,8 +727,8 @@ export default function PlayerScreen() {
                 </Text>
               </TouchableOpacity>
               {personalRecords.map((pr) => (
-                <View key={pr.id} style={[styles.prRow, { gap: 8 }]}>
-                  <View style={{ flex: 1 }}>
+                <View key={pr.id} style={[styles.prRow, { gap: 8, flexWrap: 'wrap' }]}>
+                  <View style={{ flex: 1, minWidth: 140 }}>
                     <Text style={styles.prTitle}>{pr.title}</Text>
                     <Text style={styles.prSub}>{pr.category} • {pr.metricValue} {pr.metricUnit} • {pr.recordedDate}</Text>
                   </View>
@@ -726,7 +746,13 @@ export default function PlayerScreen() {
                     itemName={pr.title}
                     confirmTitle="Delete Record"
                     confirmMessage={`Remove Personal Record "${pr.title}"?`}
-                    onConfirm={() => deletePersonalRecord(pr.id)}
+                    onConfirm={() => {
+                      try {
+                        deletePersonalRecord(pr.id);
+                      } catch (err: any) {
+                        Alert.alert('Error', err?.message || 'Unable to delete personal record.');
+                      }
+                    }}
                   />
                 </View>
               ))}
@@ -741,70 +767,76 @@ export default function PlayerScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={{ flex: 1, backgroundColor: 'rgba(4,8,16,0.88)', justifyContent: 'center', padding: 16 }}
         >
-          <View style={{ backgroundColor: '#0D1526', borderRadius: 14, borderWidth: 1.5, borderColor: '#F5C66A', padding: 16 }}>
-            <Text style={{ color: '#F5C66A', fontSize: 10, fontWeight: '800' }}>HALL OF FAME</Text>
-            <Text style={{ color: '#FFF', fontSize: 16, fontWeight: '900', marginBottom: 10 }}>LOG PERSONAL RECORD</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Title (e.g., Weighted Pull-Up 1RM)"
-              placeholderTextColor={SYSTEM_COLORS.textMuted}
-              value={prTitle}
-              onChangeText={setPrTitle}
-            />
-            <TextInput
-              style={[styles.input, { marginTop: 8 }]}
-              placeholder="Category (Strength / Running / Focus)"
-              placeholderTextColor={SYSTEM_COLORS.textMuted}
-              value={prCategory}
-              onChangeText={setPrCategory}
-            />
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+          <View style={{ backgroundColor: '#0D1526', borderRadius: 14, borderWidth: 1.5, borderColor: '#F5C66A', padding: 16, maxHeight: '88%' }}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <Text style={{ color: '#F5C66A', fontSize: 10, fontWeight: '800' }}>HALL OF FAME</Text>
+              <Text style={{ color: '#FFF', fontSize: 16, fontWeight: '900', marginBottom: 10 }}>LOG PERSONAL RECORD</Text>
               <TextInput
-                style={[styles.input, { flex: 1 }]}
-                placeholder="Value (e.g., 40)"
+                style={styles.input}
+                placeholder="Title (e.g., Weighted Pull-Up 1RM)"
                 placeholderTextColor={SYSTEM_COLORS.textMuted}
-                keyboardType="numeric"
-                value={prValue}
-                onChangeText={setPrValue}
+                value={prTitle}
+                onChangeText={setPrTitle}
               />
               <TextInput
-                style={[styles.input, { flex: 1 }]}
-                placeholder="Unit (kg / km / min)"
+                style={[styles.input, { marginTop: 8 }]}
+                placeholder="Category (Strength / Running / Focus)"
                 placeholderTextColor={SYSTEM_COLORS.textMuted}
-                value={prUnit}
-                onChangeText={setPrUnit}
+                value={prCategory}
+                onChangeText={setPrCategory}
               />
-            </View>
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-              <TouchableOpacity
-                onPress={() => setPrModalVisible(false)}
-                style={{ flex: 1, padding: 11, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(148,163,184,0.35)', alignItems: 'center' }}
-              >
-                <Text style={{ color: '#94A3B8', fontWeight: '800' }}>CANCEL</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => {
-                  if (!prTitle.trim() || !playerRepo) return;
-                  playerRepo.addPersonalRecord({
-                    title: prTitle.trim(),
-                    category: prCategory.trim() || 'General',
-                    metricValue: parseFloat(prValue) || 1,
-                    metricUnit: prUnit.trim() || 'pts',
-                    recordedDate: new Date().toISOString().slice(0, 10),
-                    description: 'Logged via Player Hall of Records',
-                    photoAssetId: null,
-                    verificationStatus: 'self_reported_unverified',
-                  });
-                  refreshState();
-                  setPrTitle('');
-                  setPrValue('');
-                  setPrModalVisible(false);
-                }}
-                style={{ flex: 2, padding: 11, borderRadius: 8, backgroundColor: '#F5C66A', alignItems: 'center' }}
-              >
-                <Text style={{ color: '#050911', fontWeight: '900' }}>+ RECORD PR</Text>
-              </TouchableOpacity>
-            </View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+                <TextInput
+                  style={[styles.input, { flex: 1, minWidth: 110 }]}
+                  placeholder="Value (e.g., 40)"
+                  placeholderTextColor={SYSTEM_COLORS.textMuted}
+                  keyboardType="numeric"
+                  value={prValue}
+                  onChangeText={setPrValue}
+                />
+                <TextInput
+                  style={[styles.input, { flex: 1, minWidth: 110 }]}
+                  placeholder="Unit (kg / km / min)"
+                  placeholderTextColor={SYSTEM_COLORS.textMuted}
+                  value={prUnit}
+                  onChangeText={setPrUnit}
+                />
+              </View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
+                <TouchableOpacity
+                  onPress={() => setPrModalVisible(false)}
+                  style={{ flex: 1, minWidth: 90, padding: 11, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(148,163,184,0.35)', alignItems: 'center' }}
+                >
+                  <Text style={{ color: '#94A3B8', fontWeight: '800' }}>CANCEL</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => {
+                    if (!prTitle.trim() || !playerRepo) return;
+                    try {
+                      playerRepo.addPersonalRecord({
+                        title: prTitle.trim(),
+                        category: prCategory.trim() || 'General',
+                        metricValue: Math.max(0.01, parseFloat(prValue) || 1),
+                        metricUnit: prUnit.trim() || 'pts',
+                        recordedDate: new Date().toISOString().slice(0, 10),
+                        description: 'Logged via Player Hall of Records',
+                        photoAssetId: null,
+                        verificationStatus: 'self_reported_unverified',
+                      });
+                      refreshState();
+                      setPrTitle('');
+                      setPrValue('');
+                      setPrModalVisible(false);
+                    } catch (err: any) {
+                      Alert.alert('Error', err?.message || 'Unable to log personal record.');
+                    }
+                  }}
+                  style={{ flex: 2, minWidth: 140, padding: 11, borderRadius: 8, backgroundColor: '#F5C66A', alignItems: 'center' }}
+                >
+                  <Text style={{ color: '#050911', fontWeight: '900' }}>+ RECORD PR</Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
           </View>
         </KeyboardAvoidingView>
       </Modal>
@@ -1060,36 +1092,45 @@ const styles = StyleSheet.create({
   },
   buttonRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
     marginTop: SYSTEM_SPACING.sm,
   },
   primaryButton: {
     flex: 1,
+    minWidth: 130,
     backgroundColor: SYSTEM_COLORS.accentPrimary,
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: SYSTEM_SPACING.md,
+    paddingHorizontal: 8,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   primaryButtonText: {
     color: SYSTEM_COLORS.backgroundPrimary,
     fontSize: 11,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
-    letterSpacing: 1,
+    letterSpacing: 0.8,
+    textAlign: 'center',
   },
   secondaryButton: {
     flex: 1,
+    minWidth: 130,
     backgroundColor: 'transparent',
     borderWidth: 1,
     borderColor: SYSTEM_COLORS.accentPrimary,
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: SYSTEM_SPACING.md,
+    paddingHorizontal: 8,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   secondaryButtonText: {
     color: SYSTEM_COLORS.accentPrimary,
     fontSize: 11,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
-    letterSpacing: 1,
+    letterSpacing: 0.8,
+    textAlign: 'center',
   },
   historyRow: {
     borderBottomWidth: 1,

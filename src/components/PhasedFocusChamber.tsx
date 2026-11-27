@@ -26,12 +26,28 @@ interface PhasedFocusChamberProps {
 }
 
 type FocusPhase = 'SPRINT_1' | 'BREAK_1' | 'SPRINT_2' | 'LONG_BREAK';
+type FocusPresetKey = 'blurt_15' | 'pomodoro_25' | 'deep_50' | 'citadel_90';
 
-const PHASE_DURATIONS: Record<FocusPhase, number> = {
-  SPRINT_1: 25 * 60,
-  BREAK_1: 5 * 60,
-  SPRINT_2: 25 * 60,
-  LONG_BREAK: 15 * 60,
+const FOCUS_PRESETS: Record<
+  FocusPresetKey,
+  { label: string; durations: Record<FocusPhase, number> }
+> = {
+  blurt_15: {
+    label: '15M BLURT',
+    durations: { SPRINT_1: 15 * 60, BREAK_1: 3 * 60, SPRINT_2: 15 * 60, LONG_BREAK: 10 * 60 },
+  },
+  pomodoro_25: {
+    label: '25M POMODORO',
+    durations: { SPRINT_1: 25 * 60, BREAK_1: 5 * 60, SPRINT_2: 25 * 60, LONG_BREAK: 15 * 60 },
+  },
+  deep_50: {
+    label: '50M DEEP',
+    durations: { SPRINT_1: 50 * 60, BREAK_1: 10 * 60, SPRINT_2: 50 * 60, LONG_BREAK: 20 * 60 },
+  },
+  citadel_90: {
+    label: '90M CITADEL',
+    durations: { SPRINT_1: 90 * 60, BREAK_1: 15 * 60, SPRINT_2: 45 * 60, LONG_BREAK: 20 * 60 },
+  },
 };
 
 const PHASE_NAMES: Record<FocusPhase, string> = {
@@ -145,8 +161,10 @@ const eqStyles = StyleSheet.create({
 });
 
 export const PhasedFocusChamber = React.memo(function PhasedFocusChamber({ onLogSession }: PhasedFocusChamberProps) {
+  const [presetKey, setPresetKey] = React.useState<FocusPresetKey>('pomodoro_25');
+  const activeDurations = FOCUS_PRESETS[presetKey].durations;
   const [currentPhase, setCurrentPhase] = React.useState<FocusPhase>('SPRINT_1');
-  const [secondsRemaining, setSecondsRemaining] = React.useState(PHASE_DURATIONS.SPRINT_1);
+  const [secondsRemaining, setSecondsRemaining] = React.useState(FOCUS_PRESETS.pomodoro_25.durations.SPRINT_1);
   const [isRunning, setIsRunning] = React.useState(false);
   const [distractionText, setDistractionText] = React.useState('');
   const [interceptedCount, setInterceptedCount] = React.useState(0);
@@ -219,24 +237,25 @@ export const PhasedFocusChamber = React.memo(function PhasedFocusChamber({ onLog
   }, [isRunning]);
 
   const advanceToNextPhase = React.useCallback(() => {
+    const durations = FOCUS_PRESETS[presetKey].durations;
     if (currentPhase === 'SPRINT_1') {
       setCurrentPhase('BREAK_1');
-      setSecondsRemaining(PHASE_DURATIONS.BREAK_1);
-      showTemporaryNotice('Phase 1 Complete! 5-Minute Tactical Recharge initiated.', 4500);
+      setSecondsRemaining(durations.BREAK_1);
+      showTemporaryNotice('Phase 1 Complete! Tactical Recharge initiated.', 4500);
     } else if (currentPhase === 'BREAK_1') {
       setCurrentPhase('SPRINT_2');
-      setSecondsRemaining(PHASE_DURATIONS.SPRINT_2);
+      setSecondsRemaining(durations.SPRINT_2);
       showTemporaryNotice('Break Over! Phase 3 Deep Work Sprint starting.', 4500);
     } else if (currentPhase === 'SPRINT_2') {
       setCurrentPhase('LONG_BREAK');
-      setSecondsRemaining(PHASE_DURATIONS.LONG_BREAK);
-      showTemporaryNotice('Sprint 2 Complete! 15-Minute Strategic Recovery unlocked.', 4500);
+      setSecondsRemaining(durations.LONG_BREAK);
+      showTemporaryNotice('Sprint 2 Complete! Strategic Recovery unlocked.', 4500);
     } else {
       setCurrentPhase('SPRINT_1');
-      setSecondsRemaining(PHASE_DURATIONS.SPRINT_1);
+      setSecondsRemaining(durations.SPRINT_1);
       showTemporaryNotice('Full 4-Phase Cycle Conquered! Ready for next block.', 4500);
     }
-  }, [currentPhase]);
+  }, [currentPhase, presetKey]);
 
   const advanceRef = React.useRef(advanceToNextPhase);
   React.useEffect(() => {
@@ -254,14 +273,24 @@ export const PhasedFocusChamber = React.memo(function PhasedFocusChamber({ onLog
   const handleManualComplete = () => {
     try {
       SystemHaptics.focusComplete();
-      const blockMinutes = Math.max(5, Math.round(PHASE_DURATIONS[currentPhase] / 60));
+      const blockMinutes = Math.max(5, Math.round(activeDurations[currentPhase] / 60));
       const res = onLogSession(blockMinutes, `${PHASE_NAMES[currentPhase]} Conquered`);
       setIsRunning(false);
-      setSecondsRemaining(PHASE_DURATIONS[currentPhase]);
+      setSecondsRemaining(activeDurations[currentPhase]);
       showTemporaryNotice(`[✓] Block Logged! +${res.xpAwarded} Discipline XP awarded to SQLite ledger.`, 4000);
     } catch (err: any) {
       Alert.alert('Error', err.message);
     }
+  };
+
+  const handleSelectPreset = (nextPreset: FocusPresetKey) => {
+    if (isRunning) {
+      Alert.alert('CYCLE ACTIVE', 'Pause the active focus timer before switching duration profile.');
+      return;
+    }
+    SystemHaptics.tap();
+    setPresetKey(nextPreset);
+    setSecondsRemaining(FOCUS_PRESETS[nextPreset].durations[currentPhase]);
   };
 
   const handleInterceptDistraction = () => {
@@ -283,7 +312,7 @@ export const PhasedFocusChamber = React.memo(function PhasedFocusChamber({ onLog
     return `${mins < 10 ? '0' : ''}${mins}:${s < 10 ? '0' : ''}${s}`;
   };
 
-  const totalPhaseSecs = PHASE_DURATIONS[currentPhase];
+  const totalPhaseSecs = activeDurations[currentPhase];
   const progressPct = Math.round(((totalPhaseSecs - secondsRemaining) / totalPhaseSecs) * 100);
 
   return (
@@ -296,7 +325,7 @@ export const PhasedFocusChamber = React.memo(function PhasedFocusChamber({ onLog
       <View style={styles.cardInner}>
         {/* Header */}
         <View style={styles.headerRow}>
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.systemBadge}>[ FOCUS CHAMBER // DEEP WORK PROTOCOL ]</Text>
             <Text style={styles.title}>POMODORO DEEP WORK CYCLE</Text>
             <Text style={styles.subtext}>
@@ -310,6 +339,24 @@ export const PhasedFocusChamber = React.memo(function PhasedFocusChamber({ onLog
           </Animated.View>
         </View>
 
+        {/* Focus Duration Preset Selector */}
+        <View style={styles.presetRow}>
+          {(Object.keys(FOCUS_PRESETS) as FocusPresetKey[]).map((key) => {
+            const active = presetKey === key;
+            return (
+              <TouchableOpacity
+                key={key}
+                style={[styles.presetPill, active && styles.presetPillActive]}
+                onPress={() => handleSelectPreset(key)}
+              >
+                <Text style={[styles.presetPillText, active && styles.presetPillTextActive]}>
+                  {FOCUS_PRESETS[key].label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
         {/* 4-Phase Step Indicators */}
         <View style={styles.phaseStepperRow}>
           {(['SPRINT_1', 'BREAK_1', 'SPRINT_2', 'LONG_BREAK'] as FocusPhase[]).map((p, idx) => {
@@ -321,7 +368,7 @@ export const PhasedFocusChamber = React.memo(function PhasedFocusChamber({ onLog
                 onPress={() => {
                   if (!isRunning) {
                     setCurrentPhase(p);
-                    setSecondsRemaining(PHASE_DURATIONS[p]);
+                    setSecondsRemaining(activeDurations[p]);
                   }
                 }}
               >
@@ -415,7 +462,7 @@ export const PhasedFocusChamber = React.memo(function PhasedFocusChamber({ onLog
             onPress={() => {
               SystemHaptics.tap();
               setIsRunning(false);
-              setSecondsRemaining(PHASE_DURATIONS[currentPhase]);
+              setSecondsRemaining(activeDurations[currentPhase]);
             }}
           >
             <Text style={styles.btnSecondaryText}>RESET</Text>
@@ -452,7 +499,7 @@ export const PhasedFocusChamber = React.memo(function PhasedFocusChamber({ onLog
 
           {distractionLogs.length > 0 && (
             <View style={styles.distractionLogs}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                 <Text style={{ color: '#94A3B8', fontSize: 10, fontWeight: '700' }}>PARKED THOUGHTS</Text>
                 <TouchableOpacity
                   onPress={() => {
@@ -541,13 +588,45 @@ const styles = StyleSheet.create({
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
   },
+  presetRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 6,
+    marginBottom: 4,
+  },
+  presetPill: {
+    flexGrow: 1,
+    minWidth: 74,
+    paddingVertical: 5,
+    paddingHorizontal: 6,
+    borderRadius: SYSTEM_RADII.xs,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderSubtle,
+    backgroundColor: SYSTEM_COLORS.backgroundSecondary,
+    alignItems: 'center',
+  },
+  presetPillActive: {
+    borderColor: SYSTEM_COLORS.accentPrimary,
+    backgroundColor: 'rgba(66, 191, 255, 0.16)',
+  },
+  presetPillText: {
+    color: SYSTEM_COLORS.textSecondary,
+    fontSize: 9,
+    fontWeight: '800',
+  },
+  presetPillTextActive: {
+    color: SYSTEM_COLORS.accentPrimary,
+  },
   phaseStepperRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 6,
     marginVertical: SYSTEM_SPACING.sm,
   },
   phaseStep: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: 68,
     backgroundColor: SYSTEM_COLORS.backgroundSecondary,
     borderWidth: 1,
     borderColor: SYSTEM_COLORS.borderSubtle,

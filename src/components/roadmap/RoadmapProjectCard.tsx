@@ -70,7 +70,7 @@ export const RoadmapProjectCard = React.memo(
 
         <View style={styles.projectFooterRow}>
           <Text style={styles.projXpReward}>+{project.xpReward} XP</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
             {onCreateQuest && (
               <TouchableOpacity
                 onPress={() => onCreateQuest(project)}

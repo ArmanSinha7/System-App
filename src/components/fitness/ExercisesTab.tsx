@@ -123,7 +123,7 @@ export const ExercisesTab = React.memo(function ExercisesTab({
         initialNumToRender={7}
         maxToRenderPerBatch={7}
         windowSize={5}
-        removeClippedSubviews={true}
+        removeClippedSubviews={false}
         ListHeaderComponent={
           <View style={styles.tabContent}>
             {externalHeader}
@@ -159,7 +159,7 @@ export const ExercisesTab = React.memo(function ExercisesTab({
               </View>
             </ScrollView>
 
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               <TouchableOpacity
                 onPress={() => {
                   SystemHaptics.tap();
@@ -330,25 +330,33 @@ const styles = StyleSheet.create({
   categoryPillText: { color: '#94A3B8', fontSize: 10, fontWeight: '800' },
   categoryPillTextActive: { color: '#FFFFFF' },
   addExBtn: {
-    flex: 2,
+    flexGrow: 2,
+    minWidth: 165,
+    minHeight: 40,
     paddingVertical: 10,
+    paddingHorizontal: 10,
     borderRadius: SYSTEM_RADII.sm,
     borderWidth: 1,
     borderColor: SYSTEM_COLORS.accentPrimary,
     backgroundColor: 'rgba(66,191,255,0.14)',
     alignItems: 'center',
+    justifyContent: 'center',
   },
   addExBtnText: { color: SYSTEM_COLORS.accentPrimary, fontSize: 11, fontWeight: '900' },
   questBtn: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: 115,
+    minHeight: 40,
     paddingVertical: 10,
+    paddingHorizontal: 10,
     borderRadius: SYSTEM_RADII.sm,
     borderWidth: 1,
     borderColor: '#A78BFA',
-    backgroundColor: 'rgba(167,139,250,0.14)',
+    backgroundColor: 'rgba(167,139,250,0.22)',
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  questBtnText: { color: '#A78BFA', fontSize: 11, fontWeight: '900' },
+  questBtnText: { color: '#DDD6FE', fontSize: 11, fontWeight: '900' },
   exerciseCard: {
     backgroundColor: '#101827',
     borderRadius: SYSTEM_RADII.md,
@@ -363,6 +371,8 @@ const styles = StyleSheet.create({
   exerciseBreathing: { color: '#94A3B8', fontSize: 11, marginTop: 4, lineHeight: 16 },
   exerciseCardFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: 10,

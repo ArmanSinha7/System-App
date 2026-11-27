@@ -111,28 +111,63 @@ export const NutritionTab = React.memo(function NutritionTab({
         <View style={styles.macroInputsGrid}>
           <View style={styles.inputCol}>
             <Text style={styles.inputLabel}>PROTEIN (G)</Text>
-            <TextInput style={styles.numericInput} keyboardType="numeric" value={proteinInput} onChangeText={setProteinInput} />
+            <TextInput
+              style={styles.numericInput}
+              keyboardType="numeric"
+              value={proteinInput}
+              onChangeText={setProteinInput}
+              placeholder="150"
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+            />
           </View>
           <View style={styles.inputCol}>
             <Text style={styles.inputLabel}>CARBS (G)</Text>
-            <TextInput style={styles.numericInput} keyboardType="numeric" value={carbsInput} onChangeText={setCarbsInput} />
+            <TextInput
+              style={styles.numericInput}
+              keyboardType="numeric"
+              value={carbsInput}
+              onChangeText={setCarbsInput}
+              placeholder="200"
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+            />
           </View>
           <View style={styles.inputCol}>
             <Text style={styles.inputLabel}>FATS (G)</Text>
-            <TextInput style={styles.numericInput} keyboardType="numeric" value={fatsInput} onChangeText={setFatsInput} />
+            <TextInput
+              style={styles.numericInput}
+              keyboardType="numeric"
+              value={fatsInput}
+              onChangeText={setFatsInput}
+              placeholder="65"
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+            />
           </View>
           <View style={styles.inputCol}>
             <Text style={styles.inputLabel}>KCAL</Text>
-            <TextInput style={styles.numericInput} keyboardType="numeric" value={caloriesInput} onChangeText={setCaloriesInput} />
+            <TextInput
+              style={styles.numericInput}
+              keyboardType="numeric"
+              value={caloriesInput}
+              onChangeText={setCaloriesInput}
+              placeholder="2200"
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+            />
           </View>
           <View style={styles.inputCol}>
             <Text style={styles.inputLabel}>WATER (L)</Text>
-            <TextInput style={styles.numericInput} keyboardType="numeric" value={waterInput} onChangeText={setWaterInput} />
+            <TextInput
+              style={styles.numericInput}
+              keyboardType="numeric"
+              value={waterInput}
+              onChangeText={setWaterInput}
+              placeholder="3.0"
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+            />
           </View>
         </View>
 
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TouchableOpacity style={[styles.saveNutritionBtn, { flex: 2 }]} onPress={handleSaveNutritionSubmit}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <TouchableOpacity style={[styles.saveNutritionBtn, { flexGrow: 2, minWidth: 165 }]} onPress={handleSaveNutritionSubmit}>
             <Text style={styles.saveNutritionBtnText}>SAVE DAILY NUTRITION</Text>
           </TouchableOpacity>
           <TouchableOpacity

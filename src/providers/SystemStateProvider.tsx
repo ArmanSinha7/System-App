@@ -54,6 +54,8 @@ import {
   type RecoveryLogRecord,
 } from '../database/repositories/fitnessLooksmaxingRepository.ts';
 import { DevelopmentRoadmapRepository } from '../database/repositories/developmentRoadmapRepository.ts';
+import { setBackdropIntensityMode } from '../components/effects/ScreenBackdropLayer.tsx';
+import type { BackdropIntensityMode } from '../constants/screenBackdrops.ts';
 import { QuickQuestModal, type QuickQuestPrefill } from '../components/common/QuickQuestModal.tsx';
 import type {
   RoadmapStageRecord,
@@ -674,6 +676,23 @@ export function SystemStateProvider({ children }: { children: React.ReactNode })
       if (!seededFlag) {
         const { seedInitialDatabase } = require('../database/seed/initialSeed.ts');
         seedInitialDatabase(activeDriver);
+      }
+
+      try {
+        const bdRow = activeDriver.getFirst<{ value_json: string }>(
+          `SELECT value_json FROM app_settings WHERE key = 'ambient_backdrop_mode'`
+        );
+        if (
+          bdRow &&
+          (bdRow.value_json === 'balanced' ||
+            bdRow.value_json === 'vivid' ||
+            bdRow.value_json === 'subtle' ||
+            bdRow.value_json === 'off')
+        ) {
+          setBackdropIntensityMode(bdRow.value_json as BackdropIntensityMode);
+        }
+      } catch {
+        // Ignore if table not migrated yet
       }
 
       const initialized: InitializedServices = {

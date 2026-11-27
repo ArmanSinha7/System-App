@@ -480,7 +480,7 @@ export const DevelopmentRoadmap10StagesView = React.memo(function DevelopmentRoa
             initialNumToRender={5}
             maxToRenderPerBatch={5}
             windowSize={5}
-            removeClippedSubviews={true}
+            removeClippedSubviews={false}
             ListHeaderComponent={
               <View>
                 {topHeroAndTabsHeader}
@@ -539,7 +539,7 @@ export const DevelopmentRoadmap10StagesView = React.memo(function DevelopmentRoa
             initialNumToRender={6}
             maxToRenderPerBatch={6}
             windowSize={5}
-            removeClippedSubviews={true}
+            removeClippedSubviews={false}
             ListHeaderComponent={
               <View>
                 {topHeroAndTabsHeader}
@@ -631,6 +631,23 @@ export const DevelopmentRoadmap10StagesView = React.memo(function DevelopmentRoa
                   <Text key={idx} style={styles.interviewTopicItem}>⚡ {it}</Text>
                 ))}
               </View>
+
+              <TouchableOpacity
+                activeOpacity={0.85}
+                style={styles.roleQuestBtn}
+                onPress={() =>
+                  openQuickQuestModal({
+                    title: `Prepare ${role.title} Interview`,
+                    description: `Focus competencies: ${role.requiredSkills.slice(0, 4).join(', ')}`,
+                    category: 'Career',
+                    branch: 'INT',
+                    baseXp: 65,
+                    sourceLabel: 'Career Role',
+                  })
+                }
+              >
+                <Text style={styles.roleQuestBtnText}>⚔️ + PREPARE ROLE QUEST</Text>
+              </TouchableOpacity>
             </HologramCard>
           );
         };
@@ -1724,6 +1741,24 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: '#CBD5E1',
     marginBottom: 2,
+  },
+  roleQuestBtn: {
+    marginTop: 10,
+    minHeight: 38,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#A78BFA',
+    backgroundColor: 'rgba(167, 139, 250, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  roleQuestBtnText: {
+    color: '#DDD6FE',
+    fontSize: 10.5,
+    fontWeight: '900',
+    letterSpacing: 0.5,
   },
   analyticsCard: {
     marginHorizontal: 16,

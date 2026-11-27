@@ -1,13 +1,31 @@
 import * as React from 'react';
-import { View, Text, Modal, TouchableOpacity, StyleSheet, ScrollView, Animated } from 'react-native';
+import {
+  View,
+  Text,
+  Modal,
+  TouchableOpacity,
+  StyleSheet,
+  ScrollView,
+  Animated,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
 import { SYSTEM_COLORS, SYSTEM_RADII, SYSTEM_SPACING, SYSTEM_TYPOGRAPHY } from '../theme/tokens.ts';
 import { SystemHaptics } from '../services/haptics/index.ts';
+import {
+  generateClozeHint,
+  interleaveDeck,
+  scoreBlurtingKeywords,
+} from '../constants/studyTechniques.ts';
 import {
   PulsingGlowBorder,
   ShimmerBadge,
   SoundwaveVisualizer,
 } from './effects/index.ts';
 import type { KnowledgeVaultItem } from '../database/repositories/systemsThinkingRepository.ts';
+
+type DeckStrategy = 'due' | 'weakest' | 'interleaved';
 
 interface SpacedRepetitionStudyModalProps {
   visible: boolean;
@@ -22,36 +40,67 @@ export const SpacedRepetitionStudyModal = React.memo(function SpacedRepetitionSt
   onGradeCard,
   onClose,
 }: SpacedRepetitionStudyModalProps) {
+  const [strategy, setStrategy] = React.useState<DeckStrategy>('due');
   const [sessionDeck, setSessionDeck] = React.useState<KnowledgeVaultItem[]>([]);
   const [currentIndex, setCurrentIndex] = React.useState(0);
   const [isRevealed, setIsRevealed] = React.useState(false);
+  const [showClozeHint, setShowClozeHint] = React.useState(false);
+  const [showBlurtPad, setShowBlurtPad] = React.useState(false);
+  const [blurtDraft, setBlurtDraft] = React.useState('');
   const [sessionCompleted, setSessionCompleted] = React.useState(false);
 
-  // Fade animation for card flip
   const fadeAnim = React.useRef(new Animated.Value(1)).current;
 
-  // Snapshot cards on modal open (and populate if cards arrive right after opening while deck is empty)
+  const rebuildDeck = React.useCallback(
+    (mode: DeckStrategy, sourceCards: KnowledgeVaultItem[]) => {
+      let next: KnowledgeVaultItem[] = [];
+      if (mode === 'weakest') {
+        next = [...sourceCards].sort((a, b) => (a.easeFactor ?? 2.5) - (b.easeFactor ?? 2.5));
+      } else if (mode === 'interleaved') {
+        next = interleaveDeck(sourceCards);
+      } else {
+        const today = new Date().toISOString().slice(0, 10);
+        const due = sourceCards.filter((c) => !c.nextReviewDate || c.nextReviewDate <= today);
+        next = due.length > 0 ? due : sourceCards;
+      }
+      setSessionDeck(next);
+      setCurrentIndex(0);
+      setIsRevealed(false);
+      setShowClozeHint(false);
+      setBlurtDraft('');
+      setSessionCompleted(next.length === 0);
+    },
+    []
+  );
+
   React.useEffect(() => {
     if (!visible) {
       setSessionDeck([]);
+      setShowClozeHint(false);
+      setShowBlurtPad(false);
+      setBlurtDraft('');
       return;
     }
-    setSessionDeck((prev) => {
-      if (prev.length > 0) return prev;
-      setCurrentIndex(0);
-      setIsRevealed(false);
-      setSessionCompleted(cards.length === 0);
-      return cards;
-    });
-  }, [visible, cards]);
+    rebuildDeck(strategy, cards);
+  }, [visible, cards, strategy, rebuildDeck]);
 
   const currentCard = sessionDeck[currentIndex];
+
+  const clozeHintText = React.useMemo(
+    () => (currentCard ? generateClozeHint(currentCard.firstPrinciplesProof || '') : ''),
+    [currentCard]
+  );
+
+  const blurtScore = React.useMemo(() => {
+    if (!isRevealed || !blurtDraft.trim() || !currentCard) return null;
+    return scoreBlurtingKeywords(blurtDraft, currentCard.firstPrinciplesProof || '');
+  }, [isRevealed, blurtDraft, currentCard]);
 
   const handleReveal = () => {
     SystemHaptics.tap();
     Animated.sequence([
-      Animated.timing(fadeAnim, { toValue: 0.3, duration: 150, useNativeDriver: true }),
-      Animated.timing(fadeAnim, { toValue: 1, duration: 200, useNativeDriver: true }),
+      Animated.timing(fadeAnim, { toValue: 0.35, duration: 120, useNativeDriver: true }),
+      Animated.timing(fadeAnim, { toValue: 1, duration: 180, useNativeDriver: true }),
     ]).start();
     setIsRevealed(true);
   };
@@ -63,6 +112,8 @@ export const SpacedRepetitionStudyModal = React.memo(function SpacedRepetitionSt
 
     if (currentIndex + 1 < sessionDeck.length) {
       setIsRevealed(false);
+      setShowClozeHint(false);
+      setBlurtDraft('');
       setCurrentIndex((idx) => idx + 1);
     } else {
       setSessionCompleted(true);
@@ -71,18 +122,21 @@ export const SpacedRepetitionStudyModal = React.memo(function SpacedRepetitionSt
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.modalOverlay}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.modalOverlay}
+      >
         <View style={styles.modalBox}>
           <PulsingGlowBorder
             color={SYSTEM_COLORS.accentPrimary}
-            statusTag="[ ACTIVE RECALL // SM-2 VAULT ]"
+            statusTag="[ ACTIVE RECALL // SM-2 ENGINE ]"
             pulse={false}
           >
             <View style={styles.innerContent}>
               {/* Header */}
               <View style={styles.headerRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.systemTag}>[ ACTIVE RECALL // COGNITIVE RETENTION ]</Text>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.systemTag}>ACTIVE RECALL • COGNITIVE RETENTION</Text>
                   <Text style={styles.modalTitle}>SM-2 SPACED REPETITION CHAMBER</Text>
                 </View>
                 <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
@@ -91,17 +145,49 @@ export const SpacedRepetitionStudyModal = React.memo(function SpacedRepetitionSt
               </View>
 
               <Text style={styles.modalSub}>
-                First-principles active recall session. Strengthen neural stability using SuperMemo SM-2 interval spacing.
+                Practice Blurting or Cloze hints before revealing, then rate retrieval honestly.
               </Text>
 
-              {/* Cognitive Gamma Flow Equalizer */}
+              {/* Deck Strategy Pills */}
+              <View style={styles.strategyRow}>
+                {(
+                  [
+                    { key: 'due', label: 'DUE FIRST' },
+                    { key: 'interleaved', label: 'INTERLEAVED' },
+                    { key: 'weakest', label: 'WEAKEST FIRST' },
+                  ] as const
+                ).map((item) => (
+                  <TouchableOpacity
+                    key={item.key}
+                    style={[
+                      styles.strategyPill,
+                      strategy === item.key && styles.strategyPillActive,
+                    ]}
+                    onPress={() => {
+                      SystemHaptics.tap();
+                      setStrategy(item.key);
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.strategyPillText,
+                        strategy === item.key && styles.strategyPillTextActive,
+                      ]}
+                    >
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              {/* Cognitive Gamma Flow */}
               <View style={styles.soundwaveWrapper}>
                 <SoundwaveVisualizer
-                  barCount={9}
+                  barCount={11}
                   color={SYSTEM_COLORS.accentPrimary}
-                  height={18}
+                  height={16}
                   active={!sessionCompleted}
-                  label="COGNITIVE GAMMA FLOW: 40Hz STABILITY"
+                  label="COGNITIVE RETENTION FLOW: 40HZ ACTIVE"
                 />
               </View>
 
@@ -113,19 +199,24 @@ export const SpacedRepetitionStudyModal = React.memo(function SpacedRepetitionSt
                   </Text>
                   <Text style={styles.completedSub}>
                     {sessionDeck.length === 0
-                      ? 'No cognitive memory cards queued for active recall right now. Add cards or return later when intervals expire.'
-                      : `All ${sessionDeck.length} cognitive memory cards reviewed. Next review intervals have been locked into SQLite.`}
+                      ? 'No cognitive memory cards queued right now. Add cards or switch to Interleaved / Weakest mode above.'
+                      : `All ${sessionDeck.length} cognitive memory cards reviewed. Next SM-2 intervals have been locked into SQLite.`}
                   </Text>
                   <TouchableOpacity style={styles.doneBtn} onPress={onClose}>
                     <Text style={styles.doneBtnText}>RETURN TO SYSTEMS LAB</Text>
                   </TouchableOpacity>
                 </View>
               ) : (
-                <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scrollContent}>
+                <ScrollView
+                  style={styles.scrollArea}
+                  contentContainerStyle={styles.scrollContent}
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={false}
+                >
                   {/* Progress & Card Meta */}
                   <View style={styles.cardMetaRow}>
                     <ShimmerBadge
-                      label={`CARD ${currentIndex + 1} OF ${sessionDeck.length}`}
+                      label={`CARD ${currentIndex + 1} / ${sessionDeck.length}`}
                       size="sm"
                       variant="solid"
                       color={SYSTEM_COLORS.accentPrimary}
@@ -136,80 +227,146 @@ export const SpacedRepetitionStudyModal = React.memo(function SpacedRepetitionSt
                     </View>
                     <View style={styles.intervalBadge}>
                       <Text style={styles.intervalBadgeText}>
-                        EF {currentCard.easeFactor ? currentCard.easeFactor.toFixed(2) : '2.50'} • {currentCard.intervalDays}d
+                        EF {(currentCard.easeFactor ?? 2.5).toFixed(2)} • {currentCard.intervalDays}d
                       </Text>
                     </View>
                   </View>
 
                   {/* Front of Card */}
                   <Animated.View style={[styles.flashcardBox, { opacity: fadeAnim }]}>
-                    <Text style={styles.promptLabel}>CONCEPT THEOREM / PROBLEM:</Text>
+                    <Text style={styles.promptLabel}>CONCEPT THEOREM / STIMULUS</Text>
                     <Text style={styles.cardTitleText}>{currentCard.title}</Text>
                     <Text style={styles.conceptSummary}>{currentCard.conceptSummary}</Text>
 
-                    {/* Back of Card (Proof / Answer) */}
-                    {isRevealed ? (
-                      <View style={styles.revealedSection}>
-                        <View style={styles.proofDivider} />
-                        <Text style={styles.proofLabel}>FIRST-PRINCIPLES PROOF & SOLUTION:</Text>
-                        <Text style={styles.proofContent}>{currentCard.firstPrinciplesProof}</Text>
+                    {!isRevealed ? (
+                      <View style={{ gap: 8 }}>
+                        {/* Active Recall Scaffolding Tools */}
+                        <View style={styles.assistRow}>
+                          <TouchableOpacity
+                            style={[styles.assistBtn, showClozeHint && styles.assistBtnActive]}
+                            onPress={() => {
+                              SystemHaptics.tap();
+                              setShowClozeHint((p) => !p);
+                            }}
+                          >
+                            <Text style={styles.assistBtnText}>
+                              {showClozeHint ? 'HIDE CLOZE HINT' : '💡 CLOZE HINT'}
+                            </Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={[styles.assistBtn, showBlurtPad && styles.assistBtnActive]}
+                            onPress={() => {
+                              SystemHaptics.tap();
+                              setShowBlurtPad((p) => !p);
+                            }}
+                          >
+                            <Text style={styles.assistBtnText}>
+                              {showBlurtPad ? 'HIDE BLURT PAD' : '✍️ BLURT RECALL'}
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
+
+                        {showClozeHint && clozeHintText ? (
+                          <View style={styles.clozeBox}>
+                            <Text style={styles.clozeLabel}>FIRST-LETTER SCAFFOLD</Text>
+                            <Text style={styles.clozeText}>{clozeHintText}</Text>
+                          </View>
+                        ) : null}
+
+                        {showBlurtPad ? (
+                          <TextInput
+                            style={styles.blurtInput}
+                            value={blurtDraft}
+                            onChangeText={setBlurtDraft}
+                            multiline
+                            placeholder="Write what you recall from memory before peeking..."
+                            placeholderTextColor={SYSTEM_COLORS.textMuted}
+                          />
+                        ) : null}
+
+                        <TouchableOpacity style={styles.revealBtn} onPress={handleReveal}>
+                          <Text style={styles.revealBtnText}>REVEAL FIRST-PRINCIPLES PROOF</Text>
+                        </TouchableOpacity>
                       </View>
                     ) : (
-                      <TouchableOpacity style={styles.revealBtn} onPress={handleReveal}>
-                        <Text style={styles.revealBtnText}>🔍 REVEAL FIRST-PRINCIPLES PROOF</Text>
-                      </TouchableOpacity>
+                      <View style={styles.revealedSection}>
+                        <View style={styles.proofDivider} />
+                        <Text style={styles.proofLabel}>FIRST-PRINCIPLES PROOF & SOLUTION</Text>
+                        <Text style={styles.proofContent}>{currentCard.firstPrinciplesProof}</Text>
+
+                        {blurtScore ? (
+                          <View style={styles.blurtScoreBox}>
+                            <Text style={styles.blurtScoreTitle}>
+                              BLURT COVERAGE: {blurtScore.scorePct}%
+                            </Text>
+                            {blurtScore.missed.length > 0 ? (
+                              <Text style={styles.blurtMissedText}>
+                                Key terms to reinforce: {blurtScore.missed.join(', ')}
+                              </Text>
+                            ) : (
+                              <Text style={styles.blurtHitText}>
+                                Strong recall — all extracted keywords covered!
+                              </Text>
+                            )}
+                          </View>
+                        ) : null}
+
+                        <Text style={styles.feynmanReminder}>
+                          Feynman check: Could you explain the core invariant above in 1 plain sentence?
+                        </Text>
+                      </View>
                     )}
                   </Animated.View>
 
-                  {/* SM-2 Grading Buttons (Only visible when revealed) */}
-                  {isRevealed && (
+                  {/* SM-2 Grading Buttons */}
+                  {isRevealed ? (
                     <View style={styles.gradingSection}>
-                      <Text style={styles.gradingHeader}>GRADE YOUR RETENTION ACUITY:</Text>
+                      <Text style={styles.gradingHeader}>GRADE YOUR RECALL ACUITY</Text>
                       <View style={styles.gradingRow}>
                         <TouchableOpacity
                           style={[styles.gradeBtn, styles.gradeAgain]}
                           onPress={() => handleGrade(1)}
                         >
-                          <Text style={styles.gradeBtnNum}>1</Text>
+                          <Text style={styles.gradeBtnNum}>SM-1</Text>
                           <Text style={styles.gradeBtnLabel}>AGAIN</Text>
-                          <Text style={styles.gradeBtnHint}>1 Day</Text>
+                          <Text style={styles.gradeBtnHint}>Reset 1d</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
                           style={[styles.gradeBtn, styles.gradeHard]}
                           onPress={() => handleGrade(3)}
                         >
-                          <Text style={styles.gradeBtnNum}>2</Text>
+                          <Text style={styles.gradeBtnNum}>SM-3</Text>
                           <Text style={styles.gradeBtnLabel}>HARD</Text>
-                          <Text style={styles.gradeBtnHint}>1.2x</Text>
+                          <Text style={styles.gradeBtnHint}>Shorter step</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
                           style={[styles.gradeBtn, styles.gradeGood]}
                           onPress={() => handleGrade(4)}
                         >
-                          <Text style={styles.gradeBtnNum}>3</Text>
+                          <Text style={styles.gradeBtnNum}>SM-4</Text>
                           <Text style={styles.gradeBtnLabel}>GOOD</Text>
-                          <Text style={styles.gradeBtnHint}>SM-2</Text>
+                          <Text style={styles.gradeBtnHint}>Standard SM-2</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
                           style={[styles.gradeBtn, styles.gradeEasy]}
                           onPress={() => handleGrade(5)}
                         >
-                          <Text style={styles.gradeBtnNum}>4</Text>
+                          <Text style={styles.gradeBtnNum}>SM-5</Text>
                           <Text style={styles.gradeBtnLabel}>EASY</Text>
-                          <Text style={styles.gradeBtnHint}>1.5x</Text>
+                          <Text style={styles.gradeBtnHint}>1.5x Boost</Text>
                         </TouchableOpacity>
                       </View>
                     </View>
-                  )}
+                  ) : null}
                 </ScrollView>
               )}
             </View>
           </PulsingGlowBorder>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 });
@@ -219,10 +376,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(7, 11, 20, 0.92)',
     justifyContent: 'center',
-    padding: SYSTEM_SPACING.lg,
+    padding: SYSTEM_SPACING.md,
   },
   modalBox: {
-    maxHeight: '90%',
+    maxHeight: '92%',
   },
   innerContent: {
     backgroundColor: SYSTEM_COLORS.backgroundSecondary,
@@ -233,27 +390,57 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: 8,
     marginBottom: SYSTEM_SPACING.xs,
   },
   systemTag: {
     color: SYSTEM_COLORS.accentPrimary,
-    fontSize: 9,
-    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
-    fontWeight: '700',
-    letterSpacing: 0.8,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.6,
   },
   modalTitle: {
     color: SYSTEM_COLORS.textMain,
-    fontSize: SYSTEM_TYPOGRAPHY.sizes.sm,
+    fontSize: SYSTEM_TYPOGRAPHY.sizes.md,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
     marginTop: 2,
   },
   modalSub: {
     color: SYSTEM_COLORS.textSecondary,
-    fontSize: 11,
+    fontSize: 11.5,
     lineHeight: 16,
-    marginBottom: SYSTEM_SPACING.sm,
+    marginBottom: SYSTEM_SPACING.xs,
+  },
+  strategyRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: SYSTEM_SPACING.xs,
+  },
+  strategyPill: {
+    flexGrow: 1,
+    minWidth: 85,
+    borderRadius: SYSTEM_RADII.xs,
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderSubtle,
+    backgroundColor: SYSTEM_COLORS.card,
+    paddingVertical: 5,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+  },
+  strategyPillActive: {
+    borderColor: SYSTEM_COLORS.accentPrimary,
+    backgroundColor: 'rgba(66, 191, 255, 0.16)',
+  },
+  strategyPillText: {
+    color: SYSTEM_COLORS.textSecondary,
+    fontSize: 9.5,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
+  strategyPillTextActive: {
+    color: SYSTEM_COLORS.accentPrimary,
   },
   soundwaveWrapper: {
     marginBottom: SYSTEM_SPACING.sm,
@@ -271,14 +458,17 @@ const styles = StyleSheet.create({
   },
   scrollArea: {
     flexGrow: 0,
+    maxHeight: 480,
   },
   scrollContent: {
     paddingBottom: SYSTEM_SPACING.md,
   },
   cardMetaRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginBottom: SYSTEM_SPACING.sm,
   },
   branchBadge: {
@@ -290,7 +480,7 @@ const styles = StyleSheet.create({
   branchBadgeText: {
     color: SYSTEM_COLORS.textSecondary,
     fontSize: 10,
-    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    fontWeight: '700',
   },
   intervalBadge: {
     backgroundColor: 'rgba(245, 198, 106, 0.15)',
@@ -301,7 +491,7 @@ const styles = StyleSheet.create({
   intervalBadgeText: {
     color: SYSTEM_COLORS.achievementGold,
     fontSize: 10,
-    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    fontWeight: '700',
   },
   flashcardBox: {
     backgroundColor: SYSTEM_COLORS.card,
@@ -313,9 +503,8 @@ const styles = StyleSheet.create({
   },
   promptLabel: {
     color: SYSTEM_COLORS.accentPrimary,
-    fontSize: 9,
-    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
-    fontWeight: '700',
+    fontSize: 10,
+    fontWeight: '800',
     letterSpacing: 0.5,
     marginBottom: 4,
   },
@@ -327,9 +516,64 @@ const styles = StyleSheet.create({
   },
   conceptSummary: {
     color: SYSTEM_COLORS.textSecondary,
-    fontSize: 11,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
     marginBottom: SYSTEM_SPACING.sm,
+  },
+  assistRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  assistBtn: {
+    flexGrow: 1,
+    minWidth: 115,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    borderRadius: SYSTEM_RADII.xs,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 198, 106, 0.45)',
+    backgroundColor: 'rgba(245, 198, 106, 0.08)',
+    alignItems: 'center',
+  },
+  assistBtnActive: {
+    borderColor: '#F5C66A',
+    backgroundColor: 'rgba(245, 198, 106, 0.2)',
+  },
+  assistBtnText: {
+    color: '#F5C66A',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  clozeBox: {
+    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    borderRadius: SYSTEM_RADII.xs,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 198, 106, 0.3)',
+    padding: 9,
+  },
+  clozeLabel: {
+    color: '#F5C66A',
+    fontSize: 9.5,
+    fontWeight: '800',
+    marginBottom: 3,
+  },
+  clozeText: {
+    color: SYSTEM_COLORS.textMain,
+    fontSize: 11.5,
+    lineHeight: 17,
+    fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
+  },
+  blurtInput: {
+    backgroundColor: '#070B14',
+    borderWidth: 1,
+    borderColor: SYSTEM_COLORS.borderSubtle,
+    borderRadius: SYSTEM_RADII.xs,
+    padding: 9,
+    minHeight: 72,
+    textAlignVertical: 'top',
+    color: SYSTEM_COLORS.textMain,
+    fontSize: 12,
   },
   proofDivider: {
     height: 1,
@@ -341,34 +585,62 @@ const styles = StyleSheet.create({
   },
   proofLabel: {
     color: '#34D399',
-    fontSize: 9,
-    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
-    fontWeight: '700',
+    fontSize: 10,
+    fontWeight: '800',
     letterSpacing: 0.5,
     marginBottom: 4,
   },
   proofContent: {
     color: SYSTEM_COLORS.textMain,
-    fontSize: 11,
-    lineHeight: 17,
-    backgroundColor: 'rgba(52, 211, 153, 0.05)',
+    fontSize: 12,
+    lineHeight: 18,
+    backgroundColor: 'rgba(52, 211, 153, 0.06)',
     padding: SYSTEM_SPACING.sm,
     borderRadius: SYSTEM_RADII.xs,
-    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+  },
+  blurtScoreBox: {
+    marginTop: 8,
+    padding: 8,
+    borderRadius: SYSTEM_RADII.xs,
+    backgroundColor: 'rgba(245, 198, 106, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 198, 106, 0.35)',
+  },
+  blurtScoreTitle: {
+    color: '#F5C66A',
+    fontSize: 10.5,
+    fontWeight: '900',
+  },
+  blurtMissedText: {
+    color: '#F87171',
+    fontSize: 10.5,
+    marginTop: 2,
+  },
+  blurtHitText: {
+    color: '#34D399',
+    fontSize: 10.5,
+    marginTop: 2,
+  },
+  feynmanReminder: {
+    color: SYSTEM_COLORS.textSecondary,
+    fontSize: 10.5,
+    fontStyle: 'italic',
+    marginTop: 8,
+    lineHeight: 15,
   },
   revealBtn: {
     backgroundColor: SYSTEM_COLORS.cardElevated,
     borderWidth: 1,
     borderColor: SYSTEM_COLORS.accentPrimary,
     borderRadius: SYSTEM_RADII.sm,
-    paddingVertical: 10,
+    paddingVertical: 11,
     alignItems: 'center',
     marginTop: SYSTEM_SPACING.xs,
   },
   revealBtnText: {
     color: SYSTEM_COLORS.accentPrimary,
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '800',
     letterSpacing: 0.5,
   },
   gradingSection: {
@@ -376,22 +648,25 @@ const styles = StyleSheet.create({
   },
   gradingHeader: {
     color: SYSTEM_COLORS.textMuted,
-    fontSize: 9,
-    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
-    fontWeight: '700',
-    letterSpacing: 0.8,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.6,
     marginBottom: 6,
     textAlign: 'center',
   },
   gradingRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 6,
     justifyContent: 'space-between',
   },
   gradeBtn: {
-    flex: 1,
+    flexBasis: '46%',
+    flexGrow: 1,
+    minWidth: 110,
     borderRadius: SYSTEM_RADII.sm,
-    paddingVertical: 8,
+    paddingVertical: 9,
+    paddingHorizontal: 6,
     alignItems: 'center',
     borderWidth: 1,
   },
@@ -412,55 +687,54 @@ const styles = StyleSheet.create({
     borderColor: '#34D399',
   },
   gradeBtnNum: {
-    color: SYSTEM_COLORS.textMain,
-    fontSize: 11,
-    fontWeight: '900',
-    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    color: SYSTEM_COLORS.textSecondary,
+    fontSize: 9.5,
+    fontWeight: '800',
   },
   gradeBtnLabel: {
     color: SYSTEM_COLORS.textMain,
-    fontSize: 9,
-    fontWeight: '700',
-    marginTop: 1,
+    fontSize: 11.5,
+    fontWeight: '900',
+    marginTop: 2,
   },
   gradeBtnHint: {
     color: SYSTEM_COLORS.textMuted,
-    fontSize: 8,
-    fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
-    marginTop: 2,
+    fontSize: 9.5,
+    marginTop: 1,
   },
   completedView: {
     alignItems: 'center',
-    paddingVertical: SYSTEM_SPACING.xl,
+    paddingVertical: SYSTEM_SPACING.lg,
+    gap: SYSTEM_SPACING.xs,
   },
   completedEmoji: {
-    fontSize: 36,
-    marginBottom: SYSTEM_SPACING.sm,
+    fontSize: 34,
+    marginBottom: 4,
   },
   completedTitle: {
     color: SYSTEM_COLORS.accentPrimary,
     fontSize: SYSTEM_TYPOGRAPHY.sizes.md,
-    fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
-    letterSpacing: 0.8,
-    marginBottom: 6,
+    fontWeight: '900',
+    letterSpacing: 0.6,
+    textAlign: 'center',
   },
   completedSub: {
     color: SYSTEM_COLORS.textSecondary,
-    fontSize: 11,
+    fontSize: 12,
     textAlign: 'center',
-    lineHeight: 16,
-    marginBottom: SYSTEM_SPACING.lg,
+    lineHeight: 18,
+    marginBottom: SYSTEM_SPACING.md,
   },
   doneBtn: {
     backgroundColor: SYSTEM_COLORS.accentPrimary,
     borderRadius: SYSTEM_RADII.sm,
     paddingHorizontal: SYSTEM_SPACING.xl,
-    paddingVertical: 10,
+    paddingVertical: 11,
   },
   doneBtnText: {
     color: SYSTEM_COLORS.backgroundPrimary,
     fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+    fontWeight: '900',
+    letterSpacing: 0.6,
   },
 });

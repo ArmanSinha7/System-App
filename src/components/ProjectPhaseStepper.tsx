@@ -76,7 +76,7 @@ export function ProjectPhaseStepper({
       <View style={styles.container}>
         {/* Project Header Telemetry */}
         <View style={styles.projectHeader}>
-          <View style={{ flex: 1 }}>
+          <View style={{ minWidth: 0 }}>
             <View style={styles.tagRow}>
               <Text style={styles.archetypeBadge}>[ ARCHETYPE: {archetype.toUpperCase()} ]</Text>
               <ShimmerBadge
@@ -90,7 +90,7 @@ export function ProjectPhaseStepper({
             <Text style={styles.projectTitle}>{projectTitle}</Text>
             <Text style={styles.rewardText}>Target Perk: [{rewardTitle}]</Text>
           </View>
-          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginTop: 8 }}>
             {onCreateQuest && (
               <TouchableOpacity
                 onPress={onCreateQuest}
@@ -241,8 +241,10 @@ const styles = StyleSheet.create({
   },
   tagRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginBottom: 4,
   },
   archetypeBadge: {
@@ -251,6 +253,7 @@ const styles = StyleSheet.create({
     fontWeight: SYSTEM_TYPOGRAPHY.weights.bold,
     letterSpacing: 0.8,
     fontFamily: SYSTEM_TYPOGRAPHY.monoFont,
+    flexShrink: 1,
   },
   projectTitle: {
     color: SYSTEM_COLORS.textMain,
@@ -323,6 +326,7 @@ const styles = StyleSheet.create({
   },
   phaseBox: {
     flex: 1,
+    minWidth: 0,
     backgroundColor: SYSTEM_COLORS.card,
     borderRadius: SYSTEM_RADII.sm,
     borderWidth: 1,
@@ -338,13 +342,17 @@ const styles = StyleSheet.create({
   },
   phaseHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: 6,
   },
   phaseTitle: {
     color: SYSTEM_COLORS.textSecondary,
     fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.bold,
+    flex: 1,
+    minWidth: 120,
   },
   phaseTitleActive: {
     color: SYSTEM_COLORS.accentPrimary,
@@ -365,7 +373,7 @@ const styles = StyleSheet.create({
     borderRadius: SYSTEM_RADII.pill,
     paddingHorizontal: 8,
     paddingVertical: 2,
-    marginLeft: 6,
+    flexShrink: 0,
   },
   xpPillText: {
     color: SYSTEM_COLORS.achievementGold,

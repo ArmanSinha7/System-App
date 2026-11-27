@@ -21,6 +21,7 @@ import { PhasedFocusChamber } from '../../src/components/PhasedFocusChamber.tsx'
 import { DailyProtocolChecklist } from '../../src/components/DailyProtocolChecklist.tsx';
 import { HardworkingCharacterHeroCard } from '../../src/components/HardworkingCharacterHeroCard.tsx';
 import { EditHunterProfileModal } from '../../src/components/EditHunterProfileModal.tsx';
+import { DailyCheckInCard } from '../../src/components/DailyCheckInCard.tsx';
 import {
   CyberneticGridBackground,
   AnimatedManaParticles,
@@ -69,6 +70,9 @@ const COMMAND_DECK_ROUTE_TILES: ReadonlyArray<{
   tag: string;
   variant: CmdVariantKey;
 }> = [
+  { route: '/roadmap', glyph: '🗺️', label: 'AI/ML ROADMAP', tag: '[10-STAGES]', variant: 'cmdBtnCyan' },
+  { route: '/systems-lab', glyph: '🧪', label: 'SYSTEMS LAB', tag: '[MEMORY]', variant: 'cmdBtnPurple' },
+  { route: '/ai-assistant', glyph: '🤖', label: 'TACTICIAN AI', tag: '[OFFLINE]', variant: 'cmdBtnGreen' },
   { route: '/shadow-army', glyph: '👑', label: 'SHADOW ARMY', tag: '[ARISE]', variant: 'cmdBtnCyan' },
   { route: '/inventory', glyph: '⚔️', label: 'HUNTER VAULT', tag: '[VAULT]', variant: 'cmdBtnPurple' },
   { route: '/penalty-zone', glyph: '⚠️', label: 'PENALTY ZONE', tag: '[SURVIVE]', variant: 'cmdBtnRed' },
@@ -79,6 +83,7 @@ const COMMAND_DECK_ROUTE_TILES: ReadonlyArray<{
   { route: '/crafting', glyph: '🔥', label: 'THE FORGE', tag: '[RELICS]', variant: 'cmdBtnPurple' },
   { route: '/companions', glyph: '🦅', label: 'COMPANIONS', tag: '[FAMILIARS]', variant: 'cmdBtnBlue' },
   { route: '/backup', glyph: '🔐', label: 'BACKUP ARCHIVE', tag: '[.BACKUP]', variant: 'cmdBtnBlue' },
+  { route: '/settings', glyph: '⚙️', label: 'SETTINGS', tag: '[SYSTEM]', variant: 'cmdBtnBlue' },
 ];
 
 export default function HomeScreen() {
@@ -90,6 +95,7 @@ export default function HomeScreen() {
     recordFocusSession,
     refreshState,
     updateCustomProfile,
+    updateEnergyState,
     completeQuest,
     revertQuest,
     openQuickQuestModal,
@@ -237,7 +243,7 @@ export default function HomeScreen() {
 
   if (!state) {
     return (
-      <CyberneticGridBackground style={styles.screen}>
+      <CyberneticGridBackground backdropRoute="dashboard" style={styles.screen}>
         <Text style={styles.loadingText}>INITIALIZING SYSTEM SENSORS...</Text>
       </CyberneticGridBackground>
     );
@@ -262,6 +268,7 @@ export default function HomeScreen() {
 
   return (
     <CyberneticGridBackground
+      backdropRoute="dashboard"
       style={styles.screen}
       lineColor="rgba(66, 191, 255, 0.08)"
       animatedGrid={true}
@@ -275,6 +282,7 @@ export default function HomeScreen() {
 
       <ScrollView
         style={styles.scrollView}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.content,
           {
@@ -380,6 +388,28 @@ export default function HomeScreen() {
             })
           }
           style={{ marginBottom: SYSTEM_SPACING.md }}
+        />
+
+        <DailyCheckInCard
+          driver={driver}
+          currentEnergy={state.masterAttributes?.energyState ?? 'Moderate'}
+          dueCodexCount={(state.codexEntries ?? []).filter(
+            (c) => !c.nextReviewDate || c.nextReviewDate <= new Date().toISOString().slice(0, 10)
+          ).length}
+          activeQuestsCount={state.quests.length}
+          onUpdateEnergy={updateEnergyState}
+          onCreateMitQuest={(mitTitle) =>
+            openQuickQuestModal({
+              title: mitTitle,
+              description: "Today's primary alignment objective locked from the Command Deck.",
+              branch: 'DISC',
+              category: 'Discipline',
+              baseXp: 60,
+              sourceLabel: 'Daily Check-In',
+            })
+          }
+          onOpenFocusChamber={() => setSelectedPhase('DEEP_WORK')}
+          onOpenCodex={() => router.push('/(tabs)/codex')}
         />
 
         {/* Phase Navigation Filter Pills */}
@@ -810,7 +840,7 @@ export default function HomeScreen() {
             </Text>
 
             {/* List of existing phases */}
-            <ScrollView style={{ maxHeight: 220, marginBottom: 12 }}>
+            <ScrollView style={{ maxHeight: 220, marginBottom: 12 }} keyboardShouldPersistTaps="handled">
               {phases.map((p) => (
                 <View key={p.id} style={styles.phaseItemRow}>
                   {editingPhaseId === p.id ? (
@@ -819,6 +849,8 @@ export default function HomeScreen() {
                         style={styles.phaseRenameInput}
                         value={editPhaseName}
                         onChangeText={setEditPhaseName}
+                        placeholder="Phase name"
+                        placeholderTextColor={SYSTEM_COLORS.textMuted}
                         autoFocus
                       />
                       <TouchableOpacity

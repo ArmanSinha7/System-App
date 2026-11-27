@@ -11,6 +11,7 @@ import {
   Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HologramCard } from '../../src/components/HologramCard.tsx';
 import { DeleteActionButton } from '../../src/components/common/DeleteActionButton.tsx';
 import {
@@ -34,6 +35,7 @@ import { useSystemState } from '../../src/hooks/useSystemState.ts';
 
 export default function WeeklyAssessmentScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const {
     state,
     playerRepo,
@@ -181,6 +183,7 @@ export default function WeeklyAssessmentScreen() {
 
   return (
     <CyberneticGridBackground
+      backdropRoute="assessments"
       lineColor="rgba(66, 191, 255, 0.08)"
       animatedGrid={true}
       showCrosshairs={true}
@@ -197,7 +200,13 @@ export default function WeeklyAssessmentScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
       >
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: Math.max(insets.top, 8), paddingBottom: Math.max(insets.bottom, 16) + 56 },
+        ]}
+        keyboardShouldPersistTaps="handled"
+      >
         {/* Physical Review Card */}
         <PulsingGlowBorder
           color="#42BFFF"
@@ -578,8 +587,8 @@ export default function WeeklyAssessmentScreen() {
                     marginTop: 8,
                   }}
                 >
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={{ color: '#42BFFF', fontWeight: '800', fontSize: 12 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ color: '#42BFFF', fontWeight: '800', fontSize: 12, flexShrink: 1 }}>
                       {sess.session_date} • WEEK #{sess.week_number}
                     </Text>
                     <DeleteActionButton

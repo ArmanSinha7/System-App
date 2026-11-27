@@ -206,8 +206,10 @@ const styles = StyleSheet.create({
   },
   headerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: 8,
     marginBottom: SYSTEM_SPACING.md,
     paddingBottom: SYSTEM_SPACING.sm,
     borderBottomWidth: 1,
@@ -215,7 +217,7 @@ const styles = StyleSheet.create({
   },
   titleColumn: {
     flex: 1,
-    minWidth: 0,
+    minWidth: 140,
   },
   title: {
     fontSize: SYSTEM_TYPOGRAPHY.sizes.sm,
@@ -234,7 +236,6 @@ const styles = StyleSheet.create({
     borderRadius: SYSTEM_RADII.pill,
     paddingHorizontal: 12,
     paddingVertical: 4,
-    marginLeft: SYSTEM_SPACING.sm,
     flexShrink: 0,
   },
   badgeText: {

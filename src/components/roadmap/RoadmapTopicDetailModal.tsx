@@ -46,6 +46,13 @@ export const RoadmapTopicDetailModal = React.memo(
   }: RoadmapTopicDetailModalProps) {
     const [notesInput, setNotesInput] = React.useState('');
     const [evidenceInput, setEvidenceInput] = React.useState('');
+    const questTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    React.useEffect(() => {
+      return () => {
+        if (questTimerRef.current) clearTimeout(questTimerRef.current);
+      };
+    }, []);
 
     React.useEffect(() => {
       if (topic) {
@@ -170,21 +177,26 @@ export const RoadmapTopicDetailModal = React.memo(
               </TouchableOpacity>
 
               {(onCreateQuest || onDelete) && (
-                <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10, alignItems: 'center' }}>
                   {onCreateQuest && (
                     <TouchableOpacity
                       style={{
-                        flex: 1,
+                        flexGrow: 1,
+                        minWidth: 150,
+                        minHeight: 40,
                         paddingVertical: 11,
+                        paddingHorizontal: 10,
                         borderRadius: 10,
                         borderWidth: 1,
                         borderColor: 'rgba(66, 191, 255, 0.5)',
                         backgroundColor: 'rgba(66, 191, 255, 0.14)',
                         alignItems: 'center',
+                        justifyContent: 'center',
                       }}
                       onPress={() => {
                         onClose();
-                        setTimeout(() => onCreateQuest(topic), 250);
+                        if (questTimerRef.current) clearTimeout(questTimerRef.current);
+                        questTimerRef.current = setTimeout(() => onCreateQuest(topic), 250);
                       }}
                     >
                       <Text style={{ color: '#42BFFF', fontSize: 11, fontWeight: '800' }}>

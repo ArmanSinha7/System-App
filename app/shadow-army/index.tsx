@@ -180,8 +180,8 @@ export default function ShadowArmyScreen() {
       exp.attributeTarget === 'AGI'
         ? 'END'
         : exp.attributeTarget === 'MONARCH'
-        ? 'INT'
-        : exp.attributeTarget;
+          ? 'INT'
+          : exp.attributeTarget;
     try {
       const res = recordFocusSession({
         objectiveTitle: `Shadow Expedition: ${exp.title}`,
@@ -297,6 +297,7 @@ export default function ShadowArmyScreen() {
 
   return (
     <CyberneticGridBackground
+      backdropRoute="shadow_army"
       style={styles.screen}
       lineColor="rgba(167, 139, 250, 0.08)"
       animatedGrid={true}
@@ -311,351 +312,370 @@ export default function ShadowArmyScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
       >
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={[
-          styles.content,
-          { paddingBottom: Math.max(insets.bottom, 24) + 80 },
-        ]}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* Top Navigation */}
-        <View style={[styles.navRow, { paddingTop: Math.max(insets.top, 16) }]}>
-          <TouchableOpacity
-            style={styles.backBtn}
-            onPress={() => {
-              SystemHaptics.tap();
-              router.back();
-            }}
-          >
-            <Text style={styles.backBtnText}>◀ DASHBOARD</Text>
-          </TouchableOpacity>
-          <Text style={styles.navTitle}>SHADOW ARMY VAULT</Text>
-        </View>
-
-        {/* Hero Banner with Arise Manhwa Artwork */}
-        <View style={styles.heroBannerWrapper}>
-          <ImageBackground
-            source={require('../../assets/images/arise_monarch.webp')}
-            style={styles.heroBannerBg}
-            imageStyle={{ opacity: 0.35, borderRadius: SYSTEM_RADII.lg }}
-            fadeDuration={0}
-            resizeMode="cover"
-          >
-            <View style={styles.heroBanner}>
-              <Text style={styles.systemHero}>[ MONARCH CORPS // SHADOW LEGION ]</Text>
-              <Text style={styles.heroTitle}>SHADOW EXTRACTION VAULT</Text>
-              <Text style={styles.heroSub}>
-                Immortalize defeated goals, completed thesis projects, and unbroken habit streaks as loyal shadow soldiers.
-              </Text>
-
-              {/* Combat Power Gauge */}
-              <View style={styles.cpGaugeBox}>
-                <CyberneticGauge
-                  label="SHADOW ARMY TOTAL COMBAT POWER"
-                  value={totalCombatPower}
-                  maxValue={10000}
-                  variant="custom"
-                  color="#A78BFA"
-                  sublabel={`${shadowSoldiers.length} Extracted Soldiers in Corps`}
-                  segmentCount={16}
-                />
-              </View>
-
-              <View style={styles.ariseQuoteBox}>
-                <Text style={styles.ariseQuoteText}>
-                  "Every conquered obstacle leaves a shadow that fights for you tomorrow. Arise and conquer."
-                </Text>
-              </View>
-            </View>
-          </ImageBackground>
-        </View>
-
-        {/* Arise Button */}
-        <TouchableOpacity
-          style={[styles.ariseButton, extractMode && styles.ariseButtonActive]}
-          onPress={() => {
-            SystemHaptics.tap();
-            setExtractMode(!extractMode);
-          }}
-        >
-          <Text style={styles.ariseButtonText}>
-            {extractMode ? '✕ CANCEL EXTRACTION' : '⚡ INITIATE SHADOW EXTRACTION // [ARISE]'}
-          </Text>
-        </TouchableOpacity>
-
-        {/* Extraction Form */}
-        {extractMode && (
-          <View style={styles.formContainer}>
-            <Text style={styles.formHeader}>[ SHADOW EXTRACTION RITUAL ]</Text>
-
-            <Text style={styles.fieldLabel}>Shadow Soldier Designation (Name)</Text>
-            <TextInput
-              style={styles.input}
-              value={name}
-              onChangeText={setName}
-              placeholder="e.g. Iron Sentinel of Deep Work"
-              placeholderTextColor={SYSTEM_COLORS.textMuted}
-            />
-
-            <Text style={styles.fieldLabel}>Code Designation / Alias</Text>
-            <TextInput
-              style={styles.input}
-              value={alias}
-              onChangeText={setAlias}
-              placeholder="e.g. Iron Vanguard"
-              placeholderTextColor={SYSTEM_COLORS.textMuted}
-            />
-
-            <Text style={styles.fieldLabel}>Conquered Project or Milestone Feat</Text>
-            <TextInput
-              style={styles.input}
-              value={originTitle}
-              onChangeText={setOriginTitle}
-              placeholder="e.g. Built Offline Mobile Monolith in 48h"
-              placeholderTextColor={SYSTEM_COLORS.textMuted}
-            />
-
-            <Text style={styles.fieldLabel}>Assigned Rank Tier</Text>
-            <View style={styles.rankTierRow}>
-              {(['Knight', 'Elite Knight', 'Commander', 'Marshal'] as ShadowRankTier[]).map((r) => (
-                <TouchableOpacity
-                  key={r}
-                  style={[styles.tierChip, rankTier === r && styles.tierChipSelected]}
-                  onPress={() => {
-                    SystemHaptics.tap();
-                    setRankTier(r);
-                  }}
-                >
-                  <Text style={[styles.tierChipText, rankTier === r && styles.tierChipTextSelected]}>
-                    {r}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <Text style={styles.fieldLabel}>Passive Buff / Special Trait</Text>
-            <TextInput
-              style={styles.input}
-              value={specialPerk}
-              onChangeText={setSpecialPerk}
-              placeholder="e.g. +20% Deep Work Endurance"
-              placeholderTextColor={SYSTEM_COLORS.textMuted}
-            />
-
-            <TouchableOpacity style={styles.submitExtractBtn} onPress={handlePerformExtraction}>
-              <Text style={styles.submitExtractText}>EXTRACT & REANIMATE [ARISE]</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* Filter Chips */}
         <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterRow}
+          style={styles.scrollView}
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: Math.max(insets.bottom, 24) + 80 },
+          ]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
-          {(['ALL', 'FAVORITES', 'Grand Marshal', 'Marshal', 'Commander', 'Knight'] as const).map((ft) => (
+          {/* Top Navigation */}
+          <View style={[styles.navRow, { paddingTop: Math.max(insets.top, 16) }]}>
             <TouchableOpacity
-              key={ft}
-              style={[styles.filterChip, filterTier === ft && styles.filterChipActive]}
+              style={styles.backBtn}
               onPress={() => {
                 SystemHaptics.tap();
-                setFilterTier(ft as any);
+                router.back();
               }}
             >
-              <Text style={[styles.filterChipText, filterTier === ft && styles.filterChipTextActive]}>
-                {ft === 'FAVORITES' ? '★ FAVORITES' : ft.toUpperCase()}
-              </Text>
+              <Text style={styles.backBtnText}>◀ DASHBOARD</Text>
             </TouchableOpacity>
-          ))}
-        </ScrollView>
-
-        {/* Soldiers List */}
-        <View style={styles.soldiersList}>
-          {displayedSoldiers.map((s) => {
-            const systemRank = mapShadowTierToRank(s.rankTier);
-            return (
-              <PulsingGlowBorder
-                key={s.id}
-                color={s.isFavorite ? SYSTEM_COLORS.achievementGold : '#818CF8'}
-                pulse={false}
-                statusTag={s.isFavorite ? '★ MONARCH FAVORITE' : `[ CORPS // ${s.rankTier.toUpperCase()} ]`}
-                style={styles.soldierCardWrapper}
-              >
-                <View style={styles.soldierCard}>
-                  <View style={styles.soldierTop}>
-                    <View style={styles.soldierHeaderWithAvatar}>
-                      <View style={styles.soldierAvatarWrapper}>
-                        <Image
-                          source={getSoldierAvatar(s.name, s.koreanName)}
-                          style={styles.soldierAvatar}
-                          fadeDuration={0}
-                          resizeMode="cover"
-                        />
-                      </View>
-                      <View style={styles.soldierIdentity}>
-                        <Text numberOfLines={1} ellipsizeMode="tail" style={styles.soldierName}>{s.name}</Text>
-                        <Text numberOfLines={1} ellipsizeMode="tail" style={styles.soldierAlias}>[{s.koreanName}]</Text>
-                      </View>
-                    </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <TouchableOpacity
-                        style={styles.favBtn}
-                        onPress={() => {
-                          SystemHaptics.tap();
-                          toggleShadowFavorite(s.id);
-                        }}
-                      >
-                        <Text style={[styles.favText, s.isFavorite && styles.favTextActive]}>
-                          {s.isFavorite ? '★ FAVORITE' : '☆'}
-                        </Text>
-                      </TouchableOpacity>
-                      <DeleteActionButton
-                        compact
-                        itemName={s.name}
-                        confirmTitle="Release Shadow"
-                        confirmMessage={`Release "${s.name}" from the Shadow Army?`}
-                        onConfirm={() => deleteShadowSoldier(s.id)}
-                      />
-                    </View>
-                  </View>
-
-                  <View style={styles.metaRow}>
-                    <ShimmerBadge
-                      label={s.rankTier.toUpperCase()}
-                      rank={systemRank}
-                      size="sm"
-                      variant="holo"
-                    />
-                    <Text style={styles.cpText}>
-                      CP: <Text style={styles.cpVal}>{s.combatPower.toLocaleString()}</Text>
-                    </Text>
-                  </View>
-
-                  <Text style={styles.originText}>⚔️ CONQUERED FEAT: {s.originTitle}</Text>
-                  <Text style={styles.perkText}>⚡ MONARCH BUFF: {s.specialPerk}</Text>
-                </View>
-              </PulsingGlowBorder>
-            );
-          })}
-        </View>
-
-        {/* Autonomous Shadow Expeditions Matrix */}
-        <View style={styles.expeditionsContainer}>
-          <View style={styles.expeditionsHeaderRow}>
-            <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
-              <Text style={styles.systemTagSmall}>[ AUTONOMOUS CORPS // PASSIVE INTEL ]</Text>
-              <Text numberOfLines={1} ellipsizeMode="tail" style={styles.expeditionsTitle}>AUTONOMOUS SHADOW EXPEDITIONS</Text>
-            </View>
-            <ShimmerBadge rank="MONARCH" text="MONARCH PATROL" color="#A78BFA" size="sm" variant="holo" />
+            <Text style={styles.navTitle}>SHADOW ARMY VAULT</Text>
           </View>
-          <Text style={styles.expeditionsSubtext}>
-            Dispatch your shadow vanguard on real-world deep work patrols. Complete focus sessions to earn XP and rare hunter artifacts.
-          </Text>
 
+          {/* Hero Banner with Arise Manhwa Artwork */}
+          <View style={styles.heroBannerWrapper}>
+            <ImageBackground
+              source={require('../../assets/images/arise_monarch.webp')}
+              style={styles.heroBannerBg}
+              imageStyle={{ opacity: 0.35, borderRadius: SYSTEM_RADII.lg }}
+              fadeDuration={0}
+              resizeMode="cover"
+            >
+              <View style={styles.heroBanner}>
+                <Text style={styles.systemHero}>[ MONARCH CORPS // SHADOW LEGION ]</Text>
+                <Text style={styles.heroTitle}>SHADOW EXTRACTION VAULT</Text>
+                <Text style={styles.heroSub}>
+                  Immortalize defeated goals, completed thesis projects, and unbroken habit streaks as loyal shadow soldiers.
+                </Text>
+
+                {/* Combat Power Gauge */}
+                <View style={styles.cpGaugeBox}>
+                  <CyberneticGauge
+                    label="SHADOW ARMY TOTAL COMBAT POWER"
+                    value={totalCombatPower}
+                    maxValue={10000}
+                    variant="custom"
+                    color="#A78BFA"
+                    sublabel={`${shadowSoldiers.length} Extracted Soldiers in Corps`}
+                    segmentCount={16}
+                  />
+                </View>
+
+                <View style={styles.ariseQuoteBox}>
+                  <Text style={styles.ariseQuoteText}>
+                    "Every conquered obstacle leaves a shadow that fights for you tomorrow. Arise and conquer."
+                  </Text>
+                </View>
+              </View>
+            </ImageBackground>
+          </View>
+
+          {/* Arise Button */}
           <TouchableOpacity
-            style={{
-              marginBottom: 12,
-              paddingVertical: 9,
-              borderRadius: SYSTEM_RADII.sm,
-              borderWidth: 1,
-              borderColor: 'rgba(167, 139, 250, 0.45)',
-              backgroundColor: 'rgba(167, 139, 250, 0.12)',
-              alignItems: 'center',
-            }}
+            style={[styles.ariseButton, extractMode && styles.ariseButtonActive]}
             onPress={() => {
               SystemHaptics.tap();
-              openQuickQuestModal({
-                title: 'Conquer Boss & Extract Shadow',
-                description: 'Execute a challenging boss objective worthy of a new Shadow Soldier extraction.',
-                category: 'Discipline',
-                branch: 'DISC',
-                baseXp: 50,
-                sourceLabel: 'Shadow Army',
-              });
+              setExtractMode(!extractMode);
             }}
           >
-            <Text style={{ color: '#A78BFA', fontSize: 10.5, fontWeight: '900', letterSpacing: 0.8 }}>
-              ⚔️ + FORGE SHADOW EXTRACTION QUEST
+            <Text style={styles.ariseButtonText}>
+              {extractMode ? '✕ CANCEL EXTRACTION' : '⚡ INITIATE SHADOW EXTRACTION // [ARISE]'}
             </Text>
           </TouchableOpacity>
 
-          {EXPEDITIONS.map((exp) => {
-            const isActive = activeExpeditionId === exp.id;
-            const isCompleted = completedExpeditionId === exp.id;
+          {/* Extraction Form */}
+          {extractMode && (
+            <View style={styles.formContainer}>
+              <Text style={styles.formHeader}>[ SHADOW EXTRACTION RITUAL ]</Text>
 
-            return (
-              <PulsingGlowBorder
-                key={exp.id}
-                color={exp.color}
-                pulse={false}
-                pulseSpeed={isActive ? 1600 : 2800}
-                statusTag={
-                  isCompleted
-                    ? '★ SPOILS READY TO EXTRACT'
-                    : isActive
-                    ? '⚡ UNIT CURRENTLY DEPLOYED'
-                    : `[ PATROL // ${exp.rankRequirement} ]`
-                }
-                style={styles.expeditionCardWrapper}
+              <Text style={styles.fieldLabel}>Shadow Soldier Designation (Name)</Text>
+              <TextInput
+                style={styles.input}
+                value={name}
+                onChangeText={setName}
+                placeholder="e.g. Iron Sentinel of Deep Work"
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+              />
+
+              <Text style={styles.fieldLabel}>Code Designation / Alias</Text>
+              <TextInput
+                style={styles.input}
+                value={alias}
+                onChangeText={setAlias}
+                placeholder="e.g. Iron Vanguard"
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+              />
+
+              <Text style={styles.fieldLabel}>Conquered Project or Milestone Feat</Text>
+              <TextInput
+                style={styles.input}
+                value={originTitle}
+                onChangeText={setOriginTitle}
+                placeholder="e.g. Built Offline Mobile Monolith in 48h"
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+              />
+
+              <Text style={styles.fieldLabel}>Assigned Rank Tier</Text>
+              <View style={styles.rankTierRow}>
+                {(['Knight', 'Elite Knight', 'Commander', 'Marshal'] as ShadowRankTier[]).map((r) => (
+                  <TouchableOpacity
+                    key={r}
+                    style={[styles.tierChip, rankTier === r && styles.tierChipSelected]}
+                    onPress={() => {
+                      SystemHaptics.tap();
+                      setRankTier(r);
+                    }}
+                  >
+                    <Text style={[styles.tierChipText, rankTier === r && styles.tierChipTextSelected]}>
+                      {r}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <Text style={styles.fieldLabel}>Passive Buff / Special Trait</Text>
+              <TextInput
+                style={styles.input}
+                value={specialPerk}
+                onChangeText={setSpecialPerk}
+                placeholder="e.g. +20% Deep Work Endurance"
+                placeholderTextColor={SYSTEM_COLORS.textMuted}
+              />
+
+              <TouchableOpacity style={styles.submitExtractBtn} onPress={handlePerformExtraction}>
+                <Text style={styles.submitExtractText}>EXTRACT & REANIMATE [ARISE]</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {/* Filter Chips */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterRow}
+          >
+            {(['ALL', 'FAVORITES', 'Grand Marshal', 'Marshal', 'Commander', 'Knight'] as const).map((ft) => (
+              <TouchableOpacity
+                key={ft}
+                style={[styles.filterChip, filterTier === ft && styles.filterChipActive]}
+                onPress={() => {
+                  SystemHaptics.tap();
+                  setFilterTier(ft as any);
+                }}
               >
-                <View style={styles.expeditionCardInner}>
-                  <View style={styles.expeditionTopRow}>
-                    <View style={styles.expeditionAvatarFrame}>
-                      <Image source={exp.avatarSource} style={styles.expeditionAvatar} fadeDuration={0} resizeMode="cover" />
-                    </View>
-                    <View style={styles.expeditionMetaCol}>
-                      <Text style={styles.expeditionTitleText}>{exp.title}</Text>
-                      <Text style={styles.expeditionSoldierText}>UNIT: {exp.assignedSoldier}</Text>
-                      <View style={styles.expeditionBadgeRow}>
-                        <ShimmerBadge rank={exp.rankRequirement} text={`${exp.durationMinutes}M FOCUS`} color={exp.color} size="sm" />
-                        <Text style={styles.expeditionXpYield}>+{exp.xpYield} XP</Text>
-                      </View>
-                    </View>
-                  </View>
+                <Text style={[styles.filterChipText, filterTier === ft && styles.filterChipTextActive]}>
+                  {ft === 'FAVORITES' ? '★ FAVORITES' : ft.toUpperCase()}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
 
-                  <Text style={styles.expeditionDesc}>{exp.description}</Text>
-                  <Text style={styles.expeditionSpoilsText}>🏆 RELIC YIELD: {exp.relicYield}</Text>
-
-                  {/* Active Telemetry or Countdown */}
-                  {isActive && (
-                    <View style={styles.activeTelemetryBox}>
-                      <View style={styles.telemetryHeaderRow}>
-                        <SoundwaveVisualizer barCount={9} color={exp.color} height={18} active={true} />
-                        <Text style={styles.countdownTimerText}>
-                          {Math.floor(secondsRemaining / 60)}:{(secondsRemaining % 60).toString().padStart(2, '0')} REMAINING
-                        </Text>
+          {/* Soldiers List */}
+          <View style={styles.soldiersList}>
+            {displayedSoldiers.length === 0 ? (
+              <View style={{ padding: 18, borderRadius: SYSTEM_RADII.md, borderWidth: 1, borderColor: 'rgba(129, 140, 248, 0.3)', backgroundColor: SYSTEM_COLORS.card, alignItems: 'center' }}>
+                <Text style={{ color: SYSTEM_COLORS.textMain, fontSize: 12, fontWeight: '800', marginBottom: 4 }}>
+                  NO SHADOW SOLDIERS IN THIS TIER
+                </Text>
+                <Text style={{ color: SYSTEM_COLORS.textMuted, fontSize: 11, textAlign: 'center' }}>
+                  Switch the filter above or extract a new shadow unit after conquering a major milestone.
+                </Text>
+              </View>
+            ) : displayedSoldiers.map((s) => {
+              const systemRank = mapShadowTierToRank(s.rankTier);
+              return (
+                <PulsingGlowBorder
+                  key={s.id}
+                  color={s.isFavorite ? SYSTEM_COLORS.achievementGold : '#818CF8'}
+                  pulse={false}
+                  statusTag={s.isFavorite ? '★ MONARCH FAVORITE' : `[ CORPS // ${s.rankTier.toUpperCase()} ]`}
+                  style={styles.soldierCardWrapper}
+                >
+                  <View style={styles.soldierCard}>
+                    <View style={styles.soldierTop}>
+                      <View style={styles.soldierHeaderWithAvatar}>
+                        <View style={styles.soldierAvatarWrapper}>
+                          <Image
+                            source={getSoldierAvatar(s.name, s.koreanName)}
+                            style={styles.soldierAvatar}
+                            fadeDuration={0}
+                            resizeMode="cover"
+                          />
+                        </View>
+                        <View style={styles.soldierIdentity}>
+                          <Text numberOfLines={1} ellipsizeMode="tail" style={styles.soldierName}>{s.name}</Text>
+                          <Text numberOfLines={1} ellipsizeMode="tail" style={styles.soldierAlias}>[{s.koreanName}]</Text>
+                        </View>
                       </View>
-                      <View style={styles.progressBarTrack}>
-                        <View
-                          style={[
-                            styles.progressBarFill,
-                            {
-                              backgroundColor: exp.color,
-                              width: `${Math.max(
-                                5,
-                                ((exp.durationMinutes * 60 - secondsRemaining) / (exp.durationMinutes * 60)) * 100
-                              )}%`,
-                            },
-                          ]}
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                        <TouchableOpacity
+                          style={styles.favBtn}
+                          onPress={() => {
+                            try {
+                              SystemHaptics.tap();
+                              toggleShadowFavorite(s.id);
+                            } catch (err: any) {
+                              Alert.alert('SYSTEM ERROR', err?.message || 'Unable to update favorite status.');
+                            }
+                          }}
+                        >
+                          <Text style={[styles.favText, s.isFavorite && styles.favTextActive]}>
+                            {s.isFavorite ? '★ FAVORITE' : '☆'}
+                          </Text>
+                        </TouchableOpacity>
+                        <DeleteActionButton
+                          compact
+                          itemName={s.name}
+                          confirmTitle="Release Shadow"
+                          confirmMessage={`Release "${s.name}" from the Shadow Army?`}
+                          onConfirm={() => {
+                            try {
+                              deleteShadowSoldier(s.id);
+                            } catch (err: any) {
+                              Alert.alert('SYSTEM ERROR', err?.message || 'Unable to release shadow unit.');
+                            }
+                          }}
                         />
                       </View>
                     </View>
-                  )}
 
-                  {/* Action Buttons */}
-                  <View style={styles.expeditionActionRow}>
-                    {isCompleted ? (
-                      <TouchableOpacity
-                        style={[styles.claimButton, { backgroundColor: exp.color }]}
-                        onPress={() => handleClaimExpeditionRewards(exp)}
-                        activeOpacity={0.8}
-                      >
-                        <Text style={styles.claimButtonText}>★ CLAIM SPOILS [ARISE] (+{exp.xpYield} XP)</Text>
-                      </TouchableOpacity>
-                    ) : isActive ? (
+                    <View style={styles.metaRow}>
+                      <ShimmerBadge
+                        label={s.rankTier.toUpperCase()}
+                        rank={systemRank}
+                        size="sm"
+                        variant="holo"
+                      />
+                      <Text style={styles.cpText}>
+                        CP: <Text style={styles.cpVal}>{s.combatPower.toLocaleString()}</Text>
+                      </Text>
+                    </View>
+
+                    <Text style={styles.originText}>⚔️ CONQUERED FEAT: {s.originTitle}</Text>
+                    <Text style={styles.perkText}>⚡ MONARCH BUFF: {s.specialPerk}</Text>
+                  </View>
+                </PulsingGlowBorder>
+              );
+            })}
+          </View>
+
+          {/* Autonomous Shadow Expeditions Matrix */}
+          <View style={styles.expeditionsContainer}>
+            <View style={styles.expeditionsHeaderRow}>
+              <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+                <Text style={styles.systemTagSmall}>[ AUTONOMOUS CORPS // PASSIVE INTEL ]</Text>
+                <Text numberOfLines={1} ellipsizeMode="tail" style={styles.expeditionsTitle}>AUTONOMOUS SHADOW EXPEDITIONS</Text>
+              </View>
+              <ShimmerBadge rank="MONARCH" text="MONARCH PATROL" color="#A78BFA" size="sm" variant="holo" />
+            </View>
+            <Text style={styles.expeditionsSubtext}>
+              Dispatch your shadow vanguard on real-world deep work patrols. Complete focus sessions to earn XP and rare hunter artifacts.
+            </Text>
+
+            <TouchableOpacity
+              style={{
+                marginBottom: 12,
+                paddingVertical: 9,
+                borderRadius: SYSTEM_RADII.sm,
+                borderWidth: 1,
+                borderColor: 'rgba(167, 139, 250, 0.45)',
+                backgroundColor: 'rgba(167, 139, 250, 0.12)',
+                alignItems: 'center',
+              }}
+              onPress={() => {
+                SystemHaptics.tap();
+                openQuickQuestModal({
+                  title: 'Conquer Boss & Extract Shadow',
+                  description: 'Execute a challenging boss objective worthy of a new Shadow Soldier extraction.',
+                  category: 'Discipline',
+                  branch: 'DISC',
+                  baseXp: 50,
+                  sourceLabel: 'Shadow Army',
+                });
+              }}
+            >
+              <Text style={{ color: '#A78BFA', fontSize: 10.5, fontWeight: '900', letterSpacing: 0.8 }}>
+                ⚔️ + FORGE SHADOW EXTRACTION QUEST
+              </Text>
+            </TouchableOpacity>
+
+            {EXPEDITIONS.map((exp) => {
+              const isActive = activeExpeditionId === exp.id;
+              const isCompleted = completedExpeditionId === exp.id;
+
+              return (
+                <PulsingGlowBorder
+                  key={exp.id}
+                  color={exp.color}
+                  pulse={false}
+                  pulseSpeed={isActive ? 1600 : 2800}
+                  statusTag={
+                    isCompleted
+                      ? '★ SPOILS READY TO EXTRACT'
+                      : isActive
+                        ? '⚡ UNIT CURRENTLY DEPLOYED'
+                        : `[ PATROL // ${exp.rankRequirement} ]`
+                  }
+                  style={styles.expeditionCardWrapper}
+                >
+                  <View style={styles.expeditionCardInner}>
+                    <View style={styles.expeditionTopRow}>
+                      <View style={styles.expeditionAvatarFrame}>
+                        <Image source={exp.avatarSource} style={styles.expeditionAvatar} fadeDuration={0} resizeMode="cover" />
+                      </View>
+                      <View style={styles.expeditionMetaCol}>
+                        <Text style={styles.expeditionTitleText}>{exp.title}</Text>
+                        <Text style={styles.expeditionSoldierText}>UNIT: {exp.assignedSoldier}</Text>
+                        <View style={styles.expeditionBadgeRow}>
+                          <ShimmerBadge rank={exp.rankRequirement} text={`${exp.durationMinutes}M FOCUS`} color={exp.color} size="sm" />
+                          <Text style={styles.expeditionXpYield}>+{exp.xpYield} XP</Text>
+                        </View>
+                      </View>
+                    </View>
+
+                    <Text style={styles.expeditionDesc}>{exp.description}</Text>
+                    <Text style={styles.expeditionSpoilsText}>🏆 RELIC YIELD: {exp.relicYield}</Text>
+
+                    {/* Active Telemetry or Countdown */}
+                    {isActive && (
+                      <View style={styles.activeTelemetryBox}>
+                        <View style={styles.telemetryHeaderRow}>
+                          <SoundwaveVisualizer barCount={9} color={exp.color} height={18} active={true} />
+                          <Text style={styles.countdownTimerText}>
+                            {Math.floor(secondsRemaining / 60)}:{(secondsRemaining % 60).toString().padStart(2, '0')} REMAINING
+                          </Text>
+                        </View>
+                        <View style={styles.progressBarTrack}>
+                          <View
+                            style={[
+                              styles.progressBarFill,
+                              {
+                                backgroundColor: exp.color,
+                                width: `${Math.max(
+                                  5,
+                                  ((exp.durationMinutes * 60 - secondsRemaining) / (exp.durationMinutes * 60)) * 100
+                                )}%`,
+                              },
+                            ]}
+                          />
+                        </View>
+                      </View>
+                    )}
+
+                    {/* Action Buttons */}
+                    <View style={styles.expeditionActionRow}>
+                      {isCompleted ? (
+                        <TouchableOpacity
+                          style={[styles.claimButton, { backgroundColor: exp.color }]}
+                          onPress={() => handleClaimExpeditionRewards(exp)}
+                          activeOpacity={0.8}
+                        >
+                          <Text style={styles.claimButtonText}>★ CLAIM SPOILS [ARISE] (+{exp.xpYield} XP)</Text>
+                        </TouchableOpacity>
+                      ) : isActive ? (
                         <TouchableOpacity
                           style={styles.cancelExpeditionBtn}
                           onPress={() => {
@@ -665,37 +685,37 @@ export default function ShadowArmyScreen() {
                             setSecondsRemaining(0);
                           }}
                         >
-                        <Text style={styles.cancelExpeditionText}>ABORT EXPEDITION</Text>
-                      </TouchableOpacity>
-                    ) : (
-                      <View style={styles.dispatchButtonGroup}>
-                        <TouchableOpacity
-                          style={[styles.dispatchButton, { borderColor: exp.color }]}
-                          onPress={() => handleLaunchExpedition(exp)}
-                          activeOpacity={0.8}
-                        >
-                          <Text style={[styles.dispatchButtonText, { color: exp.color }]}>
-                            DISPATCH UNIT ({exp.durationMinutes}m)
-                          </Text>
+                          <Text style={styles.cancelExpeditionText}>ABORT EXPEDITION</Text>
                         </TouchableOpacity>
-                        {__DEV__ && (
+                      ) : (
+                        <View style={styles.dispatchButtonGroup}>
                           <TouchableOpacity
-                            style={styles.turboSimButton}
-                            onPress={() => handleTurboSimulate(exp)}
+                            style={[styles.dispatchButton, { borderColor: exp.color }]}
+                            onPress={() => handleLaunchExpedition(exp)}
                             activeOpacity={0.8}
                           >
-                            <Text style={styles.turboSimText}>⚡ 5S TEST</Text>
+                            <Text style={[styles.dispatchButtonText, { color: exp.color }]}>
+                              DISPATCH UNIT ({exp.durationMinutes}m)
+                            </Text>
                           </TouchableOpacity>
-                        )}
-                      </View>
-                    )}
+                          {__DEV__ && (
+                            <TouchableOpacity
+                              style={styles.turboSimButton}
+                              onPress={() => handleTurboSimulate(exp)}
+                              activeOpacity={0.8}
+                            >
+                              <Text style={styles.turboSimText}>⚡ 5S TEST</Text>
+                            </TouchableOpacity>
+                          )}
+                        </View>
+                      )}
+                    </View>
                   </View>
-                </View>
-              </PulsingGlowBorder>
-            );
-          })}
-        </View>
-      </ScrollView>
+                </PulsingGlowBorder>
+              );
+            })}
+          </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </CyberneticGridBackground>
   );
@@ -723,7 +743,9 @@ const styles = StyleSheet.create({
   },
   navRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
+    gap: 10,
     marginBottom: SYSTEM_SPACING.md,
   },
   backBtn: {
@@ -744,7 +766,9 @@ const styles = StyleSheet.create({
     color: SYSTEM_COLORS.textMain,
     fontSize: SYSTEM_TYPOGRAPHY.sizes.sm,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
-    marginLeft: SYSTEM_SPACING.md,
+    flex: 1,
+    minWidth: 0,
+    flexShrink: 1,
     letterSpacing: 1.0,
   },
   heroBannerWrapper: {
@@ -933,11 +957,14 @@ const styles = StyleSheet.create({
   },
   soldierTop: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
   },
   soldierHeaderWithAvatar: {
     flex: 1,
+    minWidth: 150,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -1020,8 +1047,10 @@ const styles = StyleSheet.create({
   },
   expeditionsHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 6,
   },
   systemTagSmall: {
@@ -1075,6 +1104,7 @@ const styles = StyleSheet.create({
   },
   expeditionMetaCol: {
     flex: 1,
+    minWidth: 0,
   },
   expeditionTitleText: {
     color: SYSTEM_COLORS.textMain,
@@ -1089,6 +1119,7 @@ const styles = StyleSheet.create({
   },
   expeditionBadgeRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
     marginTop: 3,
@@ -1121,8 +1152,10 @@ const styles = StyleSheet.create({
   },
   telemetryHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 6,
     marginBottom: 6,
   },
   countdownTimerText: {
@@ -1146,11 +1179,15 @@ const styles = StyleSheet.create({
   },
   dispatchButtonGroup: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   dispatchButton: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: 145,
+    minHeight: 40,
     paddingVertical: 10,
+    paddingHorizontal: 10,
     borderRadius: SYSTEM_RADII.sm,
     borderWidth: 1.5,
     backgroundColor: 'rgba(15, 23, 42, 0.9)',
@@ -1164,6 +1201,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   turboSimButton: {
+    minHeight: 40,
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: SYSTEM_RADII.sm,

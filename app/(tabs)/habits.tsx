@@ -159,20 +159,28 @@ export default function HabitsScreen() {
   });
 
   const handleToggleHabit = (habit: AdvancedHabitRecord) => {
-    const isChecked = checkedHabitIds.has(habit.id);
-    if (isChecked) {
-      // Revert check-in
-      revertHabitCheckIn(habit.id);
-      SystemHaptics.tap();
-    } else {
-      // Check in
-      recordHabitCheckIn(habit.id, habit.targetValue || 1.0, habit.currentRotationSelection || undefined);
+    try {
+      const isChecked = checkedHabitIds.has(habit.id);
+      if (isChecked) {
+        // Revert check-in
+        revertHabitCheckIn(habit.id);
+        SystemHaptics.tap();
+      } else {
+        // Check in
+        recordHabitCheckIn(habit.id, habit.targetValue || 1.0, habit.currentRotationSelection || undefined);
+      }
+    } catch (err: any) {
+      Alert.alert('SYSTEM NOTICE', err?.message || 'Unable to update habit check-in.');
     }
   };
 
   const handleRotationSelect = (habitId: string, topic: string) => {
-    updateHabitRotation(habitId, topic);
-    SystemHaptics.tap();
+    try {
+      updateHabitRotation(habitId, topic);
+      SystemHaptics.tap();
+    } catch (err: any) {
+      Alert.alert('SYSTEM NOTICE', err?.message || 'Unable to update rotation selection.');
+    }
   };
 
   const handlePrevMonth = () => {
@@ -228,7 +236,7 @@ export default function HabitsScreen() {
   };
 
   return (
-    <CyberneticGridBackground style={styles.screen} lineColor="rgba(124, 111, 255, 0.08)" animatedGrid={true}>
+    <CyberneticGridBackground backdropRoute="habits" style={styles.screen} lineColor="rgba(124, 111, 255, 0.08)" animatedGrid={true}>
       <AnimatedManaParticles count={6} particleColor="#7C6FFF" speed="slow" />
       <FlatList
         style={{ flex: 1 }}
@@ -245,7 +253,7 @@ export default function HabitsScreen() {
         initialNumToRender={7}
         maxToRenderPerBatch={7}
         windowSize={5}
-        removeClippedSubviews={true}
+        removeClippedSubviews={false}
         ListHeaderComponent={
           <View>
             {/* Command Header Hero Card */}
@@ -283,9 +291,9 @@ export default function HabitsScreen() {
                 />
               </View>
 
-              <View style={[styles.headerActionRow, { flexDirection: 'row', gap: 8 }]}>
+              <View style={[styles.headerActionRow, { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }]}>
                 <TouchableOpacity
-                  style={[styles.newHabitBtn, { flex: 1 }]}
+                  style={[styles.newHabitBtn, { flexGrow: 1, minWidth: 145, minHeight: 40, justifyContent: 'center', paddingHorizontal: 10 }]}
                   onPress={() => {
                     SystemHaptics.tap();
                     setCreateModalVisible(true);
@@ -294,7 +302,7 @@ export default function HabitsScreen() {
                   <Text style={styles.newHabitBtnText}>+ INITIALIZE PROTOCOL</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.newHabitBtn, { flex: 1, backgroundColor: 'rgba(66, 191, 255, 0.16)', borderColor: '#42BFFF', borderWidth: 1 }]}
+                  style={[styles.newHabitBtn, { flexGrow: 1, minWidth: 135, minHeight: 40, justifyContent: 'center', paddingHorizontal: 10, backgroundColor: 'rgba(66, 191, 255, 0.16)', borderColor: '#42BFFF', borderWidth: 1 }]}
                   onPress={() => {
                     SystemHaptics.tap();
                     openQuickQuestModal({
@@ -439,7 +447,7 @@ export default function HabitsScreen() {
                       <Text style={styles.habitFrequencyText}>
                         {habit.frequency.toUpperCase()} • {habit.targetDaysPerWeek}D/WK
                       </Text>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
                         <TouchableOpacity
                           onPress={() =>
                             openQuickQuestModal({
@@ -467,7 +475,13 @@ export default function HabitsScreen() {
                           itemName={habit.name}
                           confirmTitle="Delete Habit"
                           confirmMessage={`Permanently delete habit "${habit.name}" and its check-in history?`}
-                          onConfirm={() => deleteHabit(habit.id)}
+                          onConfirm={() => {
+                            try {
+                              deleteHabit(habit.id);
+                            } catch (err: any) {
+                              Alert.alert('SYSTEM NOTICE', err?.message || 'Unable to delete habit.');
+                            }
+                          }}
                         />
                         {isChecked ? (
                           <TouchableOpacity
@@ -504,7 +518,7 @@ export default function HabitsScreen() {
                 <Text style={styles.matrixNavBtnText}>◀ PREV</Text>
               </TouchableOpacity>
               <View style={styles.matrixMonthDisplay}>
-                <Text style={styles.matrixMonthText}>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={styles.matrixMonthText}>
                   {MONTH_NAMES[selectedMonth - 1]} {selectedYear}
                 </Text>
                 <Text style={styles.matrixSubText}>MULTI-YEAR PROGRESS MATRIX</Text>
@@ -549,7 +563,17 @@ export default function HabitsScreen() {
                             onPress={() =>
                               Alert.alert('Delete Habit', `Remove "${item.habit.name}"?`, [
                                 { text: 'Cancel', style: 'cancel' },
-                                { text: 'Delete', style: 'destructive', onPress: () => deleteHabit(item.habit.id) },
+                                {
+                                  text: 'Delete',
+                                  style: 'destructive',
+                                  onPress: () => {
+                                    try {
+                                      deleteHabit(item.habit.id);
+                                    } catch (err: any) {
+                                      Alert.alert('SYSTEM NOTICE', err?.message || 'Unable to delete habit.');
+                                    }
+                                  },
+                                },
                               ])
                             }
                           >
@@ -705,6 +729,8 @@ export default function HabitsScreen() {
                     keyboardType="numeric"
                     value={newHabitXp}
                     onChangeText={setNewHabitXp}
+                    placeholder="25"
+                    placeholderTextColor={SYSTEM_COLORS.textMuted}
                   />
                 </View>
               </View>
@@ -1047,6 +1073,9 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   matrixMonthDisplay: {
+    flex: 1,
+    minWidth: 0,
+    paddingHorizontal: 6,
     alignItems: 'center',
   },
   matrixMonthText: {

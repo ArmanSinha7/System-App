@@ -259,11 +259,36 @@ export const LooksmaxingTab = React.memo(function LooksmaxingTab({
                 ))}
               </View>
             </ScrollView>
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-              <TouchableOpacity onPress={() => setProductModalOpen(false)} style={{ flex: 1, padding: 11, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(148,163,184,0.35)', alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
+              <TouchableOpacity
+                onPress={() => setProductModalOpen(false)}
+                style={{
+                  flexGrow: 1,
+                  minWidth: 105,
+                  minHeight: 40,
+                  padding: 11,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: 'rgba(148,163,184,0.35)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
                 <Text style={{ color: '#94A3B8', fontWeight: '800' }}>CANCEL</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={handleSaveProduct} style={{ flex: 2, padding: 11, borderRadius: 8, backgroundColor: '#A78BFA', alignItems: 'center' }}>
+              <TouchableOpacity
+                onPress={handleSaveProduct}
+                style={{
+                  flexGrow: 2,
+                  minWidth: 145,
+                  minHeight: 40,
+                  padding: 11,
+                  borderRadius: 8,
+                  backgroundColor: '#A78BFA',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
                 <Text style={{ color: '#050911', fontWeight: '900' }}>+ ADD PRODUCT</Text>
               </TouchableOpacity>
             </View>
@@ -276,26 +301,34 @@ export const LooksmaxingTab = React.memo(function LooksmaxingTab({
 
 const styles = StyleSheet.create({
   tabContent: { gap: SYSTEM_SPACING.md },
-  routineCheckRow: { flexDirection: 'row', gap: 8 },
+  routineCheckRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   routineCheckBtn: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: 130,
+    minHeight: 40,
     paddingVertical: 11,
+    paddingHorizontal: 10,
     borderRadius: SYSTEM_RADII.sm,
     borderWidth: 1,
     borderColor: 'rgba(244,63,94,0.45)',
     backgroundColor: 'rgba(244,63,94,0.12)',
     alignItems: 'center',
+    justifyContent: 'center',
   },
   routineCheckDone: { borderColor: '#34D399', backgroundColor: 'rgba(52,211,153,0.18)' },
   routineCheckBtnText: { color: '#F8FAFC', fontSize: 10, fontWeight: '900' },
   questBtn: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: 115,
+    minHeight: 40,
     borderWidth: 1,
     borderColor: '#42BFFF',
     backgroundColor: 'rgba(66,191,255,0.14)',
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 11,
+    paddingHorizontal: 10,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   questBtnText: { color: '#42BFFF', fontSize: 10, fontWeight: '900' },
   addProdBtn: {

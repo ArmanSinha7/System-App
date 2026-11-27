@@ -170,7 +170,7 @@ export default function CraftingScreen() {
   };
 
   return (
-    <CyberneticGridBackground style={styles.screen} lineColor="rgba(168, 85, 247, 0.08)">
+    <CyberneticGridBackground backdropRoute="crafting" style={styles.screen} lineColor="rgba(168, 85, 247, 0.08)">
       <AnimatedManaParticles count={16} particleColor="#A855F7" speed="slow" />
 
       {/* Screen Header */}
@@ -247,8 +247,8 @@ export default function CraftingScreen() {
               padding: 12,
             }}
           >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ color: '#C084FC', fontSize: 9.5, fontWeight: '800', letterSpacing: 1 }}>
                   // ARTIFACT TRANSMUTATION SANCTUM
                 </Text>
@@ -389,7 +389,14 @@ export default function CraftingScreen() {
           </View>
 
           <View style={styles.recipesList}>
-            {craftingRecipes.map((recipe) => {
+            {craftingRecipes.length === 0 ? (
+              <View style={[styles.recipeCard, styles.recipeCardUnready, { alignItems: 'center' }]}>
+                <Text style={[styles.sectionTitle, { textAlign: 'center', marginBottom: 4 }]}>NO BLUEPRINTS AVAILABLE</Text>
+                <Text style={[styles.recipesSubtitle, { textAlign: 'center' }]}>
+                  Forge a custom insignia or earn tokens from deep work quests to unlock relics.
+                </Text>
+              </View>
+            ) : craftingRecipes.map((recipe) => {
               const rarityColor = getRarityColor(recipe.rarity);
               const hasFocus = focusTokens >= recipe.requiredFocusTokens;
               const hasLearning = learningTokens >= recipe.requiredLearningTokens;
@@ -514,7 +521,7 @@ export default function CraftingScreen() {
         >
           <View style={styles.modalContainer}>
             <View style={styles.modalHeader}>
-              <View>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.modalSubtitle}>// ARCHITECT BLUEPRINT</Text>
                 <Text style={styles.modalTitle}>FORGE CUSTOM GUILD INSIGNIA</Text>
               </View>
@@ -529,7 +536,7 @@ export default function CraftingScreen() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={styles.modalFormScroll} showsVerticalScrollIndicator={false}>
+            <ScrollView style={styles.modalFormScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               <View style={styles.formGroup}>
                 <Text style={styles.formLabel}>INSIGNIA / RELIC NAME *</Text>
                 <TextInput
@@ -593,6 +600,8 @@ export default function CraftingScreen() {
                       value={customFocusReq}
                       onChangeText={setCustomFocusReq}
                       maxLength={3}
+                      placeholder="10"
+                      placeholderTextColor={SYSTEM_COLORS.textMuted}
                     />
                   </View>
                   <View style={styles.tokenInputItem}>
@@ -603,6 +612,8 @@ export default function CraftingScreen() {
                       value={customLearningReq}
                       onChangeText={setCustomLearningReq}
                       maxLength={3}
+                      placeholder="10"
+                      placeholderTextColor={SYSTEM_COLORS.textMuted}
                     />
                   </View>
                   <View style={styles.tokenInputItem}>
@@ -613,6 +624,8 @@ export default function CraftingScreen() {
                       value={customEnduranceReq}
                       onChangeText={setCustomEnduranceReq}
                       maxLength={3}
+                      placeholder="5"
+                      placeholderTextColor={SYSTEM_COLORS.textMuted}
                     />
                   </View>
                 </View>
@@ -670,7 +683,7 @@ export default function CraftingScreen() {
             pulse={false}
             style={styles.celebrationBox}
           >
-            <View style={styles.celebrationContent}>
+            <ScrollView showsVerticalScrollIndicator={false} bounces={false} contentContainerStyle={styles.celebrationContent}>
               <Text style={styles.celebrationGlyph}>✨</Text>
               <Text style={styles.celebrationTitle}>RELIC FORGED!</Text>
               <Text style={styles.celebrationSub}>
@@ -695,7 +708,7 @@ export default function CraftingScreen() {
               >
                 <Text style={styles.celebrationBtnText}>ASSIMILATE PERMANENT PERK</Text>
               </TouchableOpacity>
-            </View>
+            </ScrollView>
           </PulsingGlowBorder>
         </View>
       </Modal>
@@ -904,8 +917,10 @@ const styles = StyleSheet.create({
   },
   forgeStatsBar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     padding: SYSTEM_SPACING.md,
     borderRadius: SYSTEM_RADII.md,
     backgroundColor: 'rgba(168, 85, 247, 0.08)',
@@ -919,6 +934,8 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.8,
+    flexShrink: 1,
+    minWidth: 0,
   },
   forgeStatsHighlight: {
     color: '#A855F7',
@@ -956,12 +973,15 @@ const styles = StyleSheet.create({
   },
   recipeHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: 8,
     marginBottom: SYSTEM_SPACING.md,
   },
   recipeTitleGroup: {
     flex: 1,
+    minWidth: 0,
     marginRight: SYSTEM_SPACING.sm,
   },
   rarityPill: {
@@ -1152,6 +1172,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     padding: SYSTEM_SPACING.lg,
     borderBottomWidth: 1,
     borderBottomColor: SYSTEM_COLORS.borderSubtle,
@@ -1213,10 +1234,12 @@ const styles = StyleSheet.create({
   },
   rowButtons: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   smallOptionBtn: {
     flex: 1,
+    minWidth: 70,
     paddingVertical: 8,
     borderRadius: SYSTEM_RADII.sm,
     backgroundColor: SYSTEM_COLORS.backgroundSecondary,
@@ -1266,6 +1289,7 @@ const styles = StyleSheet.create({
   },
   modalFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'flex-end',
     gap: 12,
     padding: SYSTEM_SPACING.lg,
@@ -1303,11 +1327,12 @@ const styles = StyleSheet.create({
   // Celebration Box
   celebrationBox: {
     borderRadius: SYSTEM_RADII.xl,
-    overflow: 'hidden',
+    maxHeight: '86%',
   },
   celebrationContent: {
     padding: SYSTEM_SPACING.xl,
     backgroundColor: SYSTEM_COLORS.cardElevated,
+    borderRadius: SYSTEM_RADII.md,
     alignItems: 'center',
   },
   celebrationGlyph: {

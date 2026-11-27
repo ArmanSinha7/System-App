@@ -183,6 +183,14 @@ export default function RegressionArchiveScreen() {
     }));
   };
 
+  if (!state) {
+    return (
+      <CyberneticGridBackground style={[styles.screen, { justifyContent: 'center', alignItems: 'center' }]}>
+        <Text style={styles.listSectionTitle}>INITIALIZING REGRESSION ARCHIVE...</Text>
+      </CyberneticGridBackground>
+    );
+  }
+
   // -------------------------------------------------------------
   // Failure Analysis Handlers
   // -------------------------------------------------------------
@@ -309,7 +317,7 @@ export default function RegressionArchiveScreen() {
   };
 
   return (
-    <CyberneticGridBackground style={styles.screen}>
+    <CyberneticGridBackground backdropRoute="regression" style={styles.screen}>
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
@@ -938,7 +946,7 @@ export default function RegressionArchiveScreen() {
             {allFailureAnalyses.map((fa) => (
               <View key={fa.id} style={styles.failureCard}>
                 <View style={styles.failureCardTop}>
-                  <View style={{ flex: 1, marginRight: 8 }}>
+                  <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
                     <Text style={styles.failureCardTitle}>{fa.missionTitle}</Text>
                     <Text style={styles.failureCardMeta}>
                       TYPE: {fa.missionType.toUpperCase()} • DIFFICULTY: {'★'.repeat(Math.min(5, Math.max(0, Math.round(fa.difficultyRating || 0))))} • LACKING: {fa.lackingArea.toUpperCase()}
@@ -1053,7 +1061,7 @@ export default function RegressionArchiveScreen() {
             {/* Modal Body / Steps */}
             {systemEncouragementQuote ? (
               // Submission Success View
-              <View style={styles.successStepContainer}>
+              <ScrollView style={styles.stepContentScroll} showsVerticalScrollIndicator={false} contentContainerStyle={styles.successStepContainer}>
                 <Text style={styles.successSkullIcon}>🛡️</Text>
                 <Text style={styles.successHeading}>ANALYSIS TRANSMITTED TO SYSTEM</Text>
                 <View style={styles.systemQuoteCard}>
@@ -1075,7 +1083,7 @@ export default function RegressionArchiveScreen() {
                 >
                   <Text style={styles.modalDoneBtnText}>RE-ENTER REGRESSION CHAMBER</Text>
                 </TouchableOpacity>
-              </View>
+              </ScrollView>
             ) : (
               <ScrollView style={styles.stepContentScroll} keyboardShouldPersistTaps="handled">
                 {/* Step 1: Mission Title & Target Objective */}
@@ -1139,10 +1147,10 @@ export default function RegressionArchiveScreen() {
                               {type === 'quest'
                                 ? 'Daily directive or milestone requirement'
                                 : type === 'dungeon'
-                                ? 'Multi-phase focus chamber or boss incursion'
-                                : type === 'repetition'
-                                ? 'Deliberate practice or technique drill'
-                                : 'Long-term production build or engineering feat'}
+                                  ? 'Multi-phase focus chamber or boss incursion'
+                                  : type === 'repetition'
+                                    ? 'Deliberate practice or technique drill'
+                                    : 'Long-term production build or engineering feat'}
                             </Text>
                           </View>
                           <Text style={styles.optionRadio}>{isSel ? '●' : '○'}</Text>
@@ -1273,12 +1281,12 @@ export default function RegressionArchiveScreen() {
                               {area === 'knowledge'
                                 ? 'Theoretical gap or missing conceptual mental model'
                                 : area === 'preparation'
-                                ? 'Uncalibrated environment, tools, or lack of advance warm-up'
-                                : area === 'time'
-                                ? 'Underestimated duration or inadequate scheduling window'
-                                : area === 'fatigue'
-                                ? 'Depleted physiological or cognitive stamina reservoir'
-                                : 'Attention fragmentation, notification bleed, or mind wandering'}
+                                  ? 'Uncalibrated environment, tools, or lack of advance warm-up'
+                                  : area === 'time'
+                                    ? 'Underestimated duration or inadequate scheduling window'
+                                    : area === 'fatigue'
+                                      ? 'Depleted physiological or cognitive stamina reservoir'
+                                      : 'Attention fragmentation, notification bleed, or mind wandering'}
                             </Text>
                           </View>
                           <Text style={styles.optionRadio}>{isSel ? '●' : '○'}</Text>
@@ -1366,7 +1374,7 @@ export default function RegressionArchiveScreen() {
           <View style={styles.modalContainer}>
             {/* Modal Header */}
             <View style={styles.modalHeader}>
-              <View>
+              <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
                 <Text style={styles.modalHeaderTitle}>ONE MORE ATTEMPT</Text>
                 <Text style={styles.modalHeaderSub}>
                   LOG ATTEMPT N+1 // APPLY REGRESSION LESSONS
@@ -1403,24 +1411,30 @@ export default function RegressionArchiveScreen() {
                     keyboardType="number-pad"
                     value={attemptForm.timeSpentMinutes}
                     onChangeText={(val) => setAttemptForm((p) => ({ ...p, timeSpentMinutes: val }))}
+                    placeholder="25"
+                    placeholderTextColor={SYSTEM_COLORS.textMuted}
                   />
                 </View>
 
                 <View style={{ flex: 1, marginLeft: SYSTEM_SPACING.sm }}>
                   <Text style={styles.inputFieldLabel}>SOLVED / TOTAL RATIO</Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
                     <TextInput
-                      style={[styles.textInputBox, { flex: 1, textAlign: 'center' }]}
+                      style={[styles.textInputBox, { flex: 1, minWidth: 48, textAlign: 'center' }]}
                       keyboardType="number-pad"
                       value={attemptForm.independentSolvedCount}
                       onChangeText={(val) => setAttemptForm((p) => ({ ...p, independentSolvedCount: val }))}
+                      placeholder="1"
+                      placeholderTextColor={SYSTEM_COLORS.textMuted}
                     />
-                    <Text style={{ color: SYSTEM_COLORS.textSecondary, marginHorizontal: 6 }}>/</Text>
+                    <Text style={{ color: SYSTEM_COLORS.textSecondary, marginHorizontal: 4 }}>/</Text>
                     <TextInput
-                      style={[styles.textInputBox, { flex: 1, textAlign: 'center' }]}
+                      style={[styles.textInputBox, { flex: 1, minWidth: 48, textAlign: 'center' }]}
                       keyboardType="number-pad"
                       value={attemptForm.totalProblemsCount}
                       onChangeText={(val) => setAttemptForm((p) => ({ ...p, totalProblemsCount: val }))}
+                      placeholder="1"
+                      placeholderTextColor={SYSTEM_COLORS.textMuted}
                     />
                   </View>
                 </View>
@@ -1665,11 +1679,13 @@ const styles = StyleSheet.create({
   // Action Toolbar
   actionToolbar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: SYSTEM_SPACING.sm,
     marginBottom: SYSTEM_SPACING.lg,
   },
   primaryActionBtn: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: 145,
     flexDirection: 'row',
     alignItems: 'center',
     padding: SYSTEM_SPACING.sm,
@@ -1958,8 +1974,10 @@ const styles = StyleSheet.create({
   },
   listSectionHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: SYSTEM_SPACING.sm,
   },
   listSectionTitle: {
@@ -1968,6 +1986,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
     letterSpacing: 1,
+    flexShrink: 1,
+    minWidth: 0,
   },
   listSectionBadge: {
     color: SYSTEM_COLORS.accentPrimary,
@@ -2036,6 +2056,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
+    minWidth: 0,
   },
   attemptNumberBadge: {
     backgroundColor: 'rgba(66, 191, 255, 0.15)',
@@ -2054,6 +2075,7 @@ const styles = StyleSheet.create({
   },
   attemptCardTitleCol: {
     flex: 1,
+    minWidth: 0,
   },
   attemptActivityTitle: {
     color: SYSTEM_COLORS.textMain,
@@ -2174,8 +2196,10 @@ const styles = StyleSheet.create({
   },
   failureCardTop: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: 8,
     marginBottom: SYSTEM_SPACING.xs,
   },
   failureCardTitle: {
@@ -2261,6 +2285,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     padding: SYSTEM_SPACING.md,
     backgroundColor: 'rgba(66, 191, 255, 0.08)',
     borderBottomWidth: 1,
@@ -2299,6 +2324,7 @@ const styles = StyleSheet.create({
   stepContentScroll: {
     padding: SYSTEM_SPACING.md,
     maxHeight: 440,
+    flexShrink: 1,
   },
   stepPane: {
     paddingBottom: SYSTEM_SPACING.md,

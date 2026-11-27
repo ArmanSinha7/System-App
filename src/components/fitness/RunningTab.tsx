@@ -65,15 +65,36 @@ export const RunningTab = React.memo(function RunningTab({
         <View style={styles.runInputRow}>
           <View style={styles.inputCol}>
             <Text numberOfLines={1} adjustsFontSizeToFit style={styles.inputLabel}>DISTANCE (KM)</Text>
-            <TextInput style={styles.numericInput} keyboardType="numeric" value={runDistanceKm} onChangeText={setRunDistanceKm} />
+            <TextInput
+              style={styles.numericInput}
+              keyboardType="numeric"
+              value={runDistanceKm}
+              onChangeText={setRunDistanceKm}
+              placeholder="5.0"
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+            />
           </View>
           <View style={styles.inputCol}>
             <Text numberOfLines={1} adjustsFontSizeToFit style={styles.inputLabel}>DURATION (MIN)</Text>
-            <TextInput style={styles.numericInput} keyboardType="numeric" value={runDurationMin} onChangeText={setRunDurationMin} />
+            <TextInput
+              style={styles.numericInput}
+              keyboardType="numeric"
+              value={runDurationMin}
+              onChangeText={setRunDurationMin}
+              placeholder="25"
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+            />
           </View>
           <View style={styles.inputCol}>
             <Text numberOfLines={1} adjustsFontSizeToFit style={styles.inputLabel}>EXERTION (1-10)</Text>
-            <TextInput style={styles.numericInput} keyboardType="numeric" value={runRpe} onChangeText={setRunRpe} />
+            <TextInput
+              style={styles.numericInput}
+              keyboardType="numeric"
+              value={runRpe}
+              onChangeText={setRunRpe}
+              placeholder="7"
+              placeholderTextColor={SYSTEM_COLORS.textMuted}
+            />
           </View>
         </View>
 
@@ -88,6 +109,26 @@ export const RunningTab = React.memo(function RunningTab({
           </View>
         </View>
 
+        {dist > 0 && dur > 0 ? (() => {
+          const pace = dur / dist;
+          const rpeVal = Math.min(10, Math.max(1, Number(runRpe) || 7));
+          const zoneLabel =
+            rpeVal >= 9
+              ? 'VO2 Max (Zone 5)'
+              : rpeVal >= 7
+                ? 'Lactate Threshold (Zone 4)'
+                : rpeVal >= 5
+                  ? 'Aerobic Tempo (Zone 3)'
+                  : 'Endurance Base (Zone 2)';
+          return (
+            <View style={styles.projectionStrip}>
+              <Text style={styles.projectionText}>
+                🎯 {zoneLabel} • Est. 5K {Math.round(pace * 5)}m • 10K {Math.round(pace * 10)}m
+              </Text>
+            </View>
+          );
+        })() : null}
+
         <TextInput
           style={styles.textNoteInput}
           placeholder="Route notes, surface, weather..."
@@ -96,8 +137,8 @@ export const RunningTab = React.memo(function RunningTab({
           onChangeText={setRunNotes}
         />
 
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TouchableOpacity style={[styles.logRunBtn, { flex: 2 }]} onPress={handleLogRunSubmit}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <TouchableOpacity style={[styles.logRunBtn, { flexGrow: 2, minWidth: 165 }]} onPress={handleLogRunSubmit}>
             <Text style={styles.logRunBtnText}>✓ RECORD RUN</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -180,16 +221,38 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     fontSize: 12,
   },
-  logRunBtn: { backgroundColor: '#34D399', borderRadius: SYSTEM_RADII.sm, paddingVertical: 11, alignItems: 'center' },
+  logRunBtn: {
+    backgroundColor: '#34D399',
+    borderRadius: SYSTEM_RADII.sm,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    minHeight: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   logRunBtnText: { color: '#050911', fontSize: 11, fontWeight: '900' },
+  projectionStrip: {
+    backgroundColor: 'rgba(52, 211, 153, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(52, 211, 153, 0.25)',
+    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    marginBottom: 10,
+  },
+  projectionText: { color: '#A7F3D0', fontSize: 10.5, fontWeight: '700', textAlign: 'center' },
   questBtn: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: 115,
+    minHeight: 40,
     borderWidth: 1,
     borderColor: '#42BFFF',
     backgroundColor: 'rgba(66,191,255,0.14)',
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 11,
+    paddingHorizontal: 12,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   questBtnText: { color: '#42BFFF', fontSize: 11, fontWeight: '900' },
   historyRow: {

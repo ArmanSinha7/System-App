@@ -37,6 +37,42 @@ export const PhysiqueTab = React.memo(function PhysiqueTab({
         <Text style={styles.introText}>
           Inspect real-world biomechanical blueprints inspired by Sung Jin-Woo, Encrid, Saitama, Toji, Zoro, Rock Lee, and Baki. Tap [ SET AS TARGET ] on any warrior to lock in their target body weight and training pillars.
         </Text>
+
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            justifyContent: 'space-around',
+            gap: 8,
+            paddingVertical: 8,
+            paddingHorizontal: 10,
+            borderRadius: 8,
+            backgroundColor: '#0A1220',
+            borderWidth: 1,
+            borderColor: 'rgba(245, 198, 106, 0.28)',
+            marginBottom: SYSTEM_SPACING.sm,
+          }}
+        >
+          <View style={{ alignItems: 'center' }}>
+            <Text style={{ color: '#F5C66A', fontSize: 14, fontWeight: '900' }}>
+              {Math.round(Math.max(40, targetWeightKg || 70) * 2.0)}g
+            </Text>
+            <Text style={{ color: '#94A3B8', fontSize: 8.5, fontWeight: '800' }}>DAILY PROTEIN TARGET</Text>
+          </View>
+          <View style={{ alignItems: 'center' }}>
+            <Text style={{ color: '#42BFFF', fontSize: 14, fontWeight: '900' }}>
+              {(Math.max(40, targetWeightKg || 70) * 0.045).toFixed(1)}L
+            </Text>
+            <Text style={{ color: '#94A3B8', fontSize: 8.5, fontWeight: '800' }}>HYDRATION TARGET</Text>
+          </View>
+          <View style={{ alignItems: 'center' }}>
+            <Text style={{ color: '#34D399', fontSize: 14, fontWeight: '900' }}>
+              {Math.round(Math.max(40, targetWeightKg || 70) * 32)} kcal
+            </Text>
+            <Text style={{ color: '#94A3B8', fontSize: 8.5, fontWeight: '800' }}>MAINTENANCE EST.</Text>
+          </View>
+        </View>
+
         <View style={styles.btnRow}>
           <TouchableOpacity
             style={styles.openWeightModalBtn}
@@ -106,31 +142,41 @@ const styles = StyleSheet.create({
   },
   btnRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   openWeightModalBtn: {
-    flex: 2,
+    flexGrow: 2,
+    minWidth: 175,
+    minHeight: 40,
     backgroundColor: 'rgba(245, 198, 106, 0.14)',
     borderWidth: 1,
     borderColor: '#F5C66A',
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 10,
+    paddingHorizontal: 10,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   openWeightModalBtnText: {
     color: '#F5C66A',
     fontSize: 11,
     fontWeight: '900',
     letterSpacing: 0.6,
+    textAlign: 'center',
   },
   questBtn: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: 115,
+    minHeight: 40,
     backgroundColor: 'rgba(66, 191, 255, 0.14)',
     borderWidth: 1,
     borderColor: SYSTEM_COLORS.accentPrimary,
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 10,
+    paddingHorizontal: 10,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   questBtnText: {
     color: SYSTEM_COLORS.accentPrimary,

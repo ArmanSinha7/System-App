@@ -344,7 +344,7 @@ export const HunterLicenseCard = React.memo(function HunterLicenseCard({
 
           <View style={styles.statBox}>
             <Text style={styles.statLabel}>GUILD</Text>
-            <Text numberOfLines={1} style={styles.statValue}>
+            <Text numberOfLines={1} ellipsizeMode="tail" adjustsFontSizeToFit minimumFontScale={0.8} style={styles.statValue}>
               {guildName.toUpperCase()}
             </Text>
           </View>
@@ -635,6 +635,7 @@ const styles = StyleSheet.create({
   },
   statBox: {
     flex: 1,
+    minWidth: 0,
     alignItems: 'center',
   },
   statDivider: {
@@ -674,11 +675,14 @@ const styles = StyleSheet.create({
   },
   cryptoRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
   },
   cryptoText: {
     flex: 1,
+    minWidth: 120,
     color: SYSTEM_COLORS.textMuted,
     fontSize: 8.5,
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,

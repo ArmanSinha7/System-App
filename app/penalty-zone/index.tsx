@@ -55,7 +55,7 @@ export default function PenaltyZoneScreen() {
     (i.name.toLowerCase().includes('exemption') || i.name.toLowerCase().includes('immunity'))
   );
   const exemptionCount = exemptionCards.reduce((acc, item) => acc + (item.quantity ?? 1), 0);
-  const goldCoins = state?.masterAttributes?.coinBalance ?? 100;
+  const goldCoins = state?.masterAttributes?.coinBalance ?? 0;
 
   const handleUseImmunityCard = () => {
     if (exemptionCount <= 0) {
@@ -261,10 +261,19 @@ export default function PenaltyZoneScreen() {
     }
   };
 
+  if (!state) {
+    return (
+      <View style={[styles.outerContainer, { justifyContent: 'center', alignItems: 'center' }]}>
+        <Text style={styles.navTitle}>INITIALIZING PENALTY ZONE...</Text>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.outerContainer}>
       {/* Red Alert Cybernetic Grid Backdrop */}
       <CyberneticGridBackground
+        backdropRoute="penalty_zone"
         lineColor="rgba(239, 68, 68, 0.15)"
         gridOpacity={0.16}
         animatedGrid={true}
@@ -671,6 +680,7 @@ const styles = StyleSheet.create({
   },
   navStatusContainer: {
     flex: 1,
+    minWidth: 0,
     marginLeft: SYSTEM_SPACING.md,
   },
   navTitle: {
@@ -678,6 +688,7 @@ const styles = StyleSheet.create({
     fontSize: SYSTEM_TYPOGRAPHY.sizes.xs,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     letterSpacing: 1.2,
+    flexShrink: 1,
   },
   heroGlowCard: {
     marginBottom: SYSTEM_SPACING.md,
@@ -768,8 +779,10 @@ const styles = StyleSheet.create({
   },
   heartbeatTelemetryRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginBottom: SYSTEM_SPACING.xs,
   },
   heartbeatIndicator: {
@@ -791,6 +804,7 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
     letterSpacing: 0.5,
+    flexShrink: 1,
   },
   ecgGraphContainer: {
     alignItems: 'center',
@@ -817,8 +831,10 @@ const styles = StyleSheet.create({
   },
   gritCardHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     marginBottom: SYSTEM_SPACING.sm,
   },
   codexTag: {
@@ -826,6 +842,8 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     letterSpacing: 1.1,
+    flexShrink: 1,
+    minWidth: 0,
   },
   quoteBlock: {
     borderLeftWidth: 3,
@@ -992,11 +1010,13 @@ const styles = StyleSheet.create({
   },
   immunityStatsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
     marginBottom: 12,
   },
   immunityStatPill: {
     flex: 1,
+    minWidth: 120,
     backgroundColor: 'rgba(7, 11, 20, 0.7)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
@@ -1018,15 +1038,18 @@ const styles = StyleSheet.create({
   },
   immunityActionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   useCardBtn: {
     flex: 1,
+    minWidth: 130,
     backgroundColor: 'rgba(52, 211, 153, 0.2)',
     borderWidth: 1,
     borderColor: '#34D399',
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 10,
+    paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1036,14 +1059,17 @@ const styles = StyleSheet.create({
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
     letterSpacing: 0.5,
+    textAlign: 'center',
   },
   buyCardBtn: {
     flex: 1,
+    minWidth: 130,
     backgroundColor: 'rgba(245, 198, 106, 0.2)',
     borderWidth: 1,
     borderColor: '#F5C66A',
     borderRadius: SYSTEM_RADII.sm,
     paddingVertical: 10,
+    paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1053,5 +1079,6 @@ const styles = StyleSheet.create({
     fontWeight: SYSTEM_TYPOGRAPHY.weights.heavy,
     fontFamily: SYSTEM_TYPOGRAPHY.fontFamilyMono,
     letterSpacing: 0.5,
+    textAlign: 'center',
   },
 });
